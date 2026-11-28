@@ -72,9 +72,9 @@ def test_menu_discovery_refreshes_and_uses_original_actions(qtbot: QtBot) -> Non
     keys = palette.findChild(QLabel, "command_palette_keys")
     assert keys.text() == action.shortcut().toString(QKeySequence.SequenceFormat.NativeText)
 
-    with qtbot.waitSignal(action.triggered) as triggered:
+    assert not action.isChecked()
+    with qtbot.waitSignal(action.triggered):
         qtbot.keyClick(_search(palette), Qt.Key.Key_Return)
-    assert triggered.args == [True]
     assert action.isChecked()
     assert not palette.isVisible()
 

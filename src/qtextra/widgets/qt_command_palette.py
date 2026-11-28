@@ -34,6 +34,9 @@ _RECENT_LIMIT = 5
 ANY_SCOPE = "*"  # scope of commands that act on whatever the current context is
 _MENU_SEPARATOR = " \u203a "
 
+# Some PySide6 versions reparent the menu wrapper when calling QAction.menu().
+_menu_for_action: Callable[[QAction], QMenu | None] = getattr(QMenu, "menuInAction", None) or QAction.menu
+
 
 def _action_text(text: str) -> str:
     """Keep literal ampersands while stripping Qt mnemonics and legacy shortcut text."""
@@ -174,7 +177,7 @@ def _menu_actions(menu: QMenuBar | QMenu, path: tuple[str, ...] = ()) -> Iterato
     for action in menu.actions():
         if action.isSeparator() or not action.isVisible() or not action.isEnabled():
             continue
-        submenu = action.menu()
+        submenu = _menu_for_action(action)
         title = _action_text(action.text())
         if submenu is not None:
             yield from _menu_actions(submenu, (*path, title) if title else path)
