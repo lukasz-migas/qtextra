@@ -128,7 +128,8 @@ class QtLogger(QWidget):
         record = message.record
         level = record["level"].name if hasattr(record["level"], "name") else record["level"]
         color = self.COLORS.get(level, self.TEXT_COLOR)
-        self.append_log_entry(color, message)
+        # Qt starts a new paragraph for each entry, so drop Loguru's line terminator.
+        self.append_log_entry(color, message.removesuffix("\n"))
 
     def append_log_entry(self, color: str | list, message: str) -> None:
         """Add log entry to the window."""
