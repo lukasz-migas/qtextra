@@ -1,11 +1,18 @@
 from __future__ import annotations
 
 import importlib
+import json
 import sys
+from collections.abc import Iterator
 from contextlib import contextmanager
+from threading import get_ident
 from types import ModuleType, SimpleNamespace
+from urllib.error import URLError
+from urllib.request import Request
+from uuid import UUID
 
 import pytest
+from pytestqt.qtbot import QtBot
 
 
 def _install_fake_sentry(monkeypatch, version="2.0.0"):
@@ -13,7 +20,6 @@ def _install_fake_sentry(monkeypatch, version="2.0.0"):
         init_kwargs=None,
         tags=[],
         user=None,
-        captured_messages=[],
     )
 
     class FakeScope:
@@ -64,12 +70,6 @@ def _install_fake_sentry(monkeypatch, version="2.0.0"):
     fake_sentry = ModuleType("sentry_sdk")
     fake_sentry.VERSION = version
     fake_sentry.capture_exception = lambda *args, **kwargs: None
-    fake_sentry.capture_message = lambda message, level="info", scope=None: (
-        state.captured_messages.append(
-            {"message": message, "level": level, "scope": scope},
-        )
-        or "event-123"
-    )
     fake_sentry.init = lambda **kwargs: setattr(state, "init_kwargs", kwargs)
     fake_sentry.set_tag = lambda key, value: state.tags.append((key, value))
     fake_sentry.set_user = lambda value: setattr(state, "user", value)
@@ -192,21 +192,122 @@ def test_telemetry_dialog_updates_preview_and_tooltips(monkeypatch, qtbot):
     assert "True" in dialog.txt.toPlainText() or "true" in dialog.txt.toPlainText()
 
 
-def test_submit_feedback_posts_only_when_configured(monkeypatch):
-    state = _install_fake_sentry(monkeypatch)
-    monkeypatch.setenv("QTEXTRA_TELEMETRY_SENTRY_DSN", "dsn")
-    monkeypatch.setenv("QTEXTRA_TELEMETRY_ORGANIZATION", "org")
-    monkeypatch.setenv("QTEXTRA_TELEMETRY_PROJECT", "proj")
-
+def test_submit_feedback_sends_standalone_envelope(monkeypatch: pytest.MonkeyPatch) -> None:
+    _install_fake_sentry(monkeypatch)
     _, _, feedback, _ = _reload_sentry_modules()
-    monkeypatch.setattr(feedback, "_post_feedback", lambda data: data["event_id"] == "event-123")
+    dsn = "https://public@feedback.example:8443/sentry/42"
+    monkeypatch.setenv("QTEXTRA_TELEMETRY_SENTRY_DSN", dsn)
+    requests: list[Request] = []
 
-    event_id = feedback.submit_feedback("Feedback title", "Something happened", name="Tester", email="a@b.c")
+    @contextmanager
+    def urlopen(request: Request, timeout: int) -> Iterator[SimpleNamespace]:
+        requests.append(request)
+        yield SimpleNamespace(status=200)
 
-    assert event_id == "event-123"
-    assert state.captured_messages[0]["level"] == "info"
-    assert state.captured_messages[0]["scope"].extras["feedback.name"] == "Tester"
+    monkeypatch.setattr(feedback, "urlopen", urlopen)
+    event_id = feedback.submit_feedback(message="Something happened\nMore detail.")
+    assert UUID(event_id).version == 4
+    request = requests[0]
+    assert request.full_url == "https://feedback.example:8443/sentry/api/42/envelope/"
+    assert request.get_method() == "POST"
+    assert request.get_header("Content-type") == "application/x-sentry-envelope"
+    header, item, event = (json.loads(line) for line in request.data.splitlines())
+    assert header == {"dsn": dsn, "event_id": event_id}
+    assert item == {"type": "feedback"}
+    assert event["event_id"] == event_id
+    assert event["type"] == "feedback"
+    assert event["platform"] == "python"
+    assert event["contexts"] == {"feedback": {"message": "Something happened\nMore detail."}}
+    assert set(event) == {"event_id", "type", "platform", "timestamp", "contexts"}
 
-    monkeypatch.delenv("QTEXTRA_TELEMETRY_PROJECT")
+    assert feedback.submit_feedback(message="   ") is None
+    assert feedback.submit_feedback(message="x" * 4097) is None
+    monkeypatch.delenv("QTEXTRA_TELEMETRY_SENTRY_DSN")
+    assert feedback.submit_feedback(message="No DSN") is None
+    assert len(requests) == 1
+
+
+@pytest.mark.parametrize("include_details", [False, True])
+def test_feedback_form_preserves_failed_draft_and_retries(
+    monkeypatch: pytest.MonkeyPatch, qtbot: QtBot, include_details: bool
+) -> None:
+    _install_fake_sentry(monkeypatch)
     _, _, feedback, _ = _reload_sentry_modules()
-    assert feedback.submit_feedback("Feedback title", "Something happened") is None
+    requests: list[Request] = []
+    thread_ids: list[int] = []
+
+    @contextmanager
+    def urlopen(request: Request, timeout: int) -> Iterator[SimpleNamespace]:
+        requests.append(request)
+        thread_ids.append(get_ident())
+        if len(requests) == 1:
+            raise URLError("offline")
+        yield SimpleNamespace(status=200)
+
+    monkeypatch.setattr(feedback, "urlopen", urlopen)
+    monkeypatch.setattr(feedback, "QSysInfo", SimpleNamespace(prettyProductName=lambda: "Example OS 10"))
+    form = feedback.FeedbackForm(dsn="https://public@feedback.example/42", app_version="1.2.3")
+    qtbot.addWidget(form)
+    assert not form.include_details.isChecked()
+    assert form.details_preview.text() == "App version: 1.2.3\nOS: Example OS 10"
+    assert not form.feedback_type.currentData()
+    assert form.bug_hint.isHidden()
+    form.name.setText("Tester")
+    form.email.setText("tester@example.com")
+    form.message.setPlainText("Something happened")
+    form.feedback_type.setCurrentText("Bug")
+    assert not form.bug_hint.isHidden()
+    form.include_details.setChecked(include_details)
+    form.send_btn.click()
+    assert not form.send_btn.isEnabled()
+    assert not form.include_details.isEnabled()
+    form.submit()
+    qtbot.waitUntil(form.send_btn.isEnabled)
+    assert len(requests) == 1
+    assert "failed" in form.status.text()
+    assert form.name.text() == "Tester"
+    assert form.email.text() == "tester@example.com"
+    assert form.message.toPlainText() == "Something happened"
+    assert form.feedback_type.currentText() == "Bug"
+    assert form.include_details.isChecked() is include_details
+
+    with qtbot.waitSignal(form.evt_submitted):
+        form.send_btn.click()
+    assert len(requests) == 2
+    assert get_ident() not in thread_ids
+    event = json.loads(requests[-1].data.splitlines()[-1])
+    assert event["contexts"]["feedback"] == {
+        "name": "Tester",
+        "contact_email": "tester@example.com",
+        "message": "Something happened",
+    }
+    tags = {"feedback_type": "bug"}
+    if include_details:
+        tags.update(app_version="1.2.3", app_os="Example OS 10")
+    assert event["tags"] == tags
+    assert not (form.name.text() or form.email.text() or form.message.toPlainText())
+    assert not form.feedback_type.currentData()
+    assert form.bug_hint.isHidden()
+    assert not form.include_details.isChecked()
+    assert "Feedback sent" in form.status.text()
+
+
+def test_feedback_dialog_accepts_after_sending(monkeypatch: pytest.MonkeyPatch, qtbot: QtBot) -> None:
+    _install_fake_sentry(monkeypatch)
+    _, _, feedback, _ = _reload_sentry_modules()
+    monkeypatch.setattr(feedback, "submit_feedback", lambda **_: "event-123")
+    toasts: list[str] = []
+    monkeypatch.setattr(feedback.hp, "toast", lambda parent, title, **_: toasts.append(title))
+    dialog = feedback.FeedbackDialog(dsn="https://public@feedback.example/42", app_version="1.2.3")
+    qtbot.addWidget(dialog)
+    dialog.show()
+    assert dialog.form.details_preview.isVisible()
+    assert not dialog.form.include_details.isChecked()
+    dialog.accept()
+    assert dialog.isVisible()
+    assert "Enter a message" in dialog.form.status.text()
+
+    dialog.form.message.setPlainText("Something happened")
+    with qtbot.waitSignal(dialog.accepted):
+        dialog.accept()
+    assert toasts == ["Feedback sent"]
