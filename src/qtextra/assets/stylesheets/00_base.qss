@@ -32,7 +32,7 @@ QWidget {
   margin: 0px;
   color: {{ text }};
   selection-background-color: {{ secondary }};
-  selection-color: {{ text }};
+  selection-color: {{ replace(secondary) }};
 }
 
 /*QWidget:disabled {*/
@@ -82,6 +82,7 @@ QWidget[emphasized="true"] QLineEdit {
 
 QMenuBar::item:selected {
    background-color: {{ secondary }};
+   color: {{ replace(secondary) }};
 }
 
 /* ----------------- QStatusBar ------------------ */

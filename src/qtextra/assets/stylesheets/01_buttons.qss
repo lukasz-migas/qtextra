@@ -57,6 +57,10 @@ QWidget[emphasized="true"] QtPushButton QLabel[checked="true"] {
   color: {{ replace(current) }};
 }
 
+QtPushButton QLabel:disabled {
+  color: {{ opacity(text, 90) }};
+}
+
 /* ------------- QPushButton --------- */
 QPushButton#update_btn{
     color: {{ replace(success) }};
@@ -227,6 +231,7 @@ QtPushButton[with_menu=true] QMenu::item {
 QtPushButton[with_menu=true] QMenu::item:selected {
     font-size: {{ increase(font_size, 3) }};
     background: {{ highlight }};
+    color: {{ replace(highlight) }};
 }
 
 

@@ -9,7 +9,7 @@ from ast import literal_eval
 from pydantic_extra_types.color import Color
 
 from qtextra.config import is_dark as is_dark_theme
-from qtextra.utils.color import get_background_color, get_text_color, hex_to_qt_rgb, rgb_to_hex
+from qtextra.utils.color import get_background_color, hex_to_qt_rgb, rgb_to_hex
 
 try:
     from qtpy import QT_VERSION
@@ -52,10 +52,22 @@ def increase(font_size: str, pt: int) -> str:
     return f"{int(font_size[:-2]) + int(pt)}pt"
 
 
+def _relative_luminance(color: tuple[int, int, int]) -> float:
+    """Return WCAG relative luminance of an RGB color."""
+
+    def _channel(value: int) -> float:
+        value_ = value / 255
+        return value_ / 12.92 if value_ <= 0.03928 else ((value_ + 0.055) / 1.055) ** 2.4
+
+    red, green, blue = color[:3]
+    return 0.2126 * _channel(red) + 0.7152 * _channel(green) + 0.0722 * _channel(blue)
+
+
 def color_for_background(color: ty.Union[str, Color]) -> str:
-    """Return color that will stand out against background color."""
-    color = _get_color(color)
-    return get_text_color(rgb_to_hex(color, 1)).name()
+    """Return black or white, whichever has the higher WCAG contrast against the background color."""
+    luminance = _relative_luminance(_get_color(color))
+    # contrast with white is 1.05 / (L + 0.05), with black (L + 0.05) / 0.05
+    return "#ffffff" if 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.05 else "#000000"
 
 
 def background_for_color(color: ty.Union[str, Color]) -> str:

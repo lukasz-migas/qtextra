@@ -281,13 +281,16 @@ class PreviewDialog(QtDialog):
 
     def make_panel(self) -> QLayout:
         """Make panel."""
-        from qtpy.QtWidgets import QHBoxLayout
+        from qtpy.QtWidgets import QTabWidget
 
-        from qtextra.dialogs.qt_theme_sample import QtSampleWidget
+        from qtextra.dialogs.qt_theme_sample import QtCompactThemeSample, QtSampleWidget
 
-        main_layout = QHBoxLayout()
-        main_layout.addWidget(QtSampleWidget(), stretch=True)
-        return main_layout
+        self.preview_tabs = QTabWidget(self)
+        self.preview_tabs.addTab(QtCompactThemeSample(self), "Compact")
+        full_inner, full_scroll = hp.make_scroll_area(self, horizontal=Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        full_inner.setLayout(hp.make_v_layout(QtSampleWidget()))
+        self.preview_tabs.addTab(full_scroll, "All widgets")
+        return hp.make_v_layout(self.preview_tabs)
 
 
 # For backwards compatibility

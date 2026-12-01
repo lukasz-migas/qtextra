@@ -72,6 +72,7 @@ if ty.TYPE_CHECKING:
     from qtextra.widgets.qt_progress_eta import QtLabeledProgressBar
     from qtextra.widgets.qt_select_multi import QtMultiIconSelect, QtMultiSelect
     from qtextra.widgets.qt_separator import QtHorzLine, QtHorzLineWithText, QtVertLine
+    from qtextra.widgets.qt_theme_swatch_card import QtThemeSwatchCard
     from qtextra.widgets.qt_toggle_group import QtToggleGroup
 
 
@@ -2235,6 +2236,36 @@ def make_swatch_grid(
     return layout, swatches
 
 
+def make_theme_swatch_card(
+    parent: Qw.QWidget | None,
+    theme_name: str,
+    style: ty.Literal["stripes", "window", "chips", "pill"] = "window",
+    selected: bool = False,
+    func: Callback | None = None,
+) -> QtThemeSwatchCard:
+    """Make a small card previewing the colors of a theme.
+
+    Parameters
+    ----------
+    parent : QWidget | None
+        Parent widget.
+    theme_name : str
+        Name of a registered theme.
+    style : {"stripes", "window", "chips", "pill"}
+        Visual style of the card.
+    selected : bool
+        Whether the card is drawn as selected.
+    func : Callback | None
+        Called with the theme name when the card is clicked.
+    """
+    from qtextra.widgets.qt_theme_swatch_card import QtThemeSwatchCard
+
+    widget = QtThemeSwatchCard(parent, theme_name, style=style, selected=selected)
+    if func:
+        [widget.evt_clicked.connect(func_) for func_ in _validate_func(func)]
+    return widget
+
+
 def show_menu(
     menu: Qw.QMenu | None = None,
     func_menu: ty.Callable | None = None,
@@ -2479,7 +2510,7 @@ def make_int_spin_box(
     if special_value:
         widget.setSpecialValueText(special_value)
     if expand:
-        widget.setSizePolicy(Qw.QSizePolicy.Policy.MinimumExpanding, Qw.QSizePolicy.Policy.Minimum)
+        widget.setSizePolicy(Qw.QSizePolicy.Policy.MinimumExpanding, Qw.QSizePolicy.Policy.Fixed)
     if func:
         [widget.valueChanged.connect(func_) for func_ in _validate_func(func)]
     set_properties(widget, properties)
@@ -2522,7 +2553,7 @@ def make_double_spin_box(
     if special_value:
         widget.setSpecialValueText(special_value)
     if expand:
-        widget.setSizePolicy(Qw.QSizePolicy.Policy.MinimumExpanding, Qw.QSizePolicy.Policy.Minimum)
+        widget.setSizePolicy(Qw.QSizePolicy.Policy.MinimumExpanding, Qw.QSizePolicy.Policy.Fixed)
     if func:
         [widget.valueChanged.connect(func_) for func_ in _validate_func(func)]
     return widget

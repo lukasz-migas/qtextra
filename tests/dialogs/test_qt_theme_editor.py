@@ -101,3 +101,14 @@ def test_theme_editor_restores_all_builtin_defaults(qtbot, monkeypatch):
     assert themes["light"].font_size == light_theme["font_size"]
     assert themes["dark"].success.as_hex() == "#1ed760"
     assert themes["light"].info.as_hex() == "#007acc"
+
+
+def test_preview_dialog_has_compact_and_full_samples(qtbot):
+    from qtextra.dialogs.qt_theme_sample import QtCompactThemeSample, QtSampleWidget
+
+    dialog = editor_mod.PreviewDialog(None)
+    qtbot.addWidget(dialog)
+    assert dialog.preview_tabs.tabText(0) == "Compact"
+    assert dialog.preview_tabs.tabText(1) == "All widgets"
+    assert isinstance(dialog.preview_tabs.widget(0), QtCompactThemeSample)
+    assert dialog.findChildren(QtSampleWidget)

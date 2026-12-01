@@ -13,7 +13,7 @@ QHeaderView::section {
 QtDataFrameWidget > HeaderView {
     font-weight: bold;
     background-color: {{ background }};
-    selection-color: {{ text }};
+    selection-color: {{ replace(highlight) }};
     selection-background-color: {{ highlight }};
     border: 0px solid {{ highlight }};
 }
@@ -21,8 +21,8 @@ QtDataFrameWidget > HeaderView {
 QtDataFrameWidget > DataTableView {
     background-color: {{ background }};
     gridline-color: {{ highlight }};
-    selection-color: {{ text }};
-    selection-background-color: {{ lighten(highlight, 35) }};
+    selection-color: {{ replace(secondary) }};
+    selection-background-color: {{ secondary }};
     alternate-background-color: {{ darken_or_lighten_for_theme(foreground, 10) }};
 }
 

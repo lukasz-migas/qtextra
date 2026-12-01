@@ -58,11 +58,12 @@ QListView {
 }
 
 QListView:item:hover {
-    background-color: {{ lighten(highlight, 20) }};
+    background-color: {{ opacity(highlight, 140) }};
 }
 
 QListView:item:selected {
     background-color: {{ highlight }};
+    color: {{ replace(highlight) }};
 }
 
 QListView::indicator:unchecked {
