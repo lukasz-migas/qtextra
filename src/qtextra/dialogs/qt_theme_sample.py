@@ -12,6 +12,7 @@ from qtpy.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QLineEdit,
     QListWidget,
     QProgressBar,
@@ -114,6 +115,12 @@ class QtSampleWidget(QWidget):
         qtextra_group = hp.make_group_box(self, "qtextra Widgets", is_flat=False)
         qtextra_group.setLayout(self._make_qtextra_sample_layout())
         main_layout.addWidget(qtextra_group)
+        main_layout.addStretch(1)
+
+        # keep every widget at its natural height - otherwise, when the sample gets less height than it asks for
+        # (e.g. in a scroll area), tabs and group boxes collapse and text gets clipped
+        for group in (qt_group, qtextra_group):
+            _fix_layout_heights(group.layout())
 
     def _make_qt_sample_layout(self, emphasized: bool) -> QVBoxLayout:
         """Build the standard Qt preview section."""
@@ -146,7 +153,7 @@ class QtSampleWidget(QWidget):
         lay.addWidget(scroll)
         lay.addWidget(QRangeSlider(Qt.Orientation.Horizontal, self))
         text = QTextEdit()
-        text.setMaximumHeight(100)
+        text.setFixedHeight(100)
         text.setHtml(blurb)
         lay.addWidget(text)
         lay.addWidget(QTimeEdit())
@@ -229,8 +236,8 @@ class QtSampleWidget(QWidget):
         layout.addWidget(progress_btn)
 
         color_row = hp.make_h_layout(
-            hp.make_swatch(self, "#1ed760", tooltip="Success swatch"),
-            hp.make_swatch(self, "#529eff", tooltip="Info swatch"),
+            hp.make_swatch(self, "#1ed760", tooltip="Success swatch", size=(32, 32)),
+            hp.make_swatch(self, "#529eff", tooltip="Info swatch", size=(32, 32)),
             ColorCircleButton("#ff693c", parent=self),
             spacing=8,
         )
@@ -239,6 +246,17 @@ class QtSampleWidget(QWidget):
 
         layout.addWidget(QReadMoreLessLabel(self, read_more_blurb))
         return layout
+
+
+def _fix_layout_heights(layout: QLayout) -> None:
+    """Fix the height of every widget in layout (recursively), except word-wrapped text which needs to grow."""
+    for index in range(layout.count()):
+        item = layout.itemAt(index)
+        if item.layout() is not None:
+            _fix_layout_heights(item.layout())
+        widget = item.widget()
+        if widget is not None and not isinstance(widget, QReadMoreLessLabel):
+            _fix_height(widget)
 
 
 def _fix_height(*widgets: QWidget) -> None:
