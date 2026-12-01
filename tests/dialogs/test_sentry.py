@@ -249,7 +249,7 @@ def test_feedback_form_preserves_failed_draft_and_retries(
     form = feedback.FeedbackForm(dsn="https://public@feedback.example/42", app_version="1.2.3")
     qtbot.addWidget(form)
     assert not form.include_details.isChecked()
-    assert form.details_preview.text() == "App version: 1.2.3\nOS: Example OS 10"
+    assert form.details_preview.text() == "App version: 1.2.3; OS: Example OS 10"
     assert not form.feedback_type.currentData()
     assert form.bug_hint.isHidden()
     form.name.setText("Tester")
