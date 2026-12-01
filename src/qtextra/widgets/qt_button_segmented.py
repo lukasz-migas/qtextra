@@ -59,7 +59,7 @@ class QtSegmentedButton(QFrame):
         self._layout.setSpacing(0)
         self._layout.addWidget(self.button, stretch=1)
 
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
         if flat:
             self.set_flat(True)
@@ -142,7 +142,10 @@ class QtSegmentedButton(QFrame):
         w = self.button.sizeHint().width()
         h = self.button.sizeHint().height()
         for btn in self._actions:
-            bh = btn.sizeHint()
+            if btn.isHidden():
+                continue
+            # action buttons usually have a fixed size which can be smaller than their size hint
+            bh = btn.sizeHint().boundedTo(btn.maximumSize())
             w += bh.width()
             h = max(h, bh.height())
         w += len(self._separators)  # 1 px per separator

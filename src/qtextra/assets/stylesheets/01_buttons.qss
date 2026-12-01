@@ -267,7 +267,7 @@ QtSegmentedButton > QPushButton#mainButton {
     background-color: transparent;
     border: none;
     border-radius: 0px;
-    padding: 3px 8px;
+    padding: 4px 8px;
     text-align: center;
 }
 
