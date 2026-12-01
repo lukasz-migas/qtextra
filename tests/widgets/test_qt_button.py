@@ -95,3 +95,15 @@ def test_qt_rich_text_button_uses_rich_text(qtbot):
 
     assert widget.text() == "<b>hello</b>"
     assert widget._label.textFormat() == Qt.TextFormat.RichText
+
+
+def test_qt_push_button_label_mirrors_checked_state(qtbot):
+    """Inner label exposes the checked state so stylesheets can pick a contrasting text color."""
+    btn = QtPushButton(None, text="Toggle")
+    qtbot.addWidget(btn)
+    btn.setCheckable(True)
+    assert not btn._label.property("checked")
+    btn.setChecked(True)
+    assert btn._label.property("checked") is True
+    btn.setChecked(False)
+    assert btn._label.property("checked") is False

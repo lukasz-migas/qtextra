@@ -29,8 +29,12 @@ QWidget[emphasized="true"] QTabBar::tab {
 
 QTabBar::tab:selected {
   background: vgradient({{ lighten(highlight, 15) }} - {{ highlight }});
+  color: {{ replace(highlight) }};
+  border-bottom: 2px solid {{ secondary }};
 }
 
 QWidget[emphasized="true"] QTabBar::tab:selected {
     background: vgradient({{ lighten(secondary, 15) }} - {{ secondary }});
+    color: {{ replace(secondary) }};
+    border-bottom: 2px solid {{ current }};
 }
