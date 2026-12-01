@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from qtpy.QtCore import Signal
-from qtpy.QtWidgets import QWidget
+from qtpy.QtWidgets import QGridLayout, QWidget
 
 from qtextra.config import THEMES
 from qtextra.widgets.qt_layout_flow import QtFlowLayout
@@ -11,7 +11,7 @@ from qtextra.widgets.qt_theme_swatch_card import QtThemeSwatchCard, SwatchCardSt
 
 
 class QtThemeGallery(QWidget):
-    """Shows every available theme as a `QtThemeSwatchCard` in a wrapping layout.
+    """Shows every available theme as a `QtThemeSwatchCard`, in a wrapping layout or a fixed grid.
 
     The active theme is drawn as selected and the gallery follows `THEMES` - newly added themes appear and the
     selection tracks theme changes made elsewhere.
@@ -27,6 +27,8 @@ class QtThemeGallery(QWidget):
         `evt_theme_selected` is emitted and the caller decides what to do.
     spacing : int
         Space between cards.
+    columns : int | None
+        Number of columns of a fixed grid. If None, cards wrap to the available width.
     """
 
     evt_theme_selected = Signal(str)
@@ -37,13 +39,24 @@ class QtThemeGallery(QWidget):
         style: SwatchCardStyle = "window",
         auto_connect: bool = True,
         spacing: int = 8,
+        columns: int | None = None,
     ):
         super().__init__(parent)
         _check_style(style)
         self._style = style
         self.auto_connect = auto_connect
         self.cards: dict[str, QtThemeSwatchCard] = {}
-        self._layout = QtFlowLayout(self, spacing=spacing)
+        self.columns = columns
+        self._layout: QtFlowLayout | QGridLayout
+        if columns is None:
+            self._layout = QtFlowLayout(self)
+            # the flow layout ignores setSpacing() and falls back to the (platform dependent) style spacing
+            self._layout.setHorizontalSpacing(spacing)
+            self._layout.setVerticalSpacing(spacing)
+        else:
+            self._layout = QGridLayout(self)
+            self._layout.setContentsMargins(0, 0, 0, 0)
+            self._layout.setSpacing(spacing)
         self.populate()
         THEMES.evt_theme_added.connect(self.populate)
         THEMES.evt_theme_changed.connect(self._sync_selection)
@@ -67,10 +80,13 @@ class QtThemeGallery(QWidget):
             self._layout.removeWidget(card)
             card.deleteLater()
         self.cards.clear()
-        for name in THEMES.available_themes():
+        for index, name in enumerate(THEMES.available_themes()):
             card = QtThemeSwatchCard(self, name, style=self._style, selected=name == THEMES.theme)  # type: ignore[arg-type]
             card.evt_clicked.connect(self._on_card_clicked)
-            self._layout.addWidget(card)
+            if isinstance(self._layout, QGridLayout):
+                self._layout.addWidget(card, *divmod(index, self.columns))  # type: ignore[arg-type]
+            else:
+                self._layout.addWidget(card)
             self.cards[name] = card
 
     def refresh(self) -> None:

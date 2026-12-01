@@ -122,3 +122,25 @@ def test_theme_gallery_adds_new_theme(qtbot) -> None:
         assert combo.findData("test_gallery_theme", Qt.ItemDataRole.UserRole) >= 0
     finally:
         THEMES.themes.pop("test_gallery_theme", None)
+
+
+def test_theme_gallery_flow_layout_uses_given_spacing(qtbot) -> None:
+    gallery = QtThemeGallery(None, spacing=5)
+    qtbot.addWidget(gallery)
+    # QFlowLayout ignores setSpacing() and would otherwise use the platform style spacing
+    assert gallery._layout.horizontalSpacing() == 5
+    assert gallery._layout.verticalSpacing() == 5
+
+
+def test_theme_gallery_fixed_columns_grid(qtbot) -> None:
+    from qtpy.QtWidgets import QGridLayout
+
+    gallery = QtThemeGallery(None, columns=3, spacing=4)
+    qtbot.addWidget(gallery)
+    layout = gallery._layout
+    assert isinstance(layout, QGridLayout)
+    n_themes = len(THEMES.available_themes())
+    assert layout.columnCount() == min(3, n_themes)
+    assert layout.rowCount() == -(-n_themes // 3)
+    names = list(gallery.cards)
+    assert layout.itemAtPosition(1, 0).widget() is gallery.cards[names[3]]

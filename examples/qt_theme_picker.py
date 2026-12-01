@@ -1,4 +1,4 @@
-"""Theme picker widgets - theme combobox, theme gallery and swatch cards."""
+"""Theme picker widgets - theme combobox, gallery button, theme gallery and swatch cards."""
 
 from qtpy.QtCore import Qt
 from qtpy.QtWidgets import QApplication, QWidget
@@ -18,6 +18,7 @@ widget.resize(820, 900)
 THEMES.evt_theme_changed.connect(lambda: THEMES.apply(widget))
 
 combo = hp.make_theme_combobox(widget, func=lambda name: print(f"combobox selected '{name}'"))
+gallery_button = hp.make_theme_gallery_button(widget, func=lambda name: print(f"gallery button selected '{name}'"))
 card_style = hp.make_combobox(widget, SWATCH_CARD_STYLES, value="window")
 
 gallery = hp.make_theme_gallery(widget, style="window", func=lambda name: print(f"gallery selected '{name}'"))
@@ -29,6 +30,7 @@ layout = hp.make_v_layout(
     hp.make_h_layout(
         hp.make_label(widget, "Theme"),
         combo,
+        gallery_button,
         hp.make_label(widget, "Card style"),
         card_style,
         stretch_id=1,

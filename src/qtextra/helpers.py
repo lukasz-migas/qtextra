@@ -56,6 +56,7 @@ if ty.TYPE_CHECKING:
         QtImagePushButton,
         QtLabelledToolbarPushButton,
         QtLockButton,
+        QtThemeGalleryButton,
         QtToolbarPushButton,
     )
     from qtextra.widgets.qt_button_progress import QtActiveProgressBarButton
@@ -2319,6 +2320,41 @@ def make_theme_gallery(
     widget = QtThemeGallery(parent, style=style, auto_connect=auto_connect, spacing=spacing)
     if func:
         [widget.evt_theme_selected.connect(func_) for func_ in _validate_func(func)]
+    return widget
+
+
+def make_theme_gallery_button(
+    parent: Qw.QWidget | None,
+    style: ty.Literal["stripes", "window", "chips", "pill"] = "window",
+    columns: int = 3,
+    auto_connect: bool = True,
+    tooltip: str = "Select theme",
+    func: Callback | None = None,
+) -> QtThemeGalleryButton:
+    """Make an icon button that shows a popup gallery of theme cards.
+
+    Parameters
+    ----------
+    parent : QWidget | None
+        Parent widget.
+    style : {"stripes", "window", "chips", "pill"}
+        Style of the cards in the popup.
+    columns : int
+        Number of card columns in the popup.
+    auto_connect : bool
+        If True, selecting a theme activates it.
+    tooltip : str
+        Button tooltip.
+    func : Callback | None
+        Called with the theme name when a theme is selected.
+    """
+    from qtextra.widgets.qt_button_icon import QtThemeGalleryButton
+
+    widget = QtThemeGalleryButton(parent=parent, style=style, columns=columns, auto_connect=auto_connect)
+    if tooltip:
+        widget.setToolTip(tooltip)
+    if func:
+        [widget.evt_changed.connect(func_) for func_ in _validate_func(func)]
     return widget
 
 
