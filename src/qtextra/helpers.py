@@ -1390,18 +1390,22 @@ def make_url_btn(
     tooltip: str = "Click here to find out more...",
 ) -> QtImagePushButton:
     """Make Qta button that looks like an URL."""
+    flags = (
+        ("xxsmall", xxsmall),
+        ("xsmall", xsmall),
+        ("small", small),
+        ("normal", normal),
+        ("average", average),
+        ("medium", medium),
+        ("large", large),
+        ("xlarge", xlarge),
+        ("xxlarge", xxlarge),
+    )
+    size_preset = next((name for name, enabled in flags if enabled), None)
     return make_qta_btn(
         parent,
         "help",
-        xxsmall=xxsmall,
-        xsmall=xsmall,
-        small=small,
-        normal=normal,
-        average=average,
-        medium=medium,
-        large=large,
-        xlarge=xlarge,
-        xxlarge=xxlarge,
+        size_preset=ty.cast(QtaSizePreset, size_preset),
         func=func,
         tooltip=tooltip,
     )
