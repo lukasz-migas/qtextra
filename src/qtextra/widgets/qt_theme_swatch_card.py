@@ -32,9 +32,11 @@ COLOR_KEYS = (
     "error",
     "info",
 )
-STRIPE_KEYS = ("background", "foreground", "primary", "secondary", "current")
-CHIP_KEYS = ("foreground", "primary", "secondary", "current", "success", "warning")
-PILL_KEYS = ("foreground", "primary", "secondary", "current")
+# the main role colors - status colors are left out as they look alike across themes
+CORE_KEYS = ("foreground", "primary", "highlight", "secondary", "current")
+STRIPE_KEYS = ("background", *CORE_KEYS)
+CHIP_KEYS = CORE_KEYS
+PILL_KEYS = CORE_KEYS[1:]  # foreground is barely visible against the pill background
 DOT_KEYS = ("success", "warning", "error", "info")
 
 

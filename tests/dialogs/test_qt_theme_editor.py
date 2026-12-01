@@ -4,12 +4,16 @@ from qtpy.QtWidgets import QComboBox, QSpinBox, QWidget
 
 from qtextra.config.theme import DARK_THEME, Themes, get_builtin_theme_data
 from qtextra.dialogs import qt_theme_editor as editor_mod
+from qtextra.widgets import qt_combobox_theme as combobox_mod
+from qtextra.widgets import qt_theme_swatch_card as swatch_mod
 from qtextra.widgets.qt_button_color import QtColorSwatch
 
 
 def _make_dialog(qtbot, monkeypatch):
     themes = Themes()
     monkeypatch.setattr(editor_mod, "THEMES", themes)
+    monkeypatch.setattr(combobox_mod, "THEMES", themes)
+    monkeypatch.setattr(swatch_mod, "THEMES", themes)
     monkeypatch.setattr(themes, "register_themes", lambda names=None: None)
     preview_target = QWidget()
     qtbot.addWidget(preview_target)
@@ -21,7 +25,8 @@ def _make_dialog(qtbot, monkeypatch):
 def test_theme_editor_builds_full_editor_surface(qtbot, monkeypatch):
     dialog, themes, _ = _make_dialog(qtbot, monkeypatch)
 
-    assert dialog.theme.currentText() == themes.theme
+    assert isinstance(dialog.theme, combobox_mod.QtThemeComboBox)
+    assert dialog.theme.theme_name == themes.theme
     assert dialog.theme_name_value.text() == themes.theme
     assert isinstance(dialog.widgets["type"], QComboBox)
     assert isinstance(dialog.widgets["syntax_style"], QComboBox)
@@ -68,7 +73,7 @@ def test_theme_editor_can_add_new_theme(qtbot, monkeypatch):
 
     assert "custom ocean" in themes.themes
     assert themes["custom ocean"].font_size == themes["light"].font_size
-    assert dialog.theme.currentText() == "custom ocean"
+    assert dialog.theme.theme_name == "custom ocean"
     assert themes.theme == "custom ocean"
     assert dialog.theme_name_value.text() == "custom ocean"
 
@@ -76,7 +81,7 @@ def test_theme_editor_can_add_new_theme(qtbot, monkeypatch):
 def test_theme_editor_restores_builtin_theme_defaults(qtbot, monkeypatch):
     dialog, themes, _ = _make_dialog(qtbot, monkeypatch)
 
-    dialog.theme.setCurrentText("dark")
+    dialog.theme.setCurrentIndex(dialog.theme.findData("dark"))
     themes["dark"].font_size = "22pt"
     themes["dark"].success = "#0c1824"
 
