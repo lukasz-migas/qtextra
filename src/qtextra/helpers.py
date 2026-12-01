@@ -56,12 +56,14 @@ if ty.TYPE_CHECKING:
         QtImagePushButton,
         QtLabelledToolbarPushButton,
         QtLockButton,
+        QtThemeGalleryButton,
         QtToolbarPushButton,
     )
     from qtextra.widgets.qt_button_progress import QtActiveProgressBarButton
     from qtextra.widgets.qt_button_tool import QtToolButton
     from qtextra.widgets.qt_collapsible import QtCheckCollapsible
     from qtextra.widgets.qt_combobox_search import QtSearchableComboBox
+    from qtextra.widgets.qt_combobox_theme import QtThemeComboBox
     from qtextra.widgets.qt_label_click import QtClickableLabel, QtClickLabel
     from qtextra.widgets.qt_label_elide import QtElidingLabel
     from qtextra.widgets.qt_label_icon import QtIconLabel, QtQtaLabel, QtQtaTooltipLabel
@@ -72,6 +74,8 @@ if ty.TYPE_CHECKING:
     from qtextra.widgets.qt_progress_eta import QtLabeledProgressBar
     from qtextra.widgets.qt_select_multi import QtMultiIconSelect, QtMultiSelect
     from qtextra.widgets.qt_separator import QtHorzLine, QtHorzLineWithText, QtVertLine
+    from qtextra.widgets.qt_theme_gallery import QtThemeGallery
+    from qtextra.widgets.qt_theme_swatch_card import QtThemeSwatchCard
     from qtextra.widgets.qt_toggle_group import QtToggleGroup
 
 
@@ -2235,6 +2239,125 @@ def make_swatch_grid(
     return layout, swatches
 
 
+def make_theme_swatch_card(
+    parent: Qw.QWidget | None,
+    theme_name: str,
+    style: ty.Literal["stripes", "window", "chips", "pill"] = "window",
+    selected: bool = False,
+    func: Callback | None = None,
+) -> QtThemeSwatchCard:
+    """Make a small card previewing the colors of a theme.
+
+    Parameters
+    ----------
+    parent : QWidget | None
+        Parent widget.
+    theme_name : str
+        Name of a registered theme.
+    style : {"stripes", "window", "chips", "pill"}
+        Visual style of the card.
+    selected : bool
+        Whether the card is drawn as selected.
+    func : Callback | None
+        Called with the theme name when the card is clicked.
+    """
+    from qtextra.widgets.qt_theme_swatch_card import QtThemeSwatchCard
+
+    widget = QtThemeSwatchCard(parent, theme_name, style=style, selected=selected)
+    if func:
+        [widget.evt_clicked.connect(func_) for func_ in _validate_func(func)]
+    return widget
+
+
+def make_theme_combobox(
+    parent: Qw.QWidget | None,
+    auto_connect: bool = True,
+    func: Callback | None = None,
+) -> QtThemeComboBox:
+    """Make a combobox listing all available themes as color pills.
+
+    Parameters
+    ----------
+    parent : QWidget | None
+        Parent widget.
+    auto_connect : bool
+        If True, choosing a theme activates it.
+    func : Callback | None
+        Called with the theme name when a theme is chosen.
+    """
+    from qtextra.widgets.qt_combobox_theme import QtThemeComboBox
+
+    widget = QtThemeComboBox(parent, auto_connect=auto_connect)
+    if func:
+        [widget.evt_theme_selected.connect(func_) for func_ in _validate_func(func)]
+    return widget
+
+
+def make_theme_gallery(
+    parent: Qw.QWidget | None,
+    style: ty.Literal["stripes", "window", "chips", "pill"] = "window",
+    auto_connect: bool = True,
+    spacing: int = 8,
+    func: Callback | None = None,
+) -> QtThemeGallery:
+    """Make a gallery of theme cards - clicking a card activates the theme.
+
+    Parameters
+    ----------
+    parent : QWidget | None
+        Parent widget.
+    style : {"stripes", "window", "chips", "pill"}
+        Style of the cards.
+    auto_connect : bool
+        If True, clicking a card activates the theme.
+    spacing : int
+        Space between cards.
+    func : Callback | None
+        Called with the theme name when a card is clicked.
+    """
+    from qtextra.widgets.qt_theme_gallery import QtThemeGallery
+
+    widget = QtThemeGallery(parent, style=style, auto_connect=auto_connect, spacing=spacing)
+    if func:
+        [widget.evt_theme_selected.connect(func_) for func_ in _validate_func(func)]
+    return widget
+
+
+def make_theme_gallery_button(
+    parent: Qw.QWidget | None,
+    style: ty.Literal["stripes", "window", "chips", "pill"] = "window",
+    columns: int = 3,
+    auto_connect: bool = True,
+    tooltip: str = "Select theme",
+    func: Callback | None = None,
+) -> QtThemeGalleryButton:
+    """Make an icon button that shows a popup gallery of theme cards.
+
+    Parameters
+    ----------
+    parent : QWidget | None
+        Parent widget.
+    style : {"stripes", "window", "chips", "pill"}
+        Style of the cards in the popup.
+    columns : int
+        Number of card columns in the popup.
+    auto_connect : bool
+        If True, selecting a theme activates it.
+    tooltip : str
+        Button tooltip.
+    func : Callback | None
+        Called with the theme name when a theme is selected.
+    """
+    from qtextra.widgets.qt_button_icon import QtThemeGalleryButton
+
+    widget = QtThemeGalleryButton(parent=parent, style=style, columns=columns, auto_connect=auto_connect)
+    if tooltip:
+        widget.setToolTip(tooltip)
+    if func:
+        [widget.evt_changed.connect(func_) for func_ in _validate_func(func)]
+    return widget
+
+
 def show_menu(
     menu: Qw.QMenu | None = None,
     func_menu: ty.Callable | None = None,
@@ -2479,7 +2602,7 @@ def make_int_spin_box(
     if special_value:
         widget.setSpecialValueText(special_value)
     if expand:
-        widget.setSizePolicy(Qw.QSizePolicy.Policy.MinimumExpanding, Qw.QSizePolicy.Policy.Minimum)
+        widget.setSizePolicy(Qw.QSizePolicy.Policy.MinimumExpanding, Qw.QSizePolicy.Policy.Fixed)
     if func:
         [widget.valueChanged.connect(func_) for func_ in _validate_func(func)]
     set_properties(widget, properties)
@@ -2522,7 +2645,7 @@ def make_double_spin_box(
     if special_value:
         widget.setSpecialValueText(special_value)
     if expand:
-        widget.setSizePolicy(Qw.QSizePolicy.Policy.MinimumExpanding, Qw.QSizePolicy.Policy.Minimum)
+        widget.setSizePolicy(Qw.QSizePolicy.Policy.MinimumExpanding, Qw.QSizePolicy.Policy.Fixed)
     if func:
         [widget.valueChanged.connect(func_) for func_ in _validate_func(func)]
     return widget

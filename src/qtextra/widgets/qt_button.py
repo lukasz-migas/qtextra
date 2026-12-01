@@ -29,9 +29,16 @@ class QtPushButton(QPushButton):
         self._label.setAlignment(Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter)
         self._label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self._layout.addWidget(self._label)
+        self.toggled.connect(self._on_toggled)
 
         if text is not None:
             self.setText(text)
+
+    def _on_toggled(self, state: bool) -> None:
+        """Mirror checked state on the inner label so the stylesheet can set a contrasting text color."""
+        from qtextra.helpers import set_properties
+
+        set_properties(self._label, {"checked": state})
 
     def setWordWrap(self, state: bool) -> None:
         """Set word wrap on the button."""

@@ -39,10 +39,12 @@ QtListView::item:hover {
 /* (as opposed to focused on another application) */
 QtListView::item:selected:active{
   background: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 {{ current }}, stop: 1 {{ darken(current, 15) }});
+  color: {{ replace(current) }};
 }
 
 QtListView::item:selected:!active {
   background: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 {{ darken(current, 10) }}, stop: 1 {{ darken(current, 25) }});
+  color: {{ replace(current) }};
 }
 
 QtListView QLineEdit {
@@ -82,5 +84,5 @@ QtListWidget::item, QtListScrollWidget::item {
 }
 
 QListWidget::item:hover, QListWidget::item:focus {
-    background-color: {{ lighten(highlight, 20) }};
+    background-color: {{ opacity(highlight, 140) }};
 }

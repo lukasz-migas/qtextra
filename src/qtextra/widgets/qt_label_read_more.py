@@ -20,8 +20,9 @@ class QReadMoreLessLabel(QWidget):
         self.readless_text = ""
 
         # Explanation text
+        # labels are top-aligned themselves - aligning the layout would pin word-wrapped labels to their
+        # default size hint and clip the text
         self.explanation_layout = QHBoxLayout()
-        self.explanation_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.mousePressEvent = self.state_toggle
 
         if "<moreless>" in text:
@@ -35,6 +36,7 @@ class QReadMoreLessLabel(QWidget):
         self.explanation_text_left = QLabel(text_left, self)
         self.explanation_text_left.setWordWrap(True)
         self.explanation_text_left.setTextFormat(Qt.TextFormat.RichText)
+        self.explanation_text_left.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self.explanation_layout.addWidget(self.explanation_text_left, 50)
 
         # Vertical Line Break
@@ -44,11 +46,10 @@ class QReadMoreLessLabel(QWidget):
         self.explanation_text_right = QLabel(text_right, self)
         self.explanation_text_right.setWordWrap(True)
         self.explanation_text_right.setTextFormat(Qt.TextFormat.RichText)
+        self.explanation_text_right.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self.explanation_layout.addWidget(self.explanation_text_right, 50)
 
-        if self.readmore_text is not None and self.readmore_right.strip() == "":
-            self.vertical_break.setHidden(True)
-            self.explanation_text_right.setHidden(True)
+        self._set_right_visible(bool(text_right))
 
         self.setLayout(self.explanation_layout)
 
@@ -61,6 +62,12 @@ class QReadMoreLessLabel(QWidget):
             else:
                 self.explanation_text_left.setText(self.readless_text + "<b>Read more...</b>")
                 self.explanation_text_right.setText("")
+            self._set_right_visible(self.readmore)
+
+    def _set_right_visible(self, visible: bool) -> None:
+        """Show the right column only when it has text, so the left column can use the full width."""
+        self.vertical_break.setVisible(visible)
+        self.explanation_text_right.setVisible(visible)
 
 
 if __name__ == "__main__":  # pragma: no cover

@@ -17,6 +17,7 @@ QPushButton:pressed {
 
 QPushButton:checked {
   background-color: {{ secondary }};
+  color: {{ replace(secondary) }};
 }
 
 QPushButton:disabled {
@@ -44,6 +45,20 @@ QWidget[emphasized="true"] QPushButton:pressed {
 
 QWidget[emphasized="true"] QPushButton:checked {
   background-color: {{ current }};
+  color: {{ replace(current) }};
+}
+
+/* QtPushButton renders text in an inner QLabel - its `checked` property mirrors the button state */
+QtPushButton QLabel[checked="true"] {
+  color: {{ replace(secondary) }};
+}
+
+QWidget[emphasized="true"] QtPushButton QLabel[checked="true"] {
+  color: {{ replace(current) }};
+}
+
+QtPushButton QLabel:disabled {
+  color: {{ opacity(text, 90) }};
 }
 
 /* ------------- QPushButton --------- */
@@ -216,6 +231,7 @@ QtPushButton[with_menu=true] QMenu::item {
 QtPushButton[with_menu=true] QMenu::item:selected {
     font-size: {{ increase(font_size, 3) }};
     background: {{ highlight }};
+    color: {{ replace(highlight) }};
 }
 
 

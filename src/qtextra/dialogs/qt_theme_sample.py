@@ -12,16 +12,23 @@ from qtpy.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QLineEdit,
+    QListWidget,
     QProgressBar,
     QPushButton,
     QRadioButton,
     QScrollBar,
+    QSizePolicy,
     QSlider,
     QSpinBox,
+    QTableWidget,
+    QTableWidgetItem,
     QTabWidget,
     QTextEdit,
     QTimeEdit,
+    QTreeWidget,
+    QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -108,6 +115,12 @@ class QtSampleWidget(QWidget):
         qtextra_group = hp.make_group_box(self, "qtextra Widgets", is_flat=False)
         qtextra_group.setLayout(self._make_qtextra_sample_layout())
         main_layout.addWidget(qtextra_group)
+        main_layout.addStretch(1)
+
+        # keep every widget at its natural height - otherwise, when the sample gets less height than it asks for
+        # (e.g. in a scroll area), tabs and group boxes collapse and text gets clipped
+        for group in (qt_group, qtextra_group):
+            _fix_layout_heights(group.layout())
 
     def _make_qt_sample_layout(self, emphasized: bool) -> QVBoxLayout:
         """Build the standard Qt preview section."""
@@ -140,7 +153,7 @@ class QtSampleWidget(QWidget):
         lay.addWidget(scroll)
         lay.addWidget(QRangeSlider(Qt.Orientation.Horizontal, self))
         text = QTextEdit()
-        text.setMaximumHeight(100)
+        text.setFixedHeight(100)
         text.setHtml(blurb)
         lay.addWidget(text)
         lay.addWidget(QTimeEdit())
@@ -223,8 +236,8 @@ class QtSampleWidget(QWidget):
         layout.addWidget(progress_btn)
 
         color_row = hp.make_h_layout(
-            hp.make_swatch(self, "#1ed760", tooltip="Success swatch"),
-            hp.make_swatch(self, "#529eff", tooltip="Info swatch"),
+            hp.make_swatch(self, "#1ed760", tooltip="Success swatch", size=(32, 32)),
+            hp.make_swatch(self, "#529eff", tooltip="Info swatch", size=(32, 32)),
             ColorCircleButton("#ff693c", parent=self),
             spacing=8,
         )
@@ -233,3 +246,97 @@ class QtSampleWidget(QWidget):
 
         layout.addWidget(QReadMoreLessLabel(self, read_more_blurb))
         return layout
+
+
+def _fix_layout_heights(layout: QLayout) -> None:
+    """Fix the height of every widget in layout (recursively), except word-wrapped text which needs to grow."""
+    for index in range(layout.count()):
+        item = layout.itemAt(index)
+        if item.layout() is not None:
+            _fix_layout_heights(item.layout())
+        widget = item.widget()
+        if widget is not None and not isinstance(widget, QReadMoreLessLabel):
+            _fix_height(widget)
+
+
+def _fix_height(*widgets: QWidget) -> None:
+    """Keep widgets at their natural height so nothing stretches when the preview is resized."""
+    for widget in widgets:
+        policy = widget.sizePolicy()
+        policy.setVerticalPolicy(QSizePolicy.Policy.Fixed)
+        widget.setSizePolicy(policy)
+
+
+class QtCompactThemeSample(QWidget):
+    """Compact preview of commonly used widgets in their normal, checked, selected and disabled states."""
+
+    def __init__(self, parent: QWidget | None = None, emphasized: bool = False):
+        super().__init__(parent)
+        self.setProperty("emphasized", emphasized)
+        grid = hp.make_grid_layout(spacing=6, margin=8, parent=self, column_to_stretch={0: 1, 1: 1})
+
+        # tabs with a selected tab
+        tabs = QTabWidget(self)
+        for text in ("Image", "ROC", "Histograms", "Metrics"):
+            tabs.addTab(QWidget(), text)
+        tabs.setCurrentIndex(1)
+        tabs.setFixedHeight(34)
+        grid.addWidget(tabs, 0, 0, 1, 2)
+
+        # buttons - normal, checked, disabled - and a toggle group
+        checked = hp.make_btn(self, "Checked", checkable=True, check=True)
+        disabled = hp.make_btn(self, "Disabled", disabled=True)
+        toggle = QtToggleGroup(self, ["Basic", "Advanced"], value="Basic")
+        grid.addLayout(hp.make_h_layout(hp.make_btn(self, "Button"), checked, disabled, spacing=4), 1, 0)
+        grid.addWidget(toggle, 1, 1)
+
+        # inputs
+        combo = hp.make_combobox(self, ["Combo option", "Second"])
+        line_edit = hp.make_line_edit(self, "selected text", placeholder="Placeholder")
+        line_edit.selectAll()
+        spin = hp.make_int_spin_box(self, value=5)
+        double_spin = hp.make_double_spin_box(self, value=0.5, n_decimals=2, step_size=0.1)
+        grid.addLayout(hp.make_h_layout(combo, line_edit, spacing=4, stretch_id=1), 2, 0)
+        grid.addLayout(hp.make_h_layout(spin, double_spin, spacing=4), 2, 1)
+
+        # checks, radio, slider and progress
+        check_on = hp.make_checkbox(self, "On", value=True)
+        check_off = hp.make_checkbox(self, "Off", value=False)
+        radio = hp.make_radio_btn(self, "Radio", checked=True)
+        grid.addLayout(hp.make_h_layout(check_on, check_off, radio, stretch_after=True, spacing=8), 3, 0)
+        slider = hp.make_slider(self, 0, 100, value=40)
+        progress = hp.make_progressbar(self)
+        progress.setValue(60)
+        grid.addLayout(hp.make_h_layout(slider, progress, spacing=6), 3, 1)
+
+        # item views, each with a selected row
+        table = QTableWidget(4, 2, self)
+        for row in range(4):
+            for column in range(2):
+                table.setItem(row, column, QTableWidgetItem(f"cell {row},{column}"))
+        table.selectRow(1)
+        list_widget = QListWidget(self)
+        list_widget.addItems(["item A", "item B (selected)", "item C", "item D"])
+        list_widget.setCurrentRow(1)
+        tree = QTreeWidget(self)
+        tree.setHeaderHidden(True)
+        root = QTreeWidgetItem(tree, ["group"])
+        for text in ("node A", "node B (selected)"):
+            QTreeWidgetItem(root, [text])
+        tree.expandAll()
+        tree.setCurrentItem(root.child(1))
+        for view in (table, list_widget, tree):
+            view.setFixedHeight(120)
+        grid.addLayout(hp.make_h_layout(table, list_widget, tree, spacing=6), 4, 0, 1, 2)
+
+        # status labels
+        status = hp.make_h_layout(spacing=8)
+        for key in ("success", "warning", "error"):
+            label = hp.make_label(self, key.upper())
+            label.setObjectName(f"{key}_label")
+            status.addWidget(label)
+        status.addStretch(1)
+        grid.addLayout(status, 5, 0, 1, 2)
+
+        _fix_height(checked, disabled, toggle, line_edit, combo, spin, double_spin, slider, progress)
+        grid.setRowStretch(6, 1)  # extra height goes below the content

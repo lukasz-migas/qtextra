@@ -23,6 +23,13 @@ QWidget[emphasized="true"]  QComboBox {
     background-color: {{ primary }};
 }
 
+/* popup items - an explicit rule makes the stylesheet draw the menu-style popup (macOS) instead of the
+   native style, which otherwise paints white text on the `secondary` highlight */
+QComboBox::item:selected {
+    background-color: {{ secondary }};
+    color: {{ replace(secondary) }};
+}
+
 QComboBox::drop-down {
     width: 26px;
     border-top-right-radius: 2px;
@@ -58,11 +65,12 @@ QListView {
 }
 
 QListView:item:hover {
-    background-color: {{ lighten(highlight, 20) }};
+    background-color: {{ opacity(highlight, 140) }};
 }
 
 QListView:item:selected {
     background-color: {{ highlight }};
+    color: {{ replace(highlight) }};
 }
 
 QListView::indicator:unchecked {

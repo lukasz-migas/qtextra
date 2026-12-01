@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 import typing as ty
 import warnings
 from contextlib import suppress
@@ -23,6 +24,7 @@ from qtpy.QtCore import (  # type: ignore[attr-defined]
 )
 from qtpy.QtGui import QBrush, QColor, QEnterEvent, QFont, QFontMetrics, QIcon, QPainter, QPolygonF, QResizeEvent
 from qtpy.QtWidgets import (
+    QApplication,
     QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
@@ -910,6 +912,108 @@ class QtMultiThemeButton(QtMultiStatePushButton):
         self.evt_changed.connect(THEMES.set_theme)
 
 
+class QtThemeGalleryButton(QtMultiThemeButton):
+    """Theme button that shows a popup gallery of theme cards instead of a list of menu options.
+
+    Clicking a card selects the theme (`evt_changed`) and closes the popup.
+
+    Parameters
+    ----------
+    style : {"stripes", "window", "chips", "pill"}
+        Style of the cards in the popup.
+    columns : int
+        Number of card columns in the popup.
+    auto_connect : bool
+        If True, selecting a theme activates it.
+    auto_show_menu_on_hover : bool
+        Open the popup on hover instead of on click. Off by default - the popup is large, so moving the cursor
+        from the button into it would otherwise close it.
+    """
+
+    POPUP_MARGIN = 8
+    POPUP_SPACING = 8
+    # a click that closes the popup must not reopen it straight away
+    REOPEN_GUARD_S = 0.3
+
+    def __init__(
+        self,
+        *args: ty.Any,
+        style: str = "window",
+        columns: int = 3,
+        auto_show_menu_on_hover: bool = False,
+        **kwargs: ty.Any,
+    ):
+        from qtextra.widgets.qt_theme_swatch_card import _check_style
+
+        _check_style(style)
+        self.card_style = style
+        self.columns = max(1, columns)
+        self.gallery = None
+        self._menu_closed_at = 0.0
+        super().__init__(*args, auto_show_menu_on_hover=auto_show_menu_on_hover, **kwargs)
+        # open on release - the base class opens on press, so the release would land on the freshly shown popup
+        # and close it again (macOS)
+        self.clicked.connect(self._on_released)
+
+    def on_click(self) -> None:
+        """Emit the click without opening the popup - that happens on release in `_on_released`."""
+        QtImagePushButton.on_click(self)
+
+    def _on_released(self) -> None:
+        if self._auto_show_menu_on_hover:
+            return
+        if time.monotonic() - self._menu_closed_at < self.REOPEN_GUARD_S:
+            return
+        self.set_and_show_menu()
+
+    def _on_menu_hidden(self) -> None:
+        self._menu_closed_at = time.monotonic()
+
+    def _popup_columns(self, n_cards: int) -> int:
+        """Requested number of columns, reduced if the grid would not fit on the screen."""
+        from qtextra.widgets.qt_theme_swatch_card import SWATCH_CARD_SIZES
+
+        card_width = SWATCH_CARD_SIZES[self.card_style][0]
+        screen = self.window().screen() if self.window() else QApplication.primaryScreen()
+        fit = (screen.availableGeometry().width() - 2 * self.POPUP_MARGIN) // (card_width + self.POPUP_SPACING)
+        return max(1, min(self.columns, n_cards, fit))
+
+    def set_and_show_menu(self) -> None:
+        """Show the theme gallery below the button."""
+        from qtpy.QtWidgets import QWidgetAction
+
+        from qtextra.widgets.qt_theme_gallery import QtThemeGallery
+
+        menu = hp.make_menu(self)
+        menu.aboutToHide.connect(self._on_menu_hidden)
+        container = QWidget(menu)
+        gallery = QtThemeGallery(
+            container,
+            style=self.card_style,
+            auto_connect=False,
+            spacing=self.POPUP_SPACING,
+            columns=self._popup_columns(len(THEMES.available_themes())),
+        )
+        # the button state may differ from the active theme when auto_connect is off
+        for name, card in gallery.cards.items():
+            card.set_selected(name == self.state)
+        gallery.evt_theme_selected.connect(partial(self._on_gallery_selected, menu))
+        hp.make_v_layout(gallery, margin=self.POPUP_MARGIN, parent=container)
+
+        action = QWidgetAction(menu)
+        action.setDefaultWidget(container)
+        menu.addAction(action)
+        self.gallery = gallery
+        self._menu = menu
+        # show() would size the menu with adjustSize(), which caps it at 2/3 of the screen width and clips the grid
+        menu.setFixedSize(menu.sizeHint())
+        hp.show_below_widget(menu, self, x_offset=20)
+
+    def _on_gallery_selected(self, menu: QWidget, theme_name: str) -> None:
+        menu.close()
+        self.set_state(theme_name)
+
+
 class QtToolbarPushButton(QtImagePushButton):
     """Image button."""
 
@@ -1435,6 +1539,7 @@ if __name__ == "__main__":  # pragma: no cover
         lay.addWidget(QtStateButton(parent=frame, auto_connect=True))
         lay.addWidget(QtEmotionButton(parent=frame, auto_connect=True))
         lay.addWidget(QtMultiThemeButton(parent=frame, auto_connect=True, auto_show_menu_on_hover=False))
+        lay.addWidget(QtThemeGalleryButton(parent=frame, auto_connect=True))
 
         ha.addWidget(hp.make_v_line())
 

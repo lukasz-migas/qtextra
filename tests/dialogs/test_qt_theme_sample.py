@@ -19,3 +19,21 @@ def test_qt_theme_sample_includes_qtextra_widgets(qtbot):
     assert widget.findChildren(QtActiveProgressBarButton)
     assert widget.findChildren(QtNotificationBadge)
     assert widget.findChildren(QReadMoreLessLabel)
+
+
+def test_compact_theme_sample_keeps_inputs_at_natural_height(qtbot):
+    from qtpy.QtWidgets import QAbstractSpinBox
+
+    from qtextra.dialogs.qt_theme_sample import QtCompactThemeSample
+
+    widget = QtCompactThemeSample()
+    qtbot.addWidget(widget)
+    widget.resize(640, 800)  # much taller than needed
+    widget.show()
+    qtbot.waitExposed(widget)
+
+    assert widget.findChildren(QtToggleGroup)
+    spin_boxes = widget.findChildren(QAbstractSpinBox)
+    assert len(spin_boxes) == 2
+    for spin in spin_boxes:
+        assert spin.height() == spin.sizeHint().height()

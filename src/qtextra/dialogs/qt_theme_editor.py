@@ -68,8 +68,8 @@ class QtThemeEditorDialog(QtDialog):
     def make_panel(self) -> QLayout:
         """Make panel."""
         theme_label = hp.make_label(self, "Theme")
-        self.theme = hp.make_combobox(self, THEMES.available_themes(), value=THEMES.theme)
-        self.theme.currentTextChanged.connect(self.on_set_theme)
+        # the editor activates the theme itself in `on_set_theme`
+        self.theme = hp.make_theme_combobox(self, auto_connect=False, func=self.on_set_theme)
 
         self.new_theme_btn = hp.make_qta_btn(self, "add")
         self.new_theme_btn.setToolTip("Duplicate the current theme")
@@ -177,7 +177,7 @@ class QtThemeEditorDialog(QtDialog):
 
     def on_restore_theme(self) -> None:
         """Restore original theme."""
-        theme_name = self.theme.currentText()
+        theme_name = self.theme.theme_name
         if theme_name not in {"dark", "light"}:
             return
 
@@ -195,7 +195,7 @@ class QtThemeEditorDialog(QtDialog):
             restored_theme = Theme(**theme_data)
             for key, value in restored_theme:
                 setattr(THEMES.themes[theme_name], key, value)
-        self.on_set_theme(self.theme.currentText())
+        self.on_set_theme(self.theme.theme_name)
         logger.debug("Restored built-in theme defaults")
 
     def _set_widget_value(self, key: str, value: str | Color) -> None:
@@ -211,7 +211,7 @@ class QtThemeEditorDialog(QtDialog):
 
     def on_set_theme(self, theme_name: str | None = None) -> None:
         """Update theme."""
-        theme_name = theme_name or self.theme.currentText()
+        theme_name = theme_name or self.theme.theme_name
         hp.disable_widgets(self.restore_btn, disabled=theme_name not in {"dark", "light"})
 
         theme_data = THEMES[theme_name]
@@ -238,14 +238,16 @@ class QtThemeEditorDialog(QtDialog):
         theme_data = THEMES.get_theme().to_dict()
         theme_data["name"] = new_theme
         THEMES.add_theme(new_theme, theme_data, register=True)
-        self.theme.insertItem(0, new_theme)
-        self.theme.setCurrentText(new_theme)
+        # the combobox picks up the new theme via `evt_theme_added`
+        self.theme.set_theme_name(new_theme)
+        self.on_set_theme(new_theme)
         logger.debug(f"Added new theme '{new_theme}'")
 
     def _update_live_theme(self, key: str, value: str | np.ndarray) -> None:
         """Update the active theme and refresh the preview."""
-        theme = self.theme.currentText()
+        theme = self.theme.theme_name
         setattr(THEMES.themes[theme], key, value)
+        self.theme.update()  # repaint the pill with the edited colors
         if self.dlg is not None:
             THEMES.set_theme_stylesheet(self.dlg, theme)
 
@@ -281,13 +283,16 @@ class PreviewDialog(QtDialog):
 
     def make_panel(self) -> QLayout:
         """Make panel."""
-        from qtpy.QtWidgets import QHBoxLayout
+        from qtpy.QtWidgets import QTabWidget
 
-        from qtextra.dialogs.qt_theme_sample import QtSampleWidget
+        from qtextra.dialogs.qt_theme_sample import QtCompactThemeSample, QtSampleWidget
 
-        main_layout = QHBoxLayout()
-        main_layout.addWidget(QtSampleWidget(), stretch=True)
-        return main_layout
+        self.preview_tabs = QTabWidget(self)
+        self.preview_tabs.addTab(QtCompactThemeSample(self), "Compact")
+        full_inner, full_scroll = hp.make_scroll_area(self, horizontal=Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        full_inner.setLayout(hp.make_v_layout(QtSampleWidget()))
+        self.preview_tabs.addTab(full_scroll, "All widgets")
+        return hp.make_v_layout(self.preview_tabs)
 
 
 # For backwards compatibility
