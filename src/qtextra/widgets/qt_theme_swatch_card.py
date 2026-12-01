@@ -38,6 +38,171 @@ PILL_KEYS = ("foreground", "primary", "secondary", "current")
 DOT_KEYS = ("success", "warning", "error", "info")
 
 
+def theme_title(theme_name: str) -> str:
+    """Return display name of a theme, e.g. 'solarized_light' -> 'Solarized Light'."""
+    return theme_name.replace("_", " ").title()
+
+
+def theme_swatch_colors(theme_name: str) -> dict[str, QColor]:
+    """Return the theme colors used by the swatch painters."""
+    theme = THEMES.themes[theme_name]
+    return {key: QColor(*getattr(theme, key).as_rgb_tuple()[:3]) for key in COLOR_KEYS}
+
+
+def paint_theme_swatch(
+    painter: QPainter,
+    rect: QRectF,
+    style: str,
+    colors: dict[str, QColor],
+    title: str,
+    font: QFont,
+    selected: bool = False,
+    hover: bool = False,
+) -> None:
+    """Paint a theme swatch in the given style inside rect.
+
+    Parameters
+    ----------
+    painter : QPainter
+        Active painter.
+    rect : QRectF
+        Area to paint into.
+    style : str
+        One of `SWATCH_CARD_STYLES`.
+    colors : dict[str, QColor]
+        Theme colors, see `theme_swatch_colors`.
+    title : str
+        Text drawn on top of the swatch.
+    font : QFont
+        Base font - size and weight are adjusted per style.
+    selected, hover : bool
+        Draw the selected (accent) or hover outline.
+    """
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    radius = rect.height() / 2 if style == "pill" else 8
+    clip = QPainterPath()
+    clip.addRoundedRect(rect, radius, radius)
+    painter.save()
+    painter.setClipPath(clip)
+    _PAINTERS[style](painter, rect, colors, title, font)
+    painter.restore()
+
+    if selected:
+        pen = QPen(colors["secondary"], 2.5)
+    elif hover:
+        pen = QPen(colors["highlight"].lighter(140), 1.5)
+    else:
+        pen = QPen(QColor(128, 128, 128, 90), 1)
+    painter.setPen(pen)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawRoundedRect(rect, radius, radius)
+    painter.restore()
+
+
+def _draw_title(painter: QPainter, rect: QRectF, title: str, color: QColor, font: QFont, point_size: int) -> None:
+    """Draw the elided title, left-aligned and vertically centered in rect."""
+    font = QFont(font)
+    font.setPointSize(point_size)
+    font.setBold(True)
+    text = QFontMetrics(font).elidedText(title, Qt.TextElideMode.ElideRight, max(int(rect.width()), 0))
+    painter.setFont(font)
+    painter.setPen(color)
+    painter.drawText(rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)
+
+
+def _paint_stripes(painter: QPainter, rect: QRectF, colors: dict[str, QColor], title: str, font: QFont) -> None:
+    """Palette columns with the name on a band at the bottom."""
+    width = rect.width() / len(STRIPE_KEYS)
+    for i, key in enumerate(STRIPE_KEYS):
+        painter.fillRect(QRectF(rect.left() + i * width, rect.top(), width + 1, rect.height()), colors[key])
+    band = QRectF(rect.left(), rect.bottom() - 26, rect.width(), 26)
+    band_color = QColor(colors["background"])
+    band_color.setAlpha(215)
+    painter.fillRect(band, band_color)
+    _draw_title(painter, band.adjusted(8, 0, -8, 0), title, colors["text"], font, 11)
+
+
+def _paint_window(painter: QPainter, rect: QRectF, colors: dict[str, QColor], title: str, font: QFont) -> None:
+    """Miniature app window - title bar, status dots, sidebar, text lines and buttons."""
+    painter.fillRect(rect, colors["background"])
+    bar = QRectF(rect.left(), rect.top(), rect.width(), 22)
+    painter.fillRect(bar, colors["foreground"])
+    dots_width = len(DOT_KEYS) * 11 + 6
+    _draw_title(painter, bar.adjusted(8, 0, -dots_width - 4, 0), title, colors["text"], font, 10)
+
+    painter.setPen(Qt.PenStyle.NoPen)
+    for i, key in enumerate(reversed(DOT_KEYS)):
+        painter.setBrush(colors[key])
+        painter.drawEllipse(QRectF(bar.right() - 14 - i * 11, bar.center().y() - 3.5, 7, 7))
+
+    side = QRectF(rect.left(), bar.bottom(), 34, rect.bottom() - bar.bottom())
+    is_dark = colors["background"].lightness() < 128
+    painter.fillRect(side, colors["foreground"].darker(115) if is_dark else colors["foreground"])
+    painter.setBrush(colors["current"])
+    painter.drawRoundedRect(QRectF(side.left() + 7, side.top() + 10, 20, 6), 3, 3)
+    painter.setBrush(colors["primary"])
+    for i in range(2):
+        painter.drawRoundedRect(QRectF(side.left() + 7, side.top() + 24 + i * 12, 20, 6), 3, 3)
+
+    left = side.right() + 10
+    text_color = QColor(colors["text"])
+    for i, fraction in enumerate((0.75, 0.55, 0.65)):
+        text_color.setAlpha(200 if i == 0 else 110)
+        painter.setBrush(text_color)
+        line = QRectF(left, side.top() + 10 + i * 11, (rect.right() - left - 10) * fraction, 5)
+        painter.drawRoundedRect(line, 2.5, 2.5)
+
+    button_width = min(52.0, (rect.right() - left - 16) / 2)
+    button_y = rect.bottom() - 26
+    painter.setBrush(colors["secondary"])
+    painter.drawRoundedRect(QRectF(left, button_y, button_width, 16), 4, 4)
+    painter.setBrush(colors["primary"])
+    painter.drawRoundedRect(QRectF(left + button_width + 6, button_y, button_width, 16), 4, 4)
+
+
+def _paint_chips(painter: QPainter, rect: QRectF, colors: dict[str, QColor], title: str, font: QFont) -> None:
+    """Theme background with the name on top and a row of accent chips."""
+    painter.fillRect(rect, colors["background"])
+    _draw_title(
+        painter, QRectF(rect.left() + 10, rect.top() + 6, rect.width() - 20, 24), title, colors["text"], font, 12
+    )
+    gap = 6
+    size = (rect.width() - 20 - gap * (len(CHIP_KEYS) - 1)) / len(CHIP_KEYS)
+    height = min(size * 1.4, rect.height() - 46)
+    painter.setPen(Qt.PenStyle.NoPen)
+    for i, key in enumerate(CHIP_KEYS):
+        painter.setBrush(colors[key])
+        chip = QRectF(rect.left() + 10 + i * (size + gap), rect.bottom() - 10 - height, size, height)
+        painter.drawRoundedRect(chip, 5, 5)
+
+
+def _paint_pill(painter: QPainter, rect: QRectF, colors: dict[str, QColor], title: str, font: QFont) -> None:
+    """Single line - name on the background with overlapping color dots on the right."""
+    painter.fillRect(rect, colors["background"])
+    diameter = rect.height() - 12
+    step = diameter - 4
+    painter.setPen(Qt.PenStyle.NoPen)
+    for i, key in enumerate(reversed(PILL_KEYS)):
+        painter.setBrush(colors[key])
+        painter.drawEllipse(QRectF(rect.right() - 10 - diameter - i * step, rect.top() + 6, diameter, diameter))
+    dots_width = diameter + (len(PILL_KEYS) - 1) * step + 16
+    _draw_title(painter, rect.adjusted(12, 0, -dots_width, 0), title, colors["text"], font, 10)
+
+
+_PAINTERS: dict[str, ty.Callable[[QPainter, QRectF, dict[str, QColor], str, QFont], None]] = {
+    "stripes": _paint_stripes,
+    "window": _paint_window,
+    "chips": _paint_chips,
+    "pill": _paint_pill,
+}
+
+
+def _check_style(style: str) -> None:
+    if style not in SWATCH_CARD_STYLES:
+        raise ValueError(f"Unknown swatch card style '{style}' - use one of {SWATCH_CARD_STYLES}")
+
+
 class QtThemeSwatchCard(QWidget):
     """Card giving the general vibe of a theme, with its name drawn on top.
 
@@ -66,8 +231,7 @@ class QtThemeSwatchCard(QWidget):
         selected: bool = False,
     ):
         super().__init__(parent)
-        if style not in SWATCH_CARD_STYLES:
-            raise ValueError(f"Unknown swatch card style '{style}' - use one of {SWATCH_CARD_STYLES}")
+        _check_style(style)
         self._style = style
         self._selected = selected
         self._hover = False
@@ -81,12 +245,19 @@ class QtThemeSwatchCard(QWidget):
     @property
     def title(self) -> str:
         """Display name of the theme."""
-        return self.theme_name.replace("_", " ").title()
+        return theme_title(self.theme_name)
 
     @property
     def card_style(self) -> str:
         """Visual style of the card."""
         return self._style
+
+    def set_card_style(self, style: SwatchCardStyle) -> None:
+        """Change the visual style of the card."""
+        _check_style(style)
+        self._style = style
+        self.updateGeometry()
+        self.update()
 
     @property
     def selected(self) -> bool:
@@ -105,8 +276,7 @@ class QtThemeSwatchCard(QWidget):
 
     def refresh(self) -> None:
         """Re-read the theme colors, e.g. after the theme was edited."""
-        theme = THEMES.themes[self.theme_name]
-        self._colors = {key: QColor(*getattr(theme, key).as_rgb_tuple()[:3]) for key in COLOR_KEYS}
+        self._colors = theme_swatch_colors(self.theme_name)
         self.setToolTip(self.title)
         self.update()
 
@@ -135,116 +305,10 @@ class QtThemeSwatchCard(QWidget):
     def paintEvent(self, event: QPaintEvent) -> None:
         """Paint the card."""
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         rect = QRectF(self.rect()).adjusted(2, 2, -2, -2)
-        radius = rect.height() / 2 if self._style == "pill" else 8
-        clip = QPainterPath()
-        clip.addRoundedRect(rect, radius, radius)
-        painter.save()
-        painter.setClipPath(clip)
-        getattr(self, f"_paint_{self._style}")(painter, rect)
-        painter.restore()
-
-        if self._selected:
-            pen = QPen(self._colors["secondary"], 2.5)
-        elif self._hover:
-            pen = QPen(self._colors["highlight"].lighter(140), 1.5)
-        else:
-            pen = QPen(QColor(128, 128, 128, 90), 1)
-        painter.setPen(pen)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRoundedRect(rect, radius, radius)
-
-    def _font(self, point_size: int) -> QFont:
-        font = QFont(self.font())
-        font.setPointSize(point_size)
-        font.setBold(True)
-        return font
-
-    def _draw_title(self, painter: QPainter, rect: QRectF, point_size: int) -> None:
-        """Draw the elided theme name, left-aligned and vertically centered in rect."""
-        font = self._font(point_size)
-        text = QFontMetrics(font).elidedText(self.title, Qt.TextElideMode.ElideRight, int(rect.width()))
-        painter.setFont(font)
-        painter.setPen(self._colors["text"])
-        painter.drawText(rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)
-
-    def _paint_stripes(self, painter: QPainter, rect: QRectF) -> None:
-        """Palette columns with the name on a band at the bottom."""
-        colors = self._colors
-        width = rect.width() / len(STRIPE_KEYS)
-        for i, key in enumerate(STRIPE_KEYS):
-            painter.fillRect(QRectF(rect.left() + i * width, rect.top(), width + 1, rect.height()), colors[key])
-        band = QRectF(rect.left(), rect.bottom() - 26, rect.width(), 26)
-        band_color = QColor(colors["background"])
-        band_color.setAlpha(215)
-        painter.fillRect(band, band_color)
-        self._draw_title(painter, band.adjusted(8, 0, -8, 0), 11)
-
-    def _paint_window(self, painter: QPainter, rect: QRectF) -> None:
-        """Miniature app window - title bar, status dots, sidebar, text lines and buttons."""
-        colors = self._colors
-        painter.fillRect(rect, colors["background"])
-        bar = QRectF(rect.left(), rect.top(), rect.width(), 22)
-        painter.fillRect(bar, colors["foreground"])
-        dots_width = len(DOT_KEYS) * 11 + 6
-        self._draw_title(painter, bar.adjusted(8, 0, -dots_width - 4, 0), 10)
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        for i, key in enumerate(reversed(DOT_KEYS)):
-            painter.setBrush(colors[key])
-            painter.drawEllipse(QRectF(bar.right() - 14 - i * 11, bar.center().y() - 3.5, 7, 7))
-
-        side = QRectF(rect.left(), bar.bottom(), 34, rect.bottom() - bar.bottom())
-        is_dark = colors["background"].lightness() < 128
-        painter.fillRect(side, colors["foreground"].darker(115) if is_dark else colors["foreground"])
-        painter.setBrush(colors["current"])
-        painter.drawRoundedRect(QRectF(side.left() + 7, side.top() + 10, 20, 6), 3, 3)
-        painter.setBrush(colors["primary"])
-        for i in range(2):
-            painter.drawRoundedRect(QRectF(side.left() + 7, side.top() + 24 + i * 12, 20, 6), 3, 3)
-
-        left = side.right() + 10
-        text_color = QColor(colors["text"])
-        for i, fraction in enumerate((0.75, 0.55, 0.65)):
-            text_color.setAlpha(200 if i == 0 else 110)
-            painter.setBrush(text_color)
-            line = QRectF(left, side.top() + 10 + i * 11, (rect.right() - left - 10) * fraction, 5)
-            painter.drawRoundedRect(line, 2.5, 2.5)
-
-        button_width = min(52.0, (rect.right() - left - 16) / 2)
-        button_y = rect.bottom() - 26
-        painter.setBrush(colors["secondary"])
-        painter.drawRoundedRect(QRectF(left, button_y, button_width, 16), 4, 4)
-        painter.setBrush(colors["primary"])
-        painter.drawRoundedRect(QRectF(left + button_width + 6, button_y, button_width, 16), 4, 4)
-
-    def _paint_chips(self, painter: QPainter, rect: QRectF) -> None:
-        """Theme background with the name on top and a row of accent chips."""
-        colors = self._colors
-        painter.fillRect(rect, colors["background"])
-        self._draw_title(painter, QRectF(rect.left() + 10, rect.top() + 6, rect.width() - 20, 24), 12)
-        gap = 6
-        size = (rect.width() - 20 - gap * (len(CHIP_KEYS) - 1)) / len(CHIP_KEYS)
-        height = min(size * 1.4, rect.height() - 46)
-        painter.setPen(Qt.PenStyle.NoPen)
-        for i, key in enumerate(CHIP_KEYS):
-            painter.setBrush(colors[key])
-            chip = QRectF(rect.left() + 10 + i * (size + gap), rect.bottom() - 10 - height, size, height)
-            painter.drawRoundedRect(chip, 5, 5)
-
-    def _paint_pill(self, painter: QPainter, rect: QRectF) -> None:
-        """Single line - name on the background with overlapping color dots on the right."""
-        colors = self._colors
-        painter.fillRect(rect, colors["background"])
-        diameter = rect.height() - 12
-        step = diameter - 4
-        painter.setPen(Qt.PenStyle.NoPen)
-        for i, key in enumerate(reversed(PILL_KEYS)):
-            painter.setBrush(colors[key])
-            painter.drawEllipse(QRectF(rect.right() - 10 - diameter - i * step, rect.top() + 6, diameter, diameter))
-        dots_width = diameter + (len(PILL_KEYS) - 1) * step + 16
-        self._draw_title(painter, rect.adjusted(12, 0, -dots_width, 0), 10)
+        paint_theme_swatch(
+            painter, rect, self._style, self._colors, self.title, self.font(), self._selected, self._hover
+        )
 
 
 if __name__ == "__main__":  # pragma: no cover

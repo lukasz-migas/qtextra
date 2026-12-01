@@ -62,6 +62,7 @@ if ty.TYPE_CHECKING:
     from qtextra.widgets.qt_button_tool import QtToolButton
     from qtextra.widgets.qt_collapsible import QtCheckCollapsible
     from qtextra.widgets.qt_combobox_search import QtSearchableComboBox
+    from qtextra.widgets.qt_combobox_theme import QtThemeComboBox
     from qtextra.widgets.qt_label_click import QtClickableLabel, QtClickLabel
     from qtextra.widgets.qt_label_elide import QtElidingLabel
     from qtextra.widgets.qt_label_icon import QtIconLabel, QtQtaLabel, QtQtaTooltipLabel
@@ -72,6 +73,7 @@ if ty.TYPE_CHECKING:
     from qtextra.widgets.qt_progress_eta import QtLabeledProgressBar
     from qtextra.widgets.qt_select_multi import QtMultiIconSelect, QtMultiSelect
     from qtextra.widgets.qt_separator import QtHorzLine, QtHorzLineWithText, QtVertLine
+    from qtextra.widgets.qt_theme_gallery import QtThemeGallery
     from qtextra.widgets.qt_theme_swatch_card import QtThemeSwatchCard
     from qtextra.widgets.qt_toggle_group import QtToggleGroup
 
@@ -2263,6 +2265,60 @@ def make_theme_swatch_card(
     widget = QtThemeSwatchCard(parent, theme_name, style=style, selected=selected)
     if func:
         [widget.evt_clicked.connect(func_) for func_ in _validate_func(func)]
+    return widget
+
+
+def make_theme_combobox(
+    parent: Qw.QWidget | None,
+    auto_connect: bool = True,
+    func: Callback | None = None,
+) -> QtThemeComboBox:
+    """Make a combobox listing all available themes as color pills.
+
+    Parameters
+    ----------
+    parent : QWidget | None
+        Parent widget.
+    auto_connect : bool
+        If True, choosing a theme activates it.
+    func : Callback | None
+        Called with the theme name when a theme is chosen.
+    """
+    from qtextra.widgets.qt_combobox_theme import QtThemeComboBox
+
+    widget = QtThemeComboBox(parent, auto_connect=auto_connect)
+    if func:
+        [widget.evt_theme_selected.connect(func_) for func_ in _validate_func(func)]
+    return widget
+
+
+def make_theme_gallery(
+    parent: Qw.QWidget | None,
+    style: ty.Literal["stripes", "window", "chips", "pill"] = "window",
+    auto_connect: bool = True,
+    spacing: int = 8,
+    func: Callback | None = None,
+) -> QtThemeGallery:
+    """Make a gallery of theme cards - clicking a card activates the theme.
+
+    Parameters
+    ----------
+    parent : QWidget | None
+        Parent widget.
+    style : {"stripes", "window", "chips", "pill"}
+        Style of the cards.
+    auto_connect : bool
+        If True, clicking a card activates the theme.
+    spacing : int
+        Space between cards.
+    func : Callback | None
+        Called with the theme name when a card is clicked.
+    """
+    from qtextra.widgets.qt_theme_gallery import QtThemeGallery
+
+    widget = QtThemeGallery(parent, style=style, auto_connect=auto_connect, spacing=spacing)
+    if func:
+        [widget.evt_theme_selected.connect(func_) for func_ in _validate_func(func)]
     return widget
 
 
