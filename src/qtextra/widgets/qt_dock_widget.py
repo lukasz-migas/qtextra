@@ -10,10 +10,19 @@ from functools import reduce
 from operator import ior
 
 from qtpy.QtCore import Qt
-from qtpy.QtWidgets import QDockWidget, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+from qtpy.QtWidgets import (
+    QDockWidget,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QPushButton,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
 from qtextra.config.events import EVENTS
-from qtextra.helpers import qt_signals_blocked
 
 
 class QtDockedWidget(QDockWidget):
@@ -74,13 +83,12 @@ class QtDockedWidget(QDockWidget):
         self.setWidget(widget)
         if widget:
             widget.setParent(self)
-        self._initial_features = self.features()
-        self.dockLocationChanged.connect(self._set_title_orientation)
 
         # custom title bar
         self.title = QtCustomTitleBar(self, title=self.name)
         self.setTitleBarWidget(self.title)
-        self.visibilityChanged.connect(self._on_visibility_changed)
+        self.dockLocationChanged.connect(self._update_title_bar)
+        self.topLevelChanged.connect(self._update_title_bar)
         EVENTS.evt_splash_msg.emit(f"Setup {name} panel...")
 
     def keyPressEvent(self, event):  # noqa
@@ -89,12 +97,25 @@ class QtDockedWidget(QDockWidget):
         # your method to pass uncaught key-combinations to the viewer.
         return self._parent.keyPressEvent(event)
 
-    def _set_title_orientation(self, area):
-        if area in (Qt.LeftDockWidgetArea, Qt.RightDockWidgetArea):
-            features = self._initial_features
-        else:
-            features = self._initial_features | self.DockWidgetVerticalTitleBar
-        self.setFeatures(features)
+    def _update_title_bar(self) -> None:
+        parent = self.parentWidget()
+        floating = self.isFloating()
+        area = parent.dockWidgetArea(self) if isinstance(parent, QMainWindow) else Qt.DockWidgetArea.NoDockWidgetArea
+        vertical = not floating and area in (
+            Qt.DockWidgetArea.TopDockWidgetArea,
+            Qt.DockWidgetArea.BottomDockWidgetArea,
+        )
+        vertical_flag = QDockWidget.DockWidgetFeature.DockWidgetVerticalTitleBar
+        features = self.features()
+        self.setFeatures(features | vertical_flag if vertical else features & ~vertical_flag)
+
+        # Keep the custom title bar installed so floating docks use the Qt stylesheet.
+        if self.title.vertical != vertical:
+            old_title = self.title
+            self.title = QtCustomTitleBar(self, title=self.name, vertical=vertical)
+            self.setTitleBarWidget(self.title)
+            old_title.deleteLater()
+        self.title.float_button.setToolTip("Dock this panel" if floating else "Float this panel")
 
     @property
     def is_vertical(self):
@@ -107,15 +128,6 @@ class QtDockedWidget(QDockWidget):
                     Qt.RightDockWidgetArea,
                 )
         return self.size().height() > self.size().width()
-
-    def _on_visibility_changed(self, visible):
-        if not visible:
-            return
-        with qt_signals_blocked(self):
-            self.setTitleBarWidget(None)
-            if not self.isFloating():
-                self.title = QtCustomTitleBar(self, title=self.name, vertical=not self.is_vertical)
-                self.setTitleBarWidget(self.title)
 
 
 class QtCustomTitleBar(QLabel):
