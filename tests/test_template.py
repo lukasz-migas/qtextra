@@ -24,3 +24,12 @@ def test_color_for_background_picks_higher_contrast(background: str, expected: s
 def test_template_replace() -> None:
     css = template("QWidget { color: {{ replace(secondary) }}; }", secondary="rgb(255, 204, 102)")
     assert css == "QWidget { color: #000000; }"
+
+
+def test_template_replace_uses_adjusted_background() -> None:
+    # dark-theme error is dark (white text), but lightened by 50% it needs black text
+    css = template("QWidget { color: {{ replace_lighten(error, 50) }}; }", error="rgb(183, 52, 53)")
+    assert css == "QWidget { color: #000000; }"
+    # ayu success is light (black text), darkened by 15% it stays light
+    css = template("QWidget { color: {{ replace_darken(success, 15) }}; }", success="rgb(186, 230, 126)")
+    assert css == "QWidget { color: #000000; }"

@@ -23,6 +23,8 @@ import qtpy.QtWidgets as Qw
 from qtpy.QtCore import QModelIndex, Qt, Signal
 
 from qtextra.widgets._qt_table_models import is_float_like
+from qtextra.widgets.qt_table_colors import foreground_from_background as _foreground_from_background
+from qtextra.widgets.qt_table_colors import rgba_from_colormap as _rgba_array_from_colormap
 from qtextra.widgets.qt_table_view_dataframe import (
     ASCENDING_SORT_INDICATOR,
     DESCENDING_SORT_INDICATOR,
@@ -33,11 +35,9 @@ from qtextra.widgets.qt_table_view_dataframe import (
     StringColumnFilter,
     StringColumnFilterDialog,
     _column_label_to_text,
-    _foreground_from_background,
     _format_cell_value,
     _is_numeric_series,
     _normalize_tabular_data,
-    _rgba_array_from_colormap,
 )
 
 TREE_COLUMN = -1  # model-level identifier of the first (tree) column

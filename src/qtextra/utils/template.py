@@ -29,6 +29,8 @@ darken_or_lighten_pattern = re.compile(r"{{\s?darken_or_lighten\((\w+),?\s?([-\d
 darken_or_lighten_for_theme_pattern = re.compile(r"{{\s?darken_or_lighten_for_theme\((\w+),?\s?([-\d]+)?\)\s?}}")
 opacity_pattern = re.compile(r"{{\s?opacity\((\w+),?\s?([-\d]+)?\)\s?}}")
 replace_pattern = re.compile(r"{{\s?replace\((\w+)\)\s?}}")
+replace_darken_pattern = re.compile(r"{{\s?replace_darken\((\w+),?\s?([-\d]+)?\)\s?}}")
+replace_lighten_pattern = re.compile(r"{{\s?replace_lighten\((\w+),?\s?([-\d]+)?\)\s?}}")
 
 
 def _get_color(color: ty.Union[str, Color]) -> tuple[int, int, int]:
@@ -192,6 +194,14 @@ def template(css, **theme):
         color = matchobj.groups()[0]
         return color_for_background(theme[color])
 
+    def _replace_darken_match(matchobj):
+        color, percentage = matchobj.groups()
+        return color_for_background(darken(theme[color], percentage or 10))
+
+    def _replace_lighten_match(matchobj):
+        color, percentage = matchobj.groups()
+        return color_for_background(lighten(theme[color], percentage or 10))
+
     def _gradient_match(matchobj):
         horizontal = matchobj.groups()[1] == "h"
         stops = [i.strip() for i in matchobj.groups()[1].split("-")]
@@ -209,6 +219,8 @@ def template(css, **theme):
         css = darken_or_lighten_for_theme_pattern.sub(_darken_or_lighten_for_theme_match, css)
         css = opacity_pattern.sub(_opacity_match, css)
         css = replace_pattern.sub(_replace_match, css)
+        css = replace_darken_pattern.sub(_replace_darken_match, css)
+        css = replace_lighten_pattern.sub(_replace_lighten_match, css)
         if isinstance(v, Color):
             v = v.as_rgb()
         css = css.replace(f"{{{{ {k} }}}}", v)

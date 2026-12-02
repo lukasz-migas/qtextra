@@ -243,14 +243,17 @@ QPushButton#update_btn {
 }
 
 QPushButton#success_btn {
+    color: {{ replace_darken(success, 15) }};
     background-color: {{ darken(success, 15) }};
 }
 
 QPushButton#cancel_btn {
+    color: {{ replace_lighten(warning, 30) }};
     background-color: {{ lighten(warning, 30) }};
 }
 
 QPushButton#error_btn {
+    color: {{ replace_lighten(error, 50) }};
     background-color: {{ lighten(error, 50) }};
 }
 

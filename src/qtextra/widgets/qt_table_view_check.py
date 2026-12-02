@@ -29,6 +29,7 @@ from qtpy.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
     QHeaderView,
+    QMenu,
     QStyle,
     QStyledItemDelegate,
     QStyleOptionProgressBar,
@@ -39,9 +40,10 @@ from qtpy.QtWidgets import (
 from superqt.utils import ensure_main_thread
 
 from qtextra.config import THEMES
-from qtextra.helpers import make_qta_icon, qt_signals_blocked
+from qtextra.helpers import get_text, make_qta_icon, qt_signals_blocked
 from qtextra.utils.table_config import TableConfig
 from qtextra.utils.utilities import connect
+from qtextra.widgets.qt_table_colors import ColumnColorModelMixin, TableHeaderMenuMixin
 
 TEXT_COLOR: str = "#000000"
 LINK_COLOR: str = "#0000FF"
@@ -667,7 +669,7 @@ class MultiColumnSingleValueProxyModel(FilterProxyModelBase):
                 value = self.sourceModel().data(index, Qt.ItemDataRole.DisplayRole)
                 if not value:
                     return True
-            results.append(text in value.lower())
+            results.append(text in str(value).lower())
         return self.compare_func(results)
 
 
@@ -766,8 +768,11 @@ class SingleColumnMultiValueProxyModel(FilterProxyModelBase):
         return self.compare_func(results)
 
 
-class QtCheckableItemModel(QAbstractTableModel):
+class QtCheckableItemModel(ColumnColorModelMixin, QAbstractTableModel):
     """Checkable item model."""
+
+    # sorting reorders rows in-place, so cached column colors must follow
+    _COLOR_INVALIDATE_ON_LAYOUT = True
 
     evt_checked = Signal(int, bool)
     evt_value_checked = Signal(int, int, bool)
@@ -806,6 +811,23 @@ class QtCheckableItemModel(QAbstractTableModel):
         self._sort_key_cache: dict[int, list[ty.Any]] = {}
         self._sort_strategy_cache: dict[int, str] = {}
         self._rebuild_sort_lookup()
+        self._init_column_colors()
+
+    def _color_values(self, column: int) -> list[ty.Any]:
+        """Return the values of a column in the current row order."""
+        return [row[column] for row in self._table]
+
+    def _resolve_color_column(self, column: int | str) -> int:
+        """Resolve a header label or column index to a column index."""
+        if isinstance(column, str):
+            if column not in self.header:
+                raise KeyError(f"Column {column!r} not found in the table header.")
+            return self.header.index(column)
+        return int(column)
+
+    def can_color_column(self, column: int) -> bool:
+        """Return whether a column can be colored (color swatch and icon columns cannot)."""
+        return super().can_color_column(column) and column not in self.color_columns and column not in self.icon_columns
 
     def _rebuild_sort_lookup(self) -> None:
         """Build a lookup from initial row index to current sorted position."""
@@ -958,9 +980,13 @@ class QtCheckableItemModel(QAbstractTableModel):
 
         # background color
         if role == Qt.ItemDataRole.BackgroundRole:
-            return QBrush()
+            brush = self._color_brush(row, column, role)
+            return QBrush() if brush is None else brush
         # text color
         if role == Qt.ItemDataRole.ForegroundRole:
+            brush = self._color_brush(row, column, role)
+            if brush is not None:
+                return brush
             if is_color:
                 return QBrush()  # no text in swatch cells anyway
             if column in self.html_columns:
@@ -1201,8 +1227,12 @@ class QtCheckableItemModel(QAbstractTableModel):
         self.layoutChanged.emit()
 
 
-class QtCheckableTableView(QTableView):
-    """Checkbox table."""
+class QtCheckableTableView(TableHeaderMenuMixin, QTableView):
+    """Checkbox table.
+
+    Right-clicking a column header opens a menu to sort, filter (when a ``MultiColumnSingleValueProxyModel`` is
+    attached) and color the column.
+    """
 
     model: ty.Callable[[], QtCheckableItemModel]
 
@@ -1251,6 +1281,7 @@ class QtCheckableTableView(QTableView):
             self.header.sectionClicked.connect(self.sortByColumn)
         if self._double_click_to_check:
             self.doubleClicked.connect(self._on_check_row)
+        self._init_header_menu()
         if isinstance(self._config, TableConfig):
             self.init_from_config()
         connect(THEMES.evt_theme_changed, self._update_color_theme, state=True)
@@ -1749,6 +1780,54 @@ class QtCheckableTableView(QTableView):
         self.header.setSortIndicatorShown(True)
         order = self.horizontalHeader().sortIndicatorOrder()
         return QTableView.sortByColumn(self, index, order)
+
+    def _can_sort_column(self, column: int) -> bool:
+        """Return whether the header menu offers sorting of a column."""
+        model = self.model()
+        if not self._sortable or model is None or (column == 0 and self.checkable):
+            return False
+        return column not in model.no_sort_columns
+
+    def _sort_column(self, column: int, order: Qt.SortOrder) -> None:
+        """Sort by a column in the given order."""
+        self.header.setSortIndicatorShown(True)
+        QTableView.sortByColumn(self, column, order)
+
+    def _add_filter_actions(self, menu: QMenu, column: int) -> bool:
+        """Add filter actions when a ``MultiColumnSingleValueProxyModel`` is attached."""
+        proxy = QTableView.model(self)
+        model = self.model()
+        if not isinstance(proxy, MultiColumnSingleValueProxyModel) or model is None:
+            return False
+        label = self._column_label(column)
+        if column in model.checkable_columns or (column == 0 and self.checkable):
+            action = menu.addAction("Show checked only")
+            action.triggered.connect(lambda _checked=False: proxy.setFilterByState(True, column))
+            action = menu.addAction("Show unchecked only")
+            action.triggered.connect(lambda _checked=False: proxy.setFilterByState(False, column))
+            is_active = column in proxy.filters_by_state
+        else:
+            action = menu.addAction(f"Filter {label}...")
+            action.triggered.connect(lambda _checked=False: self._open_text_filter(proxy, column, label))
+            is_active = column in proxy.filters_by_text
+        action = menu.addAction("Clear filter")
+        action.setEnabled(is_active)
+        action.triggered.connect(lambda _checked=False: self._clear_column_filter(proxy, column))
+        return True
+
+    def _open_text_filter(self, proxy: MultiColumnSingleValueProxyModel, column: int, label: str) -> None:
+        """Ask for text and show only rows whose column contains it."""
+        text = get_text(self, f"Show rows where '{label}' contains:", "Filter", proxy.filters_by_text.get(column, ""))
+        if text is not None:
+            proxy.setFilterByColumn(text, column)
+
+    @staticmethod
+    def _clear_column_filter(proxy: MultiColumnSingleValueProxyModel, column: int) -> None:
+        """Clear the text and check-state filters of a column."""
+        if column in proxy.filters_by_state:
+            proxy.setFilterByState(None, column)
+        if column in proxy.filters_by_text:
+            proxy.setFilterByColumn("", column)
 
     def _emit_double_clicked_row(self, index: QModelIndex) -> None:
         """Forward the double-clicked row index via the legacy signal."""
