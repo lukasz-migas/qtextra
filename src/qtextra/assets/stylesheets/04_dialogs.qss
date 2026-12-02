@@ -48,7 +48,6 @@ QMainWindow::separator:vertical {
 /* ------------- DockWidget title bar --------- */
 
 #QtCustomTitleBar {
-  padding-top:3px;
   background-color: {{ background }};
 }
 
@@ -56,37 +55,43 @@ QMainWindow::separator:vertical {
   background-color: {{ darken(background, 10) }};
 }
 
-#QtCustomTitleBarLine {
-  background-color: {{ foreground }};
+#QtCustomTitleBar[vertical="False"] {
+  border-bottom: 1px solid {{ foreground }};
+}
+
+#QtCustomTitleBar[vertical="True"] {
+  border-right: 1px solid {{ foreground }};
 }
 
 #QtCustomTitleBar > QPushButton {
   background-color: transparent;
-  max-width: 12px;
-  max-height: 12px;
+  min-width: 22px;
+  min-height: 22px;
+  max-width: 22px;
+  max-height: 22px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  margin: 0;
+  padding: 0;
 }
 
 #QtCustomTitleBar > QPushButton:hover {
   background-color: {{ foreground }};
 }
 
+#QtCustomTitleBar > QPushButton:pressed {
+  background-color: {{ primary }};
+}
+
+#QtCustomTitleBar > QPushButton:focus {
+  border-color: {{ text }};
+}
+
 #QtCustomTitleBar > QLabel {
-  color: {{ primary }};
-  font-size: 11pt;
-}
-
-#QTitleBarCloseButton{
-    width: 12px;
-    height: 12px;
-    padding: 0;
-    image: url("theme_{{ id }}:/delete_shape.svg");
-}
-
-#QTitleBarFloatButton{
-    image: url("theme_{{ id }}:/pop_out.svg");
-    width: 10px;
-    height: 8px;
-    padding: 2 1 2 1;
+  color: {{ text }};
+  background-color: transparent;
+  font-size: {{ font_size }};
+  font-weight: 600;
 }
 
 #QTitleBarHideButton{
