@@ -21,6 +21,7 @@ from loguru import logger
 from qtpy.QtCore import Qt
 
 from qtextra.widgets._qt_table_models import BaseTabularTableModel, is_float_like
+from qtextra.widgets.qt_table_colors import ColumnColorModelMixin, add_color_menu
 
 try:
     import polars as pl
@@ -103,39 +104,6 @@ def _format_cell_value(value: ty.Any, formatter: CellFormatter) -> str:
     if callable(formatter):
         return str(formatter(value))
     return formatter.format(value)
-
-
-def _rgba_array_from_colormap(values: np.ndarray, norm: ty.Any, cmap: ty.Any) -> np.ndarray:
-    """Apply a matplotlib norm+cmap to a 1-D float array and return uint8 RGBA (N, 4).
-
-    NaN values receive alpha=0 (transparent sentinel — no color will be rendered).
-    """
-    nan_mask = np.isnan(values)
-    safe = np.where(nan_mask, 0.0, values)
-    rgba_float = cmap(np.clip(norm(safe), 0.0, 1.0))  # (N, 4) float64
-    rgba_u8 = (rgba_float * 255).astype(np.uint8)
-    rgba_u8[nan_mask, 3] = 0
-    return rgba_u8
-
-
-def _foreground_from_background(bg_rgba: np.ndarray) -> np.ndarray:
-    """Compute foreground RGBA from background RGBA using WCAG relative luminance.
-
-    Dark backgrounds get white text; light backgrounds get black text.
-    NaN sentinels (alpha=0) propagate — foreground alpha is also set to 0.
-    Returns uint8 (N, 4).
-    """
-    r = bg_rgba[:, 0].astype(np.float32) / 255.0
-    g = bg_rgba[:, 1].astype(np.float32) / 255.0
-    b = bg_rgba[:, 2].astype(np.float32) / 255.0
-    is_dark = (1.0 - (0.299 * r + 0.587 * g + 0.114 * b)) >= 0.45
-    fg = np.where(
-        is_dark[:, np.newaxis],
-        np.array([255, 255, 255, 255], dtype=np.uint8),
-        np.array([0, 0, 0, 255], dtype=np.uint8),
-    )
-    fg[bg_rgba[:, 3] == 0, 3] = 0  # propagate NaN sentinel
-    return fg.astype(np.uint8)
 
 
 def _set_span_if_needed(
@@ -1360,7 +1328,7 @@ class NoFocusDelegate(Qw.QStyledItemDelegate):
         super().paint(painter, style, index)
 
 
-class DataTableModel(BaseTabularTableModel):
+class DataTableModel(ColumnColorModelMixin, BaseTabularTableModel):
     """Model for DataTableView to connect for DataFrame data."""
 
     def __init__(
@@ -1375,9 +1343,7 @@ class DataTableModel(BaseTabularTableModel):
         self._values = df.to_numpy(copy=False)
         self.set_shape(len(df), df.columns.shape[0])
         self._column_formatters = self._resolve_column_formatters(column_formatters or {})
-        # Per-column pre-computed color arrays.  Key = source column int index.
-        # Value = {'bg': uint8 (N,4), 'fg': uint8 (N,4)}.  Missing key → no color.
-        self._column_colors: dict[int, dict[str, np.ndarray]] = {}
+        self._init_column_colors()
 
     def headerData(self, section, orientation, role=None):
         # Headers for DataTableView are hidden. Header data is shown in HeaderView
@@ -1423,20 +1389,8 @@ class DataTableModel(BaseTabularTableModel):
 
     def _data_at(self, row: int, column: int, role: Qt.ItemDataRole = Qt.ItemDataRole.DisplayRole) -> ty.Any:
         """Return data for a source row and column without allocating an index."""
-        if role == Qt.ItemDataRole.BackgroundRole:
-            entry = self._column_colors.get(column)
-            if entry is not None:
-                bg = entry["bg"][row]
-                if bg[3] != 0:
-                    return Qg.QBrush(Qg.QColor(int(bg[0]), int(bg[1]), int(bg[2]), int(bg[3])))
-            return None
-        if role == Qt.ItemDataRole.ForegroundRole:
-            entry = self._column_colors.get(column)
-            if entry is not None:
-                fg = entry["fg"][row]
-                if fg[3] != 0:
-                    return Qg.QBrush(Qg.QColor(int(fg[0]), int(fg[1]), int(fg[2]), int(fg[3])))
-            return None
+        if role in (Qt.ItemDataRole.BackgroundRole, Qt.ItemDataRole.ForegroundRole):
+            return self._color_brush(row, column, role)
         if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.EditRole):
             value = self._value_at(row, column)
             return self._display_value_for_column(value, column)
@@ -1472,112 +1426,13 @@ class DataTableModel(BaseTabularTableModel):
             raise IndexError(f"Column index {column} out of range [0, {len(self.df.columns)})")
         return column
 
-    def set_numeric_colormap(
-        self,
-        col: int | str,
-        colormap: str = "RdBu_r",
-        vmin: float | None = None,
-        vmax: float | None = None,
-        vcenter: float | None = None,
-    ) -> None:
-        """Pre-compute background/foreground RGBA arrays for a numeric column.
+    def _resolve_color_column(self, column: int | str) -> int:
+        """Resolve a column name or integer to a source column integer."""
+        return self._resolve_column_index(column)
 
-        Parameters
-        ----------
-        col:
-            Source column index (int) or column name (str).
-        colormap:
-            Matplotlib colormap name.
-        vmin:
-            Normalization minimum.  Defaults to column min (ignoring NaN).
-        vmax:
-            Normalization maximum.  Defaults to column max (ignoring NaN).
-        vcenter:
-            If provided, uses TwoSlopeNorm with this centre value (diverging).
-            If None, uses standard Normalize (sequential).
-        """
-        import matplotlib.colors
-        from matplotlib.pyplot import get_cmap
-
-        col_idx = self._resolve_column_index(col)
-        float_values = pd.to_numeric(self.df.iloc[:, col_idx], errors="coerce").to_numpy(np.float64)
-        valid = float_values[~np.isnan(float_values)]
-        if len(valid) == 0:
-            self._column_colors.pop(col_idx, None)
-            self._emit_color_changed(col_idx)
-            return
-        lo = float(valid.min()) if vmin is None else float(vmin)
-        hi = float(valid.max()) if vmax is None else float(vmax)
-        if lo == hi:
-            lo -= 1.0
-            hi += 1.0
-        if vcenter is not None:
-            safe_vc = float(np.clip(vcenter, lo + 1e-9, hi - 1e-9))
-            norm = matplotlib.colors.TwoSlopeNorm(vmin=lo, vcenter=safe_vc, vmax=hi)
-        else:
-            norm = matplotlib.colors.Normalize(vmin=lo, vmax=hi, clip=True)
-        cmap = get_cmap(colormap)
-        bg = _rgba_array_from_colormap(float_values, norm, cmap)
-        self._column_colors[col_idx] = {"bg": bg, "fg": _foreground_from_background(bg)}
-        self._emit_color_changed(col_idx)
-
-    def set_categorical_colormap(self, col: int | str, colormap: str = "tab20") -> None:
-        """Pre-compute background/foreground RGBA arrays for a categorical column.
-
-        Each unique non-NaN value is assigned a distinct colour sampled from the
-        colormap.  Null/NaN values receive alpha=0 (no colour rendered).
-
-        Parameters
-        ----------
-        col:
-            Source column index (int) or column name (str).
-        colormap:
-            Matplotlib qualitative colormap name (e.g. ``'tab20'``, ``'Set3'``).
-        """
-        from matplotlib.pyplot import get_cmap
-
-        col_idx = self._resolve_column_index(col)
-        series = self.df.iloc[:, col_idx]
-        nan_mask = series.isna().to_numpy()
-        str_vals = series.astype(str).to_numpy()
-        unique_vals = list(pd.unique(str_vals[~nan_mask]))
-        if len(unique_vals) == 0:
-            self._column_colors.pop(col_idx, None)
-            self._emit_color_changed(col_idx)
-            return
-        cmap = get_cmap(colormap)
-        n = len(unique_vals)
-        positions = np.linspace(0.0, 1.0, max(n, 2))[:n]
-        val_to_color = {v: (np.array(cmap(positions[i])) * 255).astype(np.uint8) for i, v in enumerate(unique_vals)}
-        bg = np.zeros((len(series), 4), dtype=np.uint8)
-        for i, (v, is_nan) in enumerate(zip(str_vals, nan_mask)):
-            if not is_nan:
-                bg[i] = val_to_color[v]
-        self._column_colors[col_idx] = {"bg": bg, "fg": _foreground_from_background(bg)}
-        self._emit_color_changed(col_idx)
-
-    def clear_column_colors(self, col: int | str) -> None:
-        """Remove the color mapping for a single column."""
-        col_idx = self._resolve_column_index(col)
-        self._column_colors.pop(col_idx, None)
-        self._emit_color_changed(col_idx)
-
-    def clear_all_colors(self) -> None:
-        """Remove all column color mappings."""
-        cols = list(self._column_colors.keys())
-        self._column_colors.clear()
-        for col_idx in cols:
-            self._emit_color_changed(col_idx)
-
-    def _emit_color_changed(self, col_idx: int) -> None:
-        """Emit dataChanged for an entire column for background/foreground roles."""
-        if self._row_count == 0:
-            return
-        self.dataChanged.emit(
-            self.index(0, col_idx),
-            self.index(self._row_count - 1, col_idx),
-            [Qt.ItemDataRole.BackgroundRole, Qt.ItemDataRole.ForegroundRole],
-        )
+    def _color_values(self, column: int) -> pd.Series:
+        """Return the values of a source column."""
+        return self.df.iloc[:, column]
 
 
 class DataTableView(Qw.QTableView):
@@ -2457,37 +2312,9 @@ class HeaderView(Qw.QTableView):
             columns_action.triggered.connect(self._open_column_visibility_dialog)
 
         menu.addSeparator()
-        self._add_color_menu(menu, source_column)
+        add_color_menu(menu, self.parent._source_model, source_column)
 
         menu.exec(position)
-
-    def _add_color_menu(self, menu: Qw.QMenu, source_column: int) -> None:
-        """Append the 'Color' submenu to *menu* for *source_column*."""
-        series = self.proxy_model.df.iloc[:, source_column]
-        is_numeric = _is_numeric_series(series)
-
-        color_menu = menu.addMenu("Color")
-
-        if is_numeric:
-            div_action = color_menu.addAction("This column — numeric (diverging, center=0)")
-            div_action.triggered.connect(lambda _checked=False: self.parent.color_numeric(source_column, vcenter=0.0))
-            seq_action = color_menu.addAction("This column — numeric (sequential)")
-            seq_action.triggered.connect(
-                lambda _checked=False: self.parent.color_numeric(source_column, colormap="viridis", vcenter=None)
-            )
-        else:
-            cat_action = color_menu.addAction("This column — categorical (unique values)")
-            cat_action.triggered.connect(lambda _checked=False: self.parent.color_categorical(source_column))
-
-        clear_col_action = color_menu.addAction("Clear this column")
-        clear_col_action.triggered.connect(lambda _checked=False: self.parent.clear_colors(source_column))
-
-        color_menu.addSeparator()
-
-        all_action = color_menu.addAction("Color entire table (auto)")
-        all_action.triggered.connect(lambda _checked=False: self.parent.color_table())
-        clear_all_action = color_menu.addAction("Clear all colors")
-        clear_all_action.triggered.connect(lambda _checked=False: self.parent.clear_colors())
 
     def _clear_filter(self, source_column: int) -> None:
         """Clear a source column filter."""

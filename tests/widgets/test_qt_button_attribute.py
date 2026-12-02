@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 from qtpy.QtCore import QPoint, Qt
-from qtpy.QtWidgets import QComboBox
+from qtpy.QtWidgets import QComboBox, QSizePolicy
 
 from qtextra.widgets.qt_button_attribute import QtAttributeTagManager
 from qtextra.widgets.qt_layout_scroll import QtScrollableHLayoutWidget
@@ -202,6 +202,10 @@ def test_attribute_manager_layout_modes_keep_add_button_separate(qtbot):
     assert scroll_manager.layout().indexOf(scroll_manager.add_button) >= 0
     assert len(scroll_manager.widgets) == 2
     assert scroll_manager._tag_layout._main_layout.indexOf(scroll_manager.add_button) == -1
+
+    # in flow mode the minimum height must not be the (narrow, one tag per row) size hint
+    assert flow_manager.sizePolicy().verticalPolicy() == QSizePolicy.Policy.Preferred
+    assert scroll_manager.sizePolicy().verticalPolicy() == QSizePolicy.Policy.Minimum
 
     scroll_manager.resize(240, 60)
     scroll_manager.show()

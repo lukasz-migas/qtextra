@@ -5,9 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import pytest
-from qtpy.QtWidgets import QLabel
+from qtpy.QtWidgets import QApplication, QLabel, QSizePolicy
 
-from qtextra.widgets.qt_list_widget import QtListItem, QtListScrollWidget, QtListWidget
+import qtextra.helpers as hp
+from qtextra.widgets.qt_list_widget import QtListItem, QtListScrollWidget, QtListWidget, set_row_size_policy
 
 
 @dataclass
@@ -257,6 +258,61 @@ def test_scroll_widget_iter_respects_visibility(scroll_widget):
 
     assert len(list(scroll_widget.widget_iter())) == 1
     assert len(list(scroll_widget.all_widget_iter())) == 2
+
+
+class DummyFlowItemWidget(QtListItem):
+    """Row whose height depends on its width (wrapping flow layout)."""
+
+    def __init__(self, item, parent=None):
+        super().__init__(parent)
+        self.item = item
+        self.name_label = QLabel(self)
+        labels = [QLabel(f"a fairly long label {index}", self) for index in range(8)]
+        layout = hp.make_v_layout(self.name_label, parent=self, margin=0)
+        layout.addLayout(hp.make_flow_layout(*labels, horizontal_spacing=4, vertical_spacing=2, margin=0))
+        self._set_from_model()
+
+    def _set_from_model(self, _=None) -> None:
+        self.name_label.setText(self.item_model.name)
+
+
+class DummyFlowScrollWidget(DummyScrollWidget):
+    def _make_widget(self, item_model: DummyModel):
+        return DummyFlowItemWidget(item_model, self.widget())
+
+
+def test_scroll_widget_rows_with_height_for_width_leave_no_gaps(qtbot):
+    widget = DummyFlowScrollWidget()
+    qtbot.addWidget(widget)
+    for name in ("Alpha", "Beta", "Gamma"):
+        widget.append_item(DummyModel(name=name, unique_id=name))
+    widget.resize(900, 150)
+    widget.show()
+    qtbot.waitExposed(widget)
+
+    def _extra_height() -> int:
+        QApplication.processEvents()
+        rows = [row for row in widget.widgets.values() if row.isVisible()]
+        content = max(row.geometry().bottom() for row in rows) + 1
+        return widget.widget().height() - max(content, widget.viewport().height())
+
+    assert _extra_height() <= 1
+    widget.set_filter_text("al")
+    widget.set_filter_text("")
+    assert _extra_height() <= 1
+
+
+def test_row_size_policy_depends_on_height_for_width(qtbot):
+    flow_row = DummyFlowItemWidget(DummyModel(name="Alpha", unique_id="a"))
+    plain_row = DummyItemWidget(DummyModel(name="Beta", unique_id="b"))
+    qtbot.addWidget(flow_row)
+    qtbot.addWidget(plain_row)
+
+    set_row_size_policy(flow_row)
+    set_row_size_policy(plain_row)
+
+    assert flow_row.sizePolicy().verticalPolicy() == QSizePolicy.Policy.Preferred
+    assert plain_row.sizePolicy().verticalPolicy() == QSizePolicy.Policy.MinimumExpanding
 
 
 def test_get_widget_for_hash_id_works_for_hidden_items(list_widget):
