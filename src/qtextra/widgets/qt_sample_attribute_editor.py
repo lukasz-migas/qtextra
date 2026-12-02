@@ -19,6 +19,7 @@ from qtpy.QtCore import (
     QAbstractTableModel,
     QDate,
     QEvent,
+    QLocale,
     QModelIndex,
     QPoint,
     QPointF,
@@ -113,7 +114,15 @@ def _with_alpha(color: QColor | str, alpha: float) -> QColor:
 
 def _natural_key(text: str) -> list[tuple[int, int | str]]:
     """Sort key that orders 'Kidney 2' before 'Kidney 19' and ignores case."""
-    return [(0, int(part)) if part.isdigit() else (1, part) for part in re.split(r"(\d+)", text.casefold()) if part]
+    return [(0, int(part)) if part.isdecimal() else (1, part) for part in re.split(r"(\d+)", text.casefold()) if part]
+
+
+def _number_validator(editor: QLineEdit) -> QDoubleValidator:
+    validator = QDoubleValidator(editor)
+    locale = QLocale.c()
+    locale.setNumberOptions(QLocale.NumberOption.RejectGroupSeparator)
+    validator.setLocale(locale)
+    return validator
 
 
 def _format_value(value: Value | None) -> str:
@@ -301,7 +310,7 @@ class SampleFilterProxy(QSortFilterProxyModel):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.search = ""
-        self.value_filters: dict[str, set[Value]] = {}
+        self.value_filters: dict[str, set[tuple[type, Value]]] = {}
         self.setSortRole(RAW_ROLE)
 
     def source(self) -> SampleAttributeTableModel:
@@ -316,7 +325,8 @@ class SampleFilterProxy(QSortFilterProxyModel):
         sample = store.samples[row]
         tags = store.values[sample]
         for key, allowed in self.value_filters.items():
-            if tags.get(key) not in allowed:
+            value = tags.get(key)
+            if value is None or (type(value), value) not in allowed:
                 return False
         if not self.search:
             return True
@@ -331,8 +341,11 @@ class SampleFilterProxy(QSortFilterProxyModel):
             if self.sortOrder() == Qt.SortOrder.AscendingOrder:
                 return a is not None and b is None
             return a is None and b is not None
-        numeric = (int, float)
-        if isinstance(a, numeric) and isinstance(b, numeric) and not isinstance(a, bool) and not isinstance(b, bool):
+        a_is_number = isinstance(a, (int, float)) and not isinstance(a, bool)
+        b_is_number = isinstance(b, (int, float)) and not isinstance(b, bool)
+        if a_is_number != b_is_number:
+            return a_is_number
+        if a_is_number:
             return a < b
         return _natural_key(str(a)) < _natural_key(str(b))
 
@@ -373,7 +386,7 @@ class SampleAttributeDelegate(QStyledItemDelegate):
 
         if key == NAME_COLUMN:
             self._paint_name(painter, rect, font, str(raw), dirty, index.data(ERROR_ROLE))
-        elif raw is None:
+        elif raw is None or (kind == "tag" and raw is False):
             if kind == "tag" and hovered and not index.data(READONLY_ROLE):
                 painter.setPen(QPen(_muted(), 1, Qt.PenStyle.DashLine))
                 painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -449,7 +462,7 @@ class SampleAttributeDelegate(QStyledItemDelegate):
             return editor
         editor = QLineEdit(parent)
         if kind == "number":
-            editor.setValidator(QDoubleValidator(editor))
+            editor.setValidator(_number_validator(editor))
         return editor
 
     def setEditorData(self, editor: QWidget, index: QModelIndex) -> None:
@@ -461,7 +474,7 @@ class SampleAttributeDelegate(QStyledItemDelegate):
             date = QDate.fromString(str(raw), Qt.DateFormat.ISODate) if raw else QDate.currentDate()
             editor.setDate(date)
         elif isinstance(editor, QLineEdit):
-            editor.setText(_format_value(raw))
+            editor.setText(str(raw) if isinstance(raw, float) else _format_value(raw))
 
     def setModelData(self, editor: QWidget, model: ty.Any, index: QModelIndex) -> None:
         """Write the editor value back."""
@@ -569,9 +582,14 @@ class SampleAttributeHeader(QHeaderView):
         info = self.model_.info(key)
         store = self.model_.store
         kind = KIND_LABEL[info.kind].lower() if info else ""
+        count = (
+            sum(n for value, n in store.value_counts(key) if value is True)
+            if info and info.kind == "tag"
+            else store.count_set(key)
+        )
         lines = [
             f"<b>{self.model_.title_of(key)}</b> - {kind}",
-            f"Set on {store.count_set(key)} of {len(store.samples)}",
+            f"Set on {count} of {len(store.samples)}",
         ]
         if info and info.readonly:
             lines.append("Read-only")
@@ -579,7 +597,7 @@ class SampleAttributeHeader(QHeaderView):
         for issue in store.issues(key):
             lines.append(f"<span style='color:{warn}'><b>Warning:</b> {issue.message}</span>")
         if key in self.proxy.value_filters:
-            shown = ", ".join(sorted(_format_value(v) for v in self.proxy.value_filters[key]))
+            shown = ", ".join(sorted(_format_value(v) for _, v in self.proxy.value_filters[key]))
             lines.append(f"Filtered to: {shown}")
         lines.append("<i>Click to select and sort (ascending, descending, off) - right-click for more</i>")
         return "<br>".join(lines)
@@ -647,6 +665,7 @@ class SampleAttributePalette(QFrame):
         self.value_edit = hp.make_line_edit(
             self, placeholder="New value - Enter to apply", func_enter=self._on_value_entered
         )
+        self._number_validator = _number_validator(self.value_edit)
         self.date_edit = QDateEdit(self)
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setDisplayFormat("yyyy-MM-dd")
@@ -702,16 +721,16 @@ class SampleAttributePalette(QFrame):
         readonly = self.store.is_readonly(key)
         self.title.setText(self.title_text)
         self.kind.setText(f"<span style='color:{_muted().name()}'>{KIND_LABEL[kind]}</span>")
-        counts = self.store.unique_values(key)
+        counts = self.store.value_counts(key)
         total = len(self.store.samples)
-        n_set = sum(counts.values())
+        n_set = sum(n for value, n in counts if kind != "tag" or value is True)
         summary = f"{n_set} of {total} set"
         if kind == "number" and counts:
-            numbers = [float(v) for v, n in counts.items() for _ in range(n)]
+            numbers = [float(v) for v, n in counts for _ in range(n)]
             mean = sum(numbers) / len(numbers)
             summary += f"<br><span style='color:{_muted().name()}'>min {min(numbers):g} - max {max(numbers):g} - mean {mean:.3g}</span>"
         elif kind == "date" and counts:
-            dates = sorted(str(v) for v in counts)
+            dates = sorted(str(v) for v, _ in counts)
             summary += f"<br><span style='color:{_muted().name()}'>{dates[0]} to {dates[-1]}</span>"
         elif kind in ("categorical", "text"):
             summary += f" - {len(counts)} value(s) - {total - n_set} empty"
@@ -721,7 +740,7 @@ class SampleAttributePalette(QFrame):
         if kind == "tag":
             items = [ValueBarItem(True, key, self.store.color_for(key), n_set)]
         elif kind in ("categorical", "text") and key != self.store.display_key:
-            items = [ValueBarItem(v, _format_value(v), self.store.color_for(v), n) for v, n in counts.items()]
+            items = [ValueBarItem(v, _format_value(v), self.store.color_for(v), n) for v, n in counts]
         else:
             items = []
         self.values.color_editable = kind in ("categorical", "tag")
@@ -730,7 +749,7 @@ class SampleAttributePalette(QFrame):
         # the (possibly empty) list always stays in the layout: it owns the stretch that keeps the rest packed
 
         self.value_edit.setVisible(kind in ("categorical", "text", "number"))
-        self.value_edit.setValidator(QDoubleValidator(self.value_edit) if kind == "number" else None)
+        self.value_edit.setValidator(self._number_validator if kind == "number" else None)
         self.value_edit.setPlaceholderText(
             "Set value - Enter to apply"
             if kind == "number" or key == self.store.display_key
@@ -819,6 +838,11 @@ class SampleAttributeImportDialog(QtDialog):
         if plan.unmatched:
             listed = ", ".join(plan.unmatched[:10]) + (" ..." if len(plan.unmatched) > 10 else "")
             info += f"<br><span style='color:{_theme('warning').name()}'>{len(plan.unmatched)} row(s) did not match any {self.sample_label}: {listed}</span>"
+        if plan.ambiguous:
+            listed = ", ".join(plan.ambiguous[:10]) + (" ..." if len(plan.ambiguous) > 10 else "")
+            info += (
+                f"<br>{len(plan.ambiguous)} row(s) matched multiple {self.sample_label}s and will be skipped: {listed}"
+            )
         if plan.invalid:
             info += f"<br><span style='color:{_theme('warning').name()}'>{len(plan.invalid)} cell(s) are not valid for their column and will be skipped.</span>"
         self.info_label = hp.make_label(self, info, wrap=True)
@@ -905,7 +929,8 @@ class QtSampleAttributeEditor(QWidget):
     evt_changed
         Values, dirty state or history changed.
     evt_save_requested(dict)
-        The user clicked Save; payload is :meth:`changes`. Call :meth:`mark_saved` / :meth:`set_failed` after.
+        The user clicked Save; payload is :meth:`changes`. Report successes with :meth:`mark_saved`
+        and failures with :meth:`set_failed`. Another save can start once all results have been reported.
     evt_color_changed(str, str)
         A value's colour changed (value, hex colour).
     evt_current_attribute_changed(str)
@@ -931,6 +956,8 @@ class QtSampleAttributeEditor(QWidget):
         self.store = SampleAttributeStore(readonly_keys=readonly_keys, hidden_keys=hidden_keys, display_key=display_key)
         self._header_actions: list[tuple[str, Callable[[str], None], Callable[[str], bool] | None]] = []
         self._last_dir = ""
+        # An empty payload keeps a replaced sample's outstanding result from acknowledging new data.
+        self._pending_save: dict[str, dict[str, Value | None]] = {}
 
         self.model = SampleAttributeTableModel(self.store, self)
         self.model.sample_label = sample_label
@@ -1046,6 +1073,8 @@ class QtSampleAttributeEditor(QWidget):
     # Data ----------------------------------------------------------------------------------------------------------
     def set_data(self, data: Mapping[str, Mapping[str, Value]]) -> None:
         """Load ``{sample: {key: value}}``; clears unsaved changes, history, failures and filters."""
+        for sample in self._pending_save:
+            self._pending_save[sample] = {}
         self.model.failed.clear()
         self.proxy.value_filters.clear()
         self.store.set_data(data)
@@ -1076,6 +1105,8 @@ class QtSampleAttributeEditor(QWidget):
         removed = self.store.remove_samples(samples)
         for sample in removed:
             self.model.failed.pop(sample, None)
+            if sample in self._pending_save:
+                self._pending_save[sample] = {}
         if removed:
             self.model.refresh(structure=True)
         return removed
@@ -1089,16 +1120,30 @@ class QtSampleAttributeEditor(QWidget):
         return self.store.is_dirty
 
     def mark_saved(self, samples: Iterable[str] | None = None) -> None:
-        """Accept the current values of ``samples`` (default: all) as saved and clear their failures."""
-        samples = list(self.store.samples if samples is None else samples)
-        self.store.mark_saved(samples)
+        """Acknowledge submitted values for these samples, or accept current values outside a save."""
+        if self._pending_save:
+            samples = self._pending_save if samples is None else samples
+            saved = {sample: self._pending_save[sample] for sample in samples if sample in self._pending_save}
+            for sample in saved:
+                del self._pending_save[sample]
+            self.store.mark_saved(saved, changes=saved)
+            samples = saved
+        else:
+            samples = list(self.store.samples if samples is None else samples)
+            self.store.mark_saved(samples)
         for sample in samples:
             self.model.failed.pop(sample, None)
         self.model.refresh()
 
     def set_failed(self, failed: Mapping[str, str]) -> None:
         """Mark samples whose save failed, with the reason (shown on hover)."""
-        self.model.failed = dict(failed)
+        self.model.failed = {
+            sample: reason
+            for sample, reason in failed.items()
+            if sample in self.store.values and self._pending_save.get(sample) != {}
+        }
+        for sample in failed:
+            self._pending_save.pop(sample, None)
         self.model.refresh()
 
     def reload_sample(self, sample: str, tags: Mapping[str, Value]) -> None:
@@ -1278,12 +1323,24 @@ class QtSampleAttributeEditor(QWidget):
     def export_table(self, path: str | Path) -> None:
         """Write the current values (visible attributes) to a CSV / TSV / TXT file."""
         keys = self.model.attribute_keys()
-        write_table(path, self.store.values, keys, sample_label=self.model.sample_label.lower())
+        label = self.model.sample_label.lower().strip()
+        header = label
+        used = {key.casefold().strip() for key in keys}
+        suffix = 1
+        while header.casefold() in used:
+            header = f"{label} (sample id {suffix})"
+            suffix += 1
+        write_table(path, self.store.values, keys, sample_label=header)
 
     def plan_import(self, path: str | Path) -> ImportPlan:
         """Read a table and work out what importing it would change."""
         header, rows = read_table(path)
-        return plan_import(self.store, header, rows)
+        label = self.model.sample_label.casefold().strip()
+        id_column = next((name for name in header if name.casefold() == label), None)
+        # A colliding attribute name makes the export use a numbered ID header in the first column.
+        if header and re.fullmatch(rf"{re.escape(label)} \(sample id \d+\)", header[0].casefold()):
+            id_column = header[0]
+        return plan_import(self.store, header, rows, id_column=id_column)
 
     def apply_import(self, plan: ImportPlan, columns: Iterable[str] | None = None) -> int:
         """Apply an import plan (optionally only some columns) as one undo step."""
@@ -1299,11 +1356,13 @@ class QtSampleAttributeEditor(QWidget):
         self._last_dir = str(Path(path).parent)
         try:
             plan = self.plan_import(path)
-        except (OSError, UnicodeDecodeError) as err:
+        except (OSError, ValueError) as err:
             self._flash(f"Could not read '{Path(path).name}': {err}", error=True)
             return
         if not plan.matched:
-            self._flash(f"No rows in '{Path(path).name}' matched any {self.model.sample_label.lower()}", error=True)
+            self._flash(
+                f"No rows in '{Path(path).name}' uniquely matched a {self.model.sample_label.lower()}", error=True
+            )
             return
         dlg = SampleAttributeImportDialog(self, plan, path, sample_label=self.model.sample_label.lower())
         if dlg.exec():
@@ -1379,7 +1438,7 @@ class QtSampleAttributeEditor(QWidget):
     def _on_model_changed(self) -> None:
         n_cells, n_rows = self.store.dirty_cell_count(), len(self.store.dirty_samples())
         self.save_btn.setText(f"Save ({n_rows})" if n_rows else "Save")
-        self.save_btn.setEnabled(bool(n_rows))
+        self.save_btn.setEnabled(bool(n_rows) and not self._pending_save)
         self.revert_btn.setEnabled(bool(n_rows))
         self.undo_btn.setEnabled(self.store.can_undo)
         self.redo_btn.setEnabled(self.store.can_redo)
@@ -1396,6 +1455,8 @@ class QtSampleAttributeEditor(QWidget):
         self.evt_changed.emit()
 
     def _on_model_reset(self) -> None:
+        for key in self.proxy.value_filters.keys() - set(self.store.all_keys()):
+            del self.proxy.value_filters[key]
         for column in range(self.model.columnCount()):
             key = self.model.key_at(column)
             info = self.model.info(key)
@@ -1409,6 +1470,7 @@ class QtSampleAttributeEditor(QWidget):
                 width = 115
             self.table.setColumnWidth(column, width)
         self._apply_sort()
+        self._on_selection()
 
     def _update_legend(self, dirty: bool) -> None:
         warn, err = _theme("warning").name(), _theme("error").name()
@@ -1517,18 +1579,21 @@ class QtSampleAttributeEditor(QWidget):
         menu.exec(self.header.mapToGlobal(pos))
 
     def _add_filter_menu(self, menu: QMenu, key: str) -> None:
-        values = self.store.unique_values(key)
-        if not values or self.store.kind_of(key) not in ("categorical", "tag", "text"):
+        kind = self.store.kind_of(key)
+        allowed = self.proxy.value_filters.get(key)
+        values = self.store.value_counts(key) if kind in ("categorical", "tag", "text") else []
+        if not values and allowed is None:
             return
         sub = menu.addMenu("Filter")
-        allowed = self.proxy.value_filters.get(key)
-        for value in values:
-            action = sub.addAction(_format_value(value) if self.store.kind_of(key) != "tag" else f"{key}: yes")
+        for value, _ in values:
+            text = _format_value(value)
+            action = sub.addAction(f"{key}: {text}" if kind == "tag" else text)
             action.setCheckable(True)
-            action.setChecked(allowed is None or value in allowed)
+            action.setChecked(allowed is None or (type(value), value) in allowed)
             action.toggled.connect(lambda checked, v=value: self._toggle_filter(key, v, checked))
         if allowed is not None:
-            sub.addSeparator()
+            if values:
+                sub.addSeparator()
             sub.addAction("Show all", lambda: self.set_filter(key, None))
 
     def set_filter(self, key: str, values: Iterable[Value] | None) -> None:
@@ -1536,18 +1601,20 @@ class QtSampleAttributeEditor(QWidget):
         if values is None:
             self.proxy.value_filters.pop(key, None)
         else:
-            self.proxy.value_filters[key] = set(values)
+            self.proxy.value_filters[key] = {(type(value), value) for value in values}
         self.proxy.invalidate()
         self._update_status_left()
         self.header.viewport().update()
 
     def _toggle_filter(self, key: str, value: Value, checked: bool) -> None:
-        allowed = set(self.proxy.value_filters.get(key, self.store.unique_values(key)))
+        available = {(type(v), v) for v, _ in self.store.value_counts(key)}
+        allowed = set(self.proxy.value_filters.get(key, available))
+        identity = (type(value), value)
         if checked:
-            allowed.add(value)
+            allowed.add(identity)
         else:
-            allowed.discard(value)
-        self.set_filter(key, None if allowed >= set(self.store.unique_values(key)) else allowed)
+            allowed.discard(identity)
+        self.set_filter(key, None if allowed >= available else (v for _, v in allowed))
 
     def _on_rename_attribute(self, key: str) -> None:
         from qtpy.QtWidgets import QInputDialog
@@ -1559,14 +1626,19 @@ class QtSampleAttributeEditor(QWidget):
     def _on_rename_value(self, key: str) -> None:
         from qtpy.QtWidgets import QInputDialog
 
-        values = list(self.store.unique_values(key))
-        labels = [_format_value(v) for v in values]
+        values = [value for value, _ in self.store.value_counts(key)]
+        format_label = str if self.store.kind_of(key) == "categorical" else repr
+        labels = [format_label(v) for v in values]
         old, ok = QInputDialog.getItem(self, "Rename value", f"Value of '{key}':", labels, 0, False)
         if not ok:
             return
-        new, ok = QInputDialog.getText(self, "Rename value", f"Rename '{old}' to (an existing value merges):", text=old)
-        if ok and new.strip() and new.strip() != old:
-            self.rename_value(key, values[labels.index(old)], new.strip())
+        old_value = values[labels.index(old)]
+        text = str(old_value)
+        new, ok = QInputDialog.getText(
+            self, "Rename value", f"Rename {old_value!r} to (an existing value merges):", text=text
+        )
+        if ok and new.strip() and new.strip() != text:
+            self.rename_value(key, old_value, new.strip())
 
     def _on_delete_attribute(self, key: str) -> None:
         n = self.store.count_set(key)
@@ -1578,8 +1650,13 @@ class QtSampleAttributeEditor(QWidget):
         self.evt_color_changed.emit(value, color)
 
     def _on_save(self) -> None:
-        if self.store.is_dirty:
-            self.evt_save_requested.emit(self.store.changes())
+        if self._pending_save:
+            return
+        changes = self.store.changes()
+        if changes:
+            self._pending_save = {sample: dict(values) for sample, values in changes.items()}
+            self.save_btn.setEnabled(False)
+            self.evt_save_requested.emit(changes)
 
     def _on_theme_changed(self) -> None:
         self.palette_panel.rebuild()

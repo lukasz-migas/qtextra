@@ -262,7 +262,7 @@ class QtValueBarGroup(QWidget):
 
     def bar(self, value: ty.Any) -> QtValueBar | None:
         """Return the row for ``value``."""
-        return next((bar for bar in self._bars if bar.value == value), None)
+        return next((bar for bar in self._bars if type(bar.value) is type(value) and bar.value == value), None)
 
     def clear(self) -> None:
         """Remove all rows."""

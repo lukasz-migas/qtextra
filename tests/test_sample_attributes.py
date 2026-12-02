@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from qtextra.utils.sample_attributes import (
@@ -234,3 +236,122 @@ def test_plan_import(store, tmp_path):
     assert store.set_cells(plan.cells(["dose"]), kinds=plan.kinds) == 2
     assert store.values["S01"]["dose"] == 1.5
     assert store.values["S01"]["group"] == "control"
+
+
+def test_reload_rebases_undo_and_redo_without_overwriting_disk_changes() -> None:
+    store = SampleAttributeStore()
+    store.set_data({"A": {"group": "old"}, "B": {"note": "old", "flag": True}})
+    store.set_values(["A"], "group", "edited")
+    store.set_values(["B"], "flag", None)
+    assert store.undo()
+    store.reload_sample("B", {"note": "external", "flag": True, "batch": 2})
+
+    assert store.undo()
+    assert store.changes() == {}
+    assert store.data()["B"] == {"note": "external", "flag": True, "batch": 2}
+    assert store.redo()
+    assert store.redo()
+    assert store.changes() == {"A": {"group": "edited"}, "B": {"flag": None}}
+    assert store.data()["B"] == {"note": "external", "batch": 2}
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["nan", "inf", "-Infinity", "1e999", float("nan"), float("inf")],
+)
+def test_reject_non_finite_numbers(value: str | float) -> None:
+    with pytest.raises(ValueError, match="finite number"):
+        coerce_value(value, "number")
+
+
+def test_import_reports_non_finite_numbers_in_new_column(store: SampleAttributeStore) -> None:
+    plan = plan_import(store, ["sample", "dose"], [["S01", "NaN"], ["S02", "1e999"], ["S03", "2"]])
+    assert plan.invalid == [("S01", "dose", "NaN"), ("S02", "dose", "1e999")]
+    assert plan.cells() == [("S03", "dose", 2)]
+
+
+def test_text_attribute_keeps_its_chosen_kind_across_edits_and_rename(store: SampleAttributeStore) -> None:
+    assert store.add_attribute("comment", "text")
+    assert store.set_values(["S01"], "comment", "2025-03-01") == 1
+    assert store.kind_of("comment") == "text"
+    assert store.rename_attribute("comment", "note")
+    assert store.kind_of("note") == "text"
+    assert store.set_values(["S01"], "note", "follow-up") == 1
+    assert store.undo() and store.undo() and store.redo()
+    store.mark_saved()
+    assert store.set_values(["S01"], "note", "draft") == 1
+    assert store.revert()
+    assert store.get("S01", "note") == "2025-03-01"
+    assert store.kind_of("note") == "text"
+
+
+def test_mixed_value_counts_and_rename_distinguish_scalar_types() -> None:
+    store = SampleAttributeStore()
+    store.set_data({"A": {"mixed": True}, "B": {"mixed": 1}, "C": {"mixed": 1.0}})
+    assert [(type(value), count) for value, count in store.value_counts("mixed")] == [
+        (bool, 1),
+        (int, 1),
+        (float, 1),
+    ]
+    assert store.rename_value("mixed", True, "yes") == 1
+    assert store.changes() == {"A": {"mixed": "yes"}}
+
+
+def test_bulk_edit_infers_each_kind_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = SampleAttributeStore()
+    data = {str(i): {"dose": i} for i in range(100)}
+    store.set_data(data)
+    kind_of = store.kind_of
+    calls = []
+
+    def count_calls(key: str) -> str:
+        calls.append(key)
+        return kind_of(key)
+
+    monkeypatch.setattr(store, "kind_of", count_calls)
+    assert store.set_cells((sample, "dose", "100") for sample in data) == 100
+    assert calls == ["dose", "dose"]  # edit and subsequent colour refresh
+
+
+def test_rename_value_keeps_custom_colour_without_replacing_existing_colour(store: SampleAttributeStore) -> None:
+    store.colors["control"] = "#112233"
+    existing = store.colors["treated"]
+    assert store.rename_value("group", "control", "  baseline  ") == 1
+    assert store.colors["baseline"] == "#112233"
+    assert store.rename_value("group", "baseline", "treated") == 1
+    assert store.colors["treated"] == existing
+
+
+@pytest.mark.parametrize("suffix", [".csv", ".tsv", ".txt"])
+def test_table_round_trip_preserves_quoted_line_breaks(tmp_path: Path, suffix: str) -> None:
+    path = tmp_path / f"multiline{suffix}"
+    value = 'first\nsecond\r\n"third"'
+    write_table(path, {"S01": {"note": value}}, ["note"])
+    assert read_table(path) == (["sample", "note"], [["S01", value]])
+
+
+def test_import_skips_ambiguous_matches_but_prefers_exact_ids() -> None:
+    store = SampleAttributeStore(display_key="label")
+    store.set_data({"Id": {"label": "Kidney"}, "ID": {"label": "Kidney"}})
+    plan = plan_import(store, ["sample", "group"], [["id", "a"], ["Kidney", "b"], ["ID", "c"], ["missing", "d"]])
+    assert plan.ambiguous == ["id", "Kidney"]
+    assert plan.unmatched == ["missing"]
+    assert plan.matched == {"ID": "ID"}
+    assert plan.cells() == [("ID", "group", "c")]
+
+
+def test_import_rejects_duplicate_headers(store: SampleAttributeStore) -> None:
+    with pytest.raises(ValueError, match="Duplicate import column 'group'"):
+        plan_import(store, ["sample", "group", "group"], [["S01", "a", "b"]])
+
+
+def test_import_resolves_repeated_matches_per_cell_before_diffing(store: SampleAttributeStore) -> None:
+    plan = plan_import(
+        store,
+        ["sample", "group", "age"],
+        [["S01", "a", "8"], ["s01", "control", ""], ["Kidney 1", "", "invalid"]],
+    )
+    assert plan.invalid == [("S01", "age", "invalid")]
+    assert plan.changes == [("S01", "age", 12, 8)]
+    assert store.set_cells(plan.cells(), kinds=plan.kinds) == 1
+    assert store.get("S01", "group") == "control"

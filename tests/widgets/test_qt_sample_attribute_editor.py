@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
-import pytest
-from qtpy.QtCore import QItemSelectionModel, Qt
-from qtpy.QtWidgets import QApplication
+from pathlib import Path
 
-from qtextra.widgets.qt_sample_attribute_editor import ADD_COLUMN, NAME_COLUMN, QtSampleAttributeEditor
+import pytest
+from pytestqt.qtbot import QtBot
+from qtpy.QtCore import QItemSelectionModel, QLocale, Qt
+from qtpy.QtGui import QDoubleValidator
+from qtpy.QtWidgets import QApplication, QLineEdit, QMenu
+
+from qtextra.utils.sample_attributes import read_table
+from qtextra.widgets.qt_sample_attribute_editor import ADD_COLUMN, NAME_COLUMN, QtSampleAttributeEditor, _natural_key
 
 DATA = {
     "S01": {"tag": "Kidney 1", "group": "control", "age": 12, "polarity": "positive"},
@@ -231,3 +236,210 @@ def test_colors(editor):
     editor.palette_panel.values.bar("treated").evt_color_changed.emit("treated", "#123456")
     assert editor.colors()["treated"] == "#123456"
     assert seen == [("treated", "#123456")]
+
+
+def test_save_acknowledges_submitted_value_and_leaves_later_edit_pending(editor: QtSampleAttributeEditor) -> None:
+    _select(editor, ["S01"], key="group")
+    requests = []
+    editor.evt_save_requested.connect(requests.append)
+    editor.apply_to_selection("submitted")
+    editor.save_btn.click()
+    editor.apply_to_selection("new edit")
+    editor.save_btn.click()
+    assert requests == [{"S01": {"group": "submitted"}}]
+    assert not editor.save_btn.isEnabled()
+
+    editor.mark_saved(["S01"])
+    assert editor.changes() == {"S01": {"group": "new edit"}}
+    assert editor.save_btn.isEnabled()
+    editor.revert()
+    assert editor.data()["S01"]["group"] == "submitted"
+
+
+def test_save_acknowledges_removal_without_saving_later_edits(editor: QtSampleAttributeEditor) -> None:
+    _select(editor, ["S01"], key="group")
+    assert editor.apply_to_selection(None) == 1
+    editor.save_btn.click()
+    _select(editor, ["S01"], key="group")
+    assert editor.apply_to_selection("restored") == 1
+    assert editor.apply_to_selection(15, key="age") == 1
+    editor.mark_saved()
+    assert editor.changes() == {"S01": {"age": 15, "group": "restored"}}
+    editor.revert()
+    assert editor.data()["S01"]["age"] == 12
+    assert "group" not in editor.data()["S01"]
+
+
+def test_failed_save_can_be_retried(editor: QtSampleAttributeEditor) -> None:
+    _select(editor, ["S01"], key="group")
+    editor.apply_to_selection("pending")
+    editor.save_btn.click()
+    editor.set_failed({"S01": "read-only file"})
+    assert editor.changes() == {"S01": {"group": "pending"}}
+    assert editor.save_btn.isEnabled()
+    editor.save_btn.click()
+    editor.mark_saved()
+    assert not editor.is_dirty()
+    assert not editor.model.failed
+
+
+def test_save_acknowledgement_ignores_replaced_samples(editor: QtSampleAttributeEditor) -> None:
+    _select(editor, ["S01"], key="group")
+    editor.apply_to_selection("submitted")
+    editor.save_btn.click()
+    editor.set_data({"S01": {"group": "loaded"}})
+    _select(editor, ["S01"], key="group")
+    editor.apply_to_selection("new edit")
+    editor.mark_saved(["S01"])
+    assert editor.changes() == {"S01": {"group": "new edit"}}
+    editor.revert()
+    assert editor.data()["S01"]["group"] == "loaded"
+
+
+def test_sort_names_with_superscript_digits(editor: QtSampleAttributeEditor) -> None:
+    # Check the helper before calling into Qt, where a comparator exception can abort the process.
+    assert _natural_key("sample2²") < _natural_key("sample2³")
+    editor.set_data({"sample2³": {}, "sample14": {}, "sample2²": {}})
+    editor.sort_by(NAME_COLUMN)
+    assert [editor._sample_at(row) for row in range(3)] == ["sample2²", "sample2³", "sample14"]
+
+
+@pytest.mark.parametrize(
+    ("order", "expected"),
+    [
+        (Qt.SortOrder.AscendingOrder, ["smaller", "larger", "text", "empty"]),
+        (Qt.SortOrder.DescendingOrder, ["text", "larger", "smaller", "empty"]),
+    ],
+)
+def test_sort_mixed_values_consistently(
+    editor: QtSampleAttributeEditor, order: Qt.SortOrder, expected: list[str]
+) -> None:
+    editor.set_data({"text": {"dose": "2.7"}, "larger": {"dose": 2.5}, "empty": {}, "smaller": {"dose": 2.11}})
+    editor.sort_by("dose", order)
+    assert [editor._sample_at(row) for row in range(4)] == expected
+
+
+def test_commit_unchanged_number_preserves_precision(editor: QtSampleAttributeEditor, qtbot: QtBot) -> None:
+    value = 1.234567890123
+    editor.set_data({"S01": {"dose": value}})
+    index = editor.proxy.index(0, editor.model.column_of("dose"))
+    editor.table.setCurrentIndex(index)
+    editor.table.edit(index)
+    line = editor.table.findChild(QLineEdit)
+    assert line.text() == str(value)
+    with qtbot.waitSignal(editor.table.itemDelegate().commitData):
+        qtbot.keyClick(line, Qt.Key.Key_Return)
+    assert editor.data()["S01"]["dose"] == value
+    assert editor.changes() == {}
+
+
+def test_numeric_inputs_use_the_store_decimal_format(editor: QtSampleAttributeEditor, qtbot: QtBot) -> None:
+    locale = QLocale()
+    QLocale.setDefault(QLocale("de_DE"))
+    try:
+        _select(editor, ["S01"], key="age")
+        index = editor.table.currentIndex()
+        editor.table.edit(index)
+        line = editor.table.findChild(QLineEdit)
+        palette = editor.palette_panel.value_edit
+        for field in (line, palette):
+            field.setText("1,25")
+            assert not field.hasAcceptableInput()
+            field.setText("1.25")
+            assert field.hasAcceptableInput()
+        with qtbot.waitSignal(editor.table.itemDelegate().commitData):
+            qtbot.keyClick(line, Qt.Key.Key_Return)
+        assert editor.data()["S01"]["age"] == 1.25
+        palette.setText("2.5")
+        qtbot.keyClick(palette, Qt.Key.Key_Return)
+        assert editor.data()["S01"]["age"] == 2.5
+    finally:
+        QLocale.setDefault(locale)
+
+
+def test_import_matches_using_the_configured_sample_header(qtbot: QtBot, tmp_path: Path) -> None:
+    editor = QtSampleAttributeEditor(sample_label="Specimen")
+    qtbot.addWidget(editor)
+    editor.set_data({"S01": {"id": "study-a", "group": "exported"}})
+    path = tmp_path / "table.csv"
+    editor.export_table(path)
+    editor.set_data({"S01": {"id": "study-a", "group": "original"}})
+    plan = editor.plan_import(path)
+    assert plan.id_column == "specimen"
+    assert editor.apply_import(plan) == 1
+    assert editor.data()["S01"]["group"] == "exported"
+
+
+def test_export_distinguishes_sample_ids_from_attributes_with_the_same_header(
+    editor: QtSampleAttributeEditor, tmp_path: Path
+) -> None:
+    editor.set_data({"S01": {"dataset": "exported"}})
+    path = tmp_path / "table.csv"
+    editor.export_table(path)
+    header, _ = read_table(path)
+    assert header == ["dataset (sample id 1)", "tag", "dataset"]
+    editor.set_data({"S01": {"dataset": "original"}})
+    plan = editor.plan_import(path)
+    assert editor.apply_import(plan) == 1
+    assert editor.data()["S01"]["dataset"] == "exported"
+
+
+def test_numeric_paste_skips_non_finite_values(editor: QtSampleAttributeEditor) -> None:
+    _select(editor, ["S01"], key="age")
+    assert editor.paste("NaN\n1e999") == 0
+    assert editor.changes() == {}
+
+
+def test_palette_and_filter_distinguish_mixed_values(editor: QtSampleAttributeEditor) -> None:
+    editor.set_data({"A": {"mixed": True}, "B": {"mixed": 1}})
+    editor.set_current_attribute("mixed")
+    assert editor.palette_panel.values.bar(True).count == 1
+    assert type(editor.palette_panel.values.bar(1).value) is int
+    editor.set_filter("mixed", [1])
+    assert editor.proxy.rowCount() == 1
+    assert editor._sample_at(0) == "B"
+
+
+def test_filter_menu_can_clear_filter_after_last_value_is_removed(editor: QtSampleAttributeEditor) -> None:
+    editor.set_data({"A": {"group": "control"}, "B": {}})
+    editor.set_filter("group", ["control"])
+    _select(editor, ["A"], key="group")
+    assert editor.apply_to_selection(None) == 1
+    assert editor.proxy.rowCount() == 0
+    menu = QMenu(editor)
+    editor._add_filter_menu(menu, "group")
+    clear = menu.actions()[0].menu().actions()[0]
+    assert clear.text() == "Show all"
+    clear.trigger()
+    assert editor.proxy.rowCount() == 2
+
+
+def test_false_tag_is_not_counted_as_tagged(editor: QtSampleAttributeEditor, qtbot: QtBot) -> None:
+    editor.set_data({"A": {"flag": False}, "B": {"flag": True}, "C": {}})
+    editor.set_current_attribute("flag")
+    assert editor.palette_panel.values.bar(True).count == 1
+    column = editor.model.column_of("flag")
+    assert "Set on 1 of 3" in editor.header.tooltip_for(column)
+    index = editor.proxy.index(0, column)
+    qtbot.mouseClick(editor.table.viewport(), Qt.MouseButton.LeftButton, pos=editor.table.visualRect(index).center())
+    assert editor.data()["A"]["flag"] is True
+    assert editor.palette_panel.values.bar(True).count == 2
+
+
+def test_model_reset_updates_palette_selection(editor: QtSampleAttributeEditor) -> None:
+    _select(editor, ["S01"], key="group")
+    assert editor.palette_panel.n_selected == 1
+    editor.add_attribute("dose", "number")
+    assert editor.selected_samples() == []
+    assert editor.palette_panel.n_selected == 0
+    assert not editor.palette_panel.value_edit.isEnabled()
+
+
+def test_palette_reuses_numeric_validator_across_refreshes(editor: QtSampleAttributeEditor) -> None:
+    editor.set_current_attribute("age")
+    line = editor.palette_panel.value_edit
+    original = line.validator()
+    for key in ("group", "age", "age"):
+        editor.set_current_attribute(key)
+    assert line.validator() is original
+    assert line.findChildren(QDoubleValidator) == [original]

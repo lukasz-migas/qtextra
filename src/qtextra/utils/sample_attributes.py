@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import math
 import re
 import typing as ty
 from copy import deepcopy
@@ -103,6 +104,8 @@ def coerce_value(value: ty.Any, kind: Kind) -> Value | None:
     """
     if value is None:
         return None
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError(f"'{value}' is not a finite number.")
     if isinstance(value, str):
         value = value.strip()
         if not value:
@@ -125,9 +128,12 @@ def coerce_value(value: ty.Any, kind: Kind) -> Value | None:
         if _INT_RE.match(text):
             return int(text)
         try:
-            return float(text)
+            number = float(text)
         except ValueError:
             raise ValueError(f"'{text}' is not a number.") from None
+        if not math.isfinite(number):
+            raise ValueError(f"'{text}' is not a finite number.")
+        return number
     if kind == "date":
         if isinstance(value, (dt.date, dt.datetime)):
             return value.isoformat()[:10]
@@ -162,7 +168,7 @@ class AttributeIssue:
 @dataclass
 class _Snapshot:
     values: dict[str, dict[str, Value]]
-    extra: dict[str, Kind]
+    kinds: dict[str, Kind]
 
 
 class SampleAttributeStore:
@@ -195,8 +201,8 @@ class SampleAttributeStore:
         self.original: dict[str, dict[str, Value]] = {}
         self.values: dict[str, dict[str, Value]] = {}
         self.colors: dict[str, str] = {}
-        # attributes the user added that have no value yet, with their chosen kind
-        self._extra: dict[str, Kind] = {}
+        # Explicit kinds and the last known kinds of columns that were cleared.
+        self._kinds: dict[str, Kind] = {}
         self._undo: list[_Snapshot] = []
         self._redo: list[_Snapshot] = []
 
@@ -206,7 +212,7 @@ class SampleAttributeStore:
         self.samples = list(data)
         self.original = {s: dict(tags) for s, tags in data.items()}
         self.values = deepcopy(self.original)
-        self._extra.clear()
+        self._kinds.clear()
         self._undo.clear()
         self._redo.clear()
         self.assign_colors()
@@ -250,17 +256,16 @@ class SampleAttributeStore:
             keys[self.display_key] = None
         for tags in self.values.values():
             keys.update(dict.fromkeys(tags))
-        keys.update(dict.fromkeys(self._extra))
+        keys.update(dict.fromkeys(self._kinds))
         return list(keys)
 
     def kind_of(self, key: str) -> Kind:
-        """Kind of an attribute, inferred from its values."""
+        """Return the chosen kind, or infer it from the stored values."""
         if key == self.display_key:
             return "text"
-        values = [tags[key] for tags in self.values.values() if key in tags]
-        if not values:
-            return self._extra.get(key, "categorical")
-        return infer_kind(values)
+        if key in self._kinds:
+            return self._kinds[key]
+        return infer_kind(tags[key] for tags in self.values.values() if key in tags)
 
     def is_readonly(self, key: str) -> bool:
         """Whether a key cannot be edited."""
@@ -274,12 +279,24 @@ class SampleAttributeStore:
         ]
 
     def unique_values(self, key: str) -> dict[Value, int]:
-        """Values of an attribute with their counts, sorted."""
+        """Return sorted value counts as a dict, grouping equal Python keys such as True and 1."""
         counts: dict[Value, int] = {}
+        for value, count in self.value_counts(key):
+            counts[value] = counts.get(value, 0) + count
+        return counts
+
+    def value_counts(self, key: str) -> list[tuple[Value, int]]:
+        """Return sorted counts, distinguishing values with different scalar types."""
+        counts: dict[tuple[type, Value], int] = {}
         for tags in self.values.values():
             if key in tags:
-                counts[tags[key]] = counts.get(tags[key], 0) + 1
-        return dict(sorted(counts.items(), key=lambda kv: (_is_number(kv[0]), str(kv[0]).casefold())))
+                value = tags[key]
+                identity = (type(value), value)
+                counts[identity] = counts.get(identity, 0) + 1
+        return sorted(
+            ((value, count) for (_, value), count in counts.items()),
+            key=lambda item: (_is_number(item[0]), str(item[0]).casefold()),
+        )
 
     def count_set(self, key: str) -> int:
         """Number of samples that have ``key``."""
@@ -331,7 +348,7 @@ class SampleAttributeStore:
 
     # Edits ---------------------------------------------------------------------------------------------------------
     def _snapshot(self) -> None:
-        self._undo.append(_Snapshot(deepcopy(self.values), dict(self._extra)))
+        self._undo.append(_Snapshot(deepcopy(self.values), dict(self._kinds)))
         self._redo.clear()
 
     def _write(self, sample: str, key: str, value: Value | None) -> bool:
@@ -352,33 +369,38 @@ class SampleAttributeStore:
         Values are coerced to each key's kind (or ``kinds[key]`` when given); ``None``/empty removes the key.
         Read-only keys and invalid values are skipped. Returns the number of cells that changed.
         """
-        snapshot = _Snapshot(deepcopy(self.values), dict(self._extra))
+        snapshot = _Snapshot(deepcopy(self.values), dict(self._kinds))
         changed = 0
+        changed_keys: dict[str, Kind] = {}
         kind_cache: dict[str, Kind] = dict(kinds or {})
         for sample, key, value in cells:
             if sample not in self.values or self.is_readonly(key):
                 continue
-            kind = kind_cache.setdefault(key, self.kind_of(key))
+            if key not in kind_cache:
+                kind_cache[key] = self.kind_of(key)
             try:
-                coerced = coerce_value(value, kind)
+                coerced = coerce_value(value, kind_cache[key])
             except ValueError:
                 continue
-            changed += self._write(sample, key, coerced)
+            if self._write(sample, key, coerced):
+                changed += 1
+                changed_keys[key] = kind_cache[key]
         if changed:
             self._undo.append(snapshot)
             self._redo.clear()
-            # added attributes that now have values no longer need their kind remembered, while attributes that
-            # just lost their last value keep their column and kind until deleted explicitly
-            self._extra = {k: v for k, v in self._extra.items() if self.count_set(k) == 0}
-            self._extra.update({k: v for k, v in kind_cache.items() if self.count_set(k) == 0})
+            for key, kind in changed_keys.items():
+                if key not in self._kinds and self.count_set(key) == 0:
+                    self._kinds[key] = kind
             self.assign_colors()
         return changed
 
     def set_values(self, samples: ty.Iterable[str], key: str, value: ty.Any) -> int:
         """Set ``key`` to ``value`` for many samples (``None`` clears). Raises ``ValueError`` for invalid input."""
-        if not self.is_readonly(key):
-            coerce_value(value, self.kind_of(key))  # raise early for invalid input
-        return self.set_cells((s, key, value) for s in samples)
+        if self.is_readonly(key):
+            return 0
+        kind = self.kind_of(key)
+        coerce_value(value, kind)  # raise early for invalid input
+        return self.set_cells(((s, key, value) for s in samples), kinds={key: kind})
 
     def add_attribute(self, key: str, kind: Kind = "categorical") -> bool:
         """Add an empty attribute. Returns ``False`` if the key already exists."""
@@ -386,7 +408,7 @@ class SampleAttributeStore:
         if not key or key in self.all_keys():
             return False
         self._snapshot()
-        self._extra[key] = kind
+        self._kinds[key] = kind
         return True
 
     def rename_attribute(self, old: str, new: str) -> bool:
@@ -394,13 +416,16 @@ class SampleAttributeStore:
         new = new.strip()
         if not new or old == new or self.is_readonly(old) or self.is_readonly(new):
             return False
+        target_exists = new in self.all_keys()
         self._snapshot()
         for tags in self.values.values():
             if old in tags:
                 value = tags.pop(old)
                 tags.setdefault(new, value)
-        if old in self._extra:
-            self._extra.setdefault(new, self._extra.pop(old))
+        if old in self._kinds:
+            kind = self._kinds.pop(old)
+            if not target_exists:
+                self._kinds[new] = kind
         return True
 
     def delete_attribute(self, key: str) -> bool:
@@ -410,15 +435,28 @@ class SampleAttributeStore:
         self._snapshot()
         for tags in self.values.values():
             tags.pop(key, None)
-        self._extra.pop(key, None)
+        self._kinds.pop(key, None)
         return True
 
     def rename_value(self, key: str, old: Value, new: ty.Any) -> int:
         """Replace every ``old`` value of ``key`` with ``new`` (merging when ``new`` exists)."""
-        samples = [s for s in self.samples if self.values[s].get(key) == old]
-        changed = self.set_cells((s, key, new) for s in samples)
-        if changed and str(new) not in self.colors and str(old) in self.colors:
-            self.colors[str(new)] = self.colors[str(old)]
+        if self.is_readonly(key):
+            return 0
+        kind = self.kind_of(key)
+        try:
+            new = coerce_value(new, kind)
+        except ValueError:
+            return 0
+        samples = []
+        for sample in self.samples:
+            value = self.get(sample, key)
+            if type(value) is type(old) and value == old:
+                samples.append(sample)
+        old_color = self.colors.get(str(old))
+        copy_color = new is not None and str(new) not in self.colors
+        changed = self.set_cells(((s, key, new) for s in samples), kinds={key: kind})
+        if changed and copy_color and old_color is not None:
+            self.colors[str(new)] = old_color
         return changed
 
     # History -------------------------------------------------------------------------------------------------------
@@ -436,18 +474,18 @@ class SampleAttributeStore:
         """Undo the last edit."""
         if not self._undo:
             return False
-        self._redo.append(_Snapshot(deepcopy(self.values), dict(self._extra)))
+        self._redo.append(_Snapshot(deepcopy(self.values), dict(self._kinds)))
         snap = self._undo.pop()
-        self.values, self._extra = snap.values, snap.extra
+        self.values, self._kinds = snap.values, snap.kinds
         return True
 
     def redo(self) -> bool:
         """Redo the last undone edit."""
         if not self._redo:
             return False
-        self._undo.append(_Snapshot(deepcopy(self.values), dict(self._extra)))
+        self._undo.append(_Snapshot(deepcopy(self.values), dict(self._kinds)))
         snap = self._redo.pop()
-        self.values, self._extra = snap.values, snap.extra
+        self.values, self._kinds = snap.values, snap.kinds
         return True
 
     def revert(self) -> bool:
@@ -456,7 +494,8 @@ class SampleAttributeStore:
             return False
         self._snapshot()
         self.values = deepcopy(self.original)
-        self._extra.clear()
+        restored_keys = {key for tags in self.values.values() for key in tags}
+        self._kinds = {key: kind for key, kind in self._kinds.items() if key in restored_keys}
         return True
 
     # Dirty tracking ------------------------------------------------------------------------------------------------
@@ -490,20 +529,45 @@ class SampleAttributeStore:
             out[s] = {k: self.values[s].get(k) for k in sorted(keys) if self.is_cell_dirty(s, k)}
         return out
 
-    def mark_saved(self, samples: ty.Iterable[str] | None = None) -> None:
-        """Accept the current values of ``samples`` (default all) as saved."""
+    def mark_saved(
+        self,
+        samples: ty.Iterable[str] | None = None,
+        *,
+        changes: ty.Mapping[str, ty.Mapping[str, Value | None]] | None = None,
+    ) -> None:
+        """Accept the current values as saved, or acknowledge only the supplied changes."""
         for s in self.samples if samples is None else samples:
-            if s in self.values:
+            if s not in self.values:
+                continue
+            if changes is None:
                 self.original[s] = deepcopy(self.values[s])
+            else:
+                for key, value in changes.get(s, {}).items():
+                    if value is None:
+                        self.original[s].pop(key, None)
+                    else:
+                        self.original[s][key] = value
 
     def reload_sample(self, sample: str, tags: ty.Mapping[str, Value]) -> None:
         """Replace the saved values of a sample (e.g. after it changed on disk), keeping unsaved edits on top."""
-        keys = set(self.values[sample]) | set(self.original[sample])
-        edits = {k: self.values[sample].get(k) for k in keys if self.is_cell_dirty(sample, k)}
+        previous = self.original[sample]
+
+        def rebase(values: dict[str, Value]) -> dict[str, Value]:
+            updated = dict(tags)
+            for key in previous.keys() | values.keys():
+                old, value = previous.get(key), values.get(key)
+                if type(old) is type(value) and old == value:
+                    continue
+                if value is None:
+                    updated.pop(key, None)
+                else:
+                    updated[key] = value
+            return updated
+
+        self.values[sample] = rebase(self.values[sample])
+        for snapshot in (*self._undo, *self._redo):
+            snapshot.values[sample] = rebase(snapshot.values[sample])
         self.original[sample] = dict(tags)
-        self.values[sample] = dict(tags)
-        for key, value in edits.items():
-            self._write(sample, key, value)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -527,9 +591,10 @@ def _delimiter_for(path: Path, sample: str = "") -> str:
 def read_table(path: str | Path) -> tuple[list[str], list[list[str]]]:
     """Read a CSV / TSV / TXT file. Returns the header and the data rows (all strings)."""
     path = Path(path)
-    text = path.read_text(encoding="utf-8-sig")
-    reader = csv.reader(text.splitlines(), delimiter=_delimiter_for(path, text[:4096]))
-    rows = [row for row in reader if any(cell.strip() for cell in row)]
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        delimiter = _delimiter_for(path, handle.read(4096))
+        handle.seek(0)
+        rows = [row for row in csv.reader(handle, delimiter=delimiter) if any(cell.strip() for cell in row)]
     if not rows:
         return [], []
     header = [h.strip() for h in rows[0]]
@@ -573,6 +638,7 @@ class ImportPlan:
     # (sample, key, old value, new value) for cells that would change
     changes: list[tuple[str, str, Value | None, Value]] = field(default_factory=list)
     invalid: list[tuple[str, str, str]] = field(default_factory=list)  # (sample, key, text)
+    ambiguous: list[str] = field(default_factory=list)
 
     def cells(self, columns: ty.Iterable[str] | None = None) -> list[tuple[str, str, Value]]:
         """Cells to apply, optionally limited to some columns."""
@@ -589,42 +655,55 @@ def plan_import(
     """Work out how a table maps onto ``store`` without changing it.
 
     Rows are matched to samples by the id column (default: a column named sample/dataset/name/id, else the
-    first column): exact name first, then ignoring case, then the display key's value. Empty cells are
-    ignored, so importing never clears a value.
+    first column): exact name first, then ignoring case, then the display key's value. Ambiguous
+    IDs are skipped and duplicate column names are rejected. For repeated rows, the last valid
+    nonempty value per cell wins. Empty cells are ignored, so importing never clears a value.
     """
     if not header:
         return ImportPlan(id_column="", columns=[])
     if id_column is None:
         id_column = next((h for h in header if h.casefold() in ID_COLUMNS), header[0])
+    indexes: dict[str, int] = {}
+    for index, key in enumerate(header):
+        if not key:
+            continue
+        if key in indexes:
+            raise ValueError(f"Duplicate import column '{key}'.")
+        indexes[key] = index
     id_index = list(header).index(id_column)
-    columns = [h for i, h in enumerate(header) if i != id_index and h and not store.is_readonly(h)]
+    columns = [key for key, index in indexes.items() if index != id_index and not store.is_readonly(key)]
 
-    by_lower = {s.casefold(): s for s in store.samples}
-    by_display = {}
-    if store.display_key:
-        for s in store.samples:
+    by_lower: dict[str, list[str]] = {}
+    by_display: dict[str, list[str]] = {}
+    for s in store.samples:
+        by_lower.setdefault(s.casefold(), []).append(s)
+        if store.display_key:
             label = store.original[s].get(store.display_key)
             if label is not None:
-                by_display.setdefault(str(label).casefold(), s)
+                by_display.setdefault(str(label).casefold(), []).append(s)
 
     plan = ImportPlan(id_column=id_column, columns=columns)
     existing = set(store.all_keys())
     for key in columns:
-        col = list(header).index(key)
+        col = indexes[key]
         plan.kinds[key] = store.kind_of(key) if key in existing else infer_text_kind(r[col] for r in rows)
+    proposed: dict[tuple[str, str], Value] = {}
     for row in rows:
         row_id = row[id_index].strip()
         if not row_id:
             continue
-        sample = (
-            row_id if row_id in store.values else by_lower.get(row_id.casefold(), by_display.get(row_id.casefold()))
-        )
-        if sample is None:
+        folded = row_id.casefold()
+        matches = [row_id] if row_id in store.values else by_lower.get(folded) or by_display.get(folded, [])
+        if not matches:
             plan.unmatched.append(row_id)
             continue
+        if len(matches) > 1:
+            plan.ambiguous.append(row_id)
+            continue
+        sample = matches[0]
         plan.matched[row_id] = sample
         for key in columns:
-            text = row[list(header).index(key)].strip()
+            text = row[indexes[key]].strip()
             if not text:
                 continue
             try:
@@ -632,7 +711,10 @@ def plan_import(
             except ValueError:
                 plan.invalid.append((sample, key, text))
                 continue
-            old = store.get(sample, key)
-            if new is not None and (old != new or type(old) is not type(new)):
-                plan.changes.append((sample, key, old, new))
+            if new is not None:
+                proposed[sample, key] = new
+    for (sample, key), new in proposed.items():
+        old = store.get(sample, key)
+        if old != new or type(old) is not type(new):
+            plan.changes.append((sample, key, old, new))
     return plan
