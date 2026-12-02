@@ -315,7 +315,10 @@ class QtAttributeTagManager(QWidget):
         layout.addWidget(self.add_button, alignment=Qt.AlignmentFlag.AlignTop)
 
         self._popup = _QtAttributeEditorPopup(self, self._commit_popup, self._key_options)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        # in flow mode the size hint assumes a narrow width (one tag per row), so it must not be the minimum height
+        self.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred if flow else QSizePolicy.Policy.Minimum
+        )
 
     def items(self) -> dict[str, DictTagValue]:
         """Return a copy of the attributes in display order."""

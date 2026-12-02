@@ -30,6 +30,17 @@ class QListWidgetItemWithModel(QListWidgetItem):
     item_model: _M
 
 
+def set_row_size_policy(widget: QWidget) -> None:
+    """Set the size policy of a visible row.
+
+    Rows are at least as tall as their size hint, except rows whose height depends on their width (e.g. wrapping
+    flow layouts). Their size hint assumes a narrow width and overstates the height, so they use the preferred
+    policy and the layout sizes them with `heightForWidth` instead.
+    """
+    vertical = QSizePolicy.Policy.Preferred if widget.hasHeightForWidth() else QSizePolicy.Policy.MinimumExpanding
+    widget.setSizePolicy(QSizePolicy.Policy.MinimumExpanding, vertical)
+
+
 class QtListItem(QFrame):
     """Base class for widgets rendered inside :class:`QtListWidget`."""
 
@@ -128,7 +139,7 @@ class QtListItem(QFrame):
         if not visible:
             self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         else:
-            self.setSizePolicy(QSizePolicy.Policy.MinimumExpanding, QSizePolicy.Policy.MinimumExpanding)
+            set_row_size_policy(self)
         self.updateGeometry()
 
         if self.parent() and self.parent().layout():
@@ -713,7 +724,7 @@ class QtListScrollWidget(QScrollArea, ListMixin):
         if self._check_existing(item_model):
             return None
         widget = self._make_widget(item_model)
-        widget.setSizePolicy(QSizePolicy.Policy.MinimumExpanding, QSizePolicy.Policy.MinimumExpanding)
+        set_row_size_policy(widget)
         self.widgets = {item_model.unique_id: widget, **self.widgets}
         self._layout.insertWidget(0, widget)
         self.evt_added.emit(item_model)
