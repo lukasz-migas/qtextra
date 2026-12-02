@@ -9,19 +9,18 @@ from __future__ import annotations
 from functools import reduce
 from operator import ior
 
-from qtpy.QtCore import Qt
+from qtpy.QtCore import QSize, Qt
 from qtpy.QtWidgets import (
     QDockWidget,
-    QFrame,
     QHBoxLayout,
     QLabel,
     QMainWindow,
-    QPushButton,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
 
+import qtextra.helpers as hp
 from qtextra.config.events import EVENTS
 
 
@@ -84,11 +83,10 @@ class QtDockedWidget(QDockWidget):
         if widget:
             widget.setParent(self)
 
-        # custom title bar
+        # Use the same titled bar when docked and when floating.
         self.title = QtCustomTitleBar(self, title=self.name)
         self.setTitleBarWidget(self.title)
-        self.dockLocationChanged.connect(self._update_title_bar)
-        self.topLevelChanged.connect(self._update_title_bar)
+        self.topLevelChanged.connect(self._update_float_button)
         EVENTS.evt_splash_msg.emit(f"Setup {name} panel...")
 
     def keyPressEvent(self, event):  # noqa
@@ -97,25 +95,12 @@ class QtDockedWidget(QDockWidget):
         # your method to pass uncaught key-combinations to the viewer.
         return self._parent.keyPressEvent(event)
 
-    def _update_title_bar(self) -> None:
-        parent = self.parentWidget()
-        floating = self.isFloating()
-        area = parent.dockWidgetArea(self) if isinstance(parent, QMainWindow) else Qt.DockWidgetArea.NoDockWidgetArea
-        vertical = not floating and area in (
-            Qt.DockWidgetArea.TopDockWidgetArea,
-            Qt.DockWidgetArea.BottomDockWidgetArea,
-        )
-        vertical_flag = QDockWidget.DockWidgetFeature.DockWidgetVerticalTitleBar
-        features = self.features()
-        self.setFeatures(features | vertical_flag if vertical else features & ~vertical_flag)
-
-        # Keep the custom title bar installed so floating docks use the Qt stylesheet.
-        if self.title.vertical != vertical:
-            old_title = self.title
-            self.title = QtCustomTitleBar(self, title=self.name, vertical=vertical)
-            self.setTitleBarWidget(self.title)
-            old_title.deleteLater()
-        self.title.float_button.setToolTip("Dock this panel" if floating else "Float this panel")
+    def _update_float_button(self, floating: bool) -> None:
+        button = self.title.float_button
+        action = "Dock this panel" if floating else "Float this panel"
+        button.set_qta("mdi6.dock-window" if floating else "pop_out")
+        button.setToolTip(action)
+        button.setAccessibleName(action)
 
     @property
     def is_vertical(self):
@@ -131,10 +116,7 @@ class QtDockedWidget(QDockWidget):
 
 
 class QtCustomTitleBar(QLabel):
-    """A widget to be used as the titleBar in the QtViewerDockWidget.
-
-    Keeps vertical size minimal, has a hand cursor and styles (in stylesheet)
-    for hover. Close and float buttons.
+    """Dock title bar with controls to hide, float, and redock the panel.
 
     Parameters
     ----------
@@ -146,26 +128,31 @@ class QtCustomTitleBar(QLabel):
         Whether this titlebar is oriented vertically or not.
     """
 
-    def __init__(self, parent, title: str = "", vertical=False):
+    def __init__(self, parent: QDockWidget, title: str = "", vertical: bool = False) -> None:
         super().__init__(parent)
         self.setObjectName("QtCustomTitleBar")
         self.setProperty("vertical", str(vertical))
         self.vertical = vertical
         self.setToolTip("Drag to move or double-click to float")
 
-        line = QFrame(self)
-        line.setObjectName("QtCustomTitleBarLine")
-
-        self.close_button = QPushButton(self)
-        self.close_button.setToolTip("Hide this panel")
-        self.close_button.setObjectName("QtTitleBarCloseButton")
-        self.close_button.setCursor(Qt.ArrowCursor)
-        self.close_button.clicked.connect(self._toggle_parent_visibility)
-        self.float_button = QPushButton(self)
+        self.float_button = hp.make_qta_btn(
+            self, "pop_out", size_preset="24px", object_name="QtTitleBarFloatButton", func=self._toggle_parent_floating
+        )
+        self.close_button = hp.make_qta_btn(
+            self,
+            "delete_shape",
+            tooltip="Hide this panel",
+            size_preset="24px",
+            object_name="QtTitleBarCloseButton",
+            func=self._toggle_parent_visibility,
+        )
         self.float_button.setToolTip("Float this panel")
-        self.float_button.setObjectName("QtTitleBarFloatButton")
-        self.float_button.setCursor(Qt.ArrowCursor)
-        self.float_button.clicked.connect(self._toggle_parent_floating)
+        self.float_button.setAccessibleName("Float this panel")
+        self.close_button.setAccessibleName("Hide this panel")
+        for button in (self.float_button, self.close_button):
+            button.setIconSize(QSize(14, 14))
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            button.setCursor(Qt.ArrowCursor)
         self.title = QLabel(title, self)
         self.title.setSizePolicy(QSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Maximum))
 
@@ -173,34 +160,27 @@ class QtCustomTitleBar(QLabel):
             layout = QVBoxLayout()
             layout.setSpacing(4)
             layout.setContentsMargins(0, 8, 0, 8)
-            line.setFixedWidth(1)
-            layout.addWidget(self.close_button, 0, Qt.AlignmentFlag.AlignHCenter)
             layout.addWidget(self.float_button, 0, Qt.AlignmentFlag.AlignHCenter)
-            layout.addWidget(line, 0, Qt.AlignmentFlag.AlignHCenter)
+            layout.addWidget(self.close_button, 0, Qt.AlignmentFlag.AlignHCenter)
+            layout.addStretch()
             self.title.hide()
 
         else:
             layout = QHBoxLayout()
             layout.setSpacing(4)
-            layout.setContentsMargins(8, 1, 8, 0)
-            line.setFixedHeight(1)
-            layout.addWidget(self.close_button)
+            layout.setContentsMargins(8, 2, 8, 2)
             layout.addWidget(self.float_button)
-            layout.addWidget(line)
+            layout.addWidget(self.close_button)
             layout.addWidget(self.title)
+            layout.addStretch()
 
         self.setLayout(layout)
         self.setCursor(Qt.OpenHandCursor)
 
-    def sizeHint(self):
-        """Set size of the title."""
-        # this seems to be the correct way to set the height of the titlebar
-        szh = super().sizeHint()
-        if self.vertical:
-            szh.setWidth(20)
-        else:
-            szh.setHeight(20)
-        return szh
+    def sizeHint(self) -> QSize:
+        """Return a compact title bar size with room for the title font."""
+        margins = self.contentsMargins()
+        return self.layout().sizeHint() + QSize(margins.left() + margins.right(), margins.top() + margins.bottom())
 
     def _toggle_parent_visibility(self) -> None:
         """Toggle the parent dock widget visibility."""
@@ -211,5 +191,19 @@ class QtCustomTitleBar(QLabel):
     def _toggle_parent_floating(self) -> None:
         """Toggle the parent dock widget floating state."""
         parent = self.parent()
-        if parent is not None:
-            parent.setFloating(not parent.isFloating())
+        if parent is None:
+            return
+        if not parent.isFloating():
+            parent.setFloating(True)
+            return
+
+        parent.setFloating(False)
+        window = parent.parentWidget()
+        if isinstance(window, QMainWindow) and window.isVisible():
+            layout = window.layout()
+            if layout is not None and layout.geometry().isEmpty():
+                layout.activate()
+                if layout.geometry().isEmpty():
+                    # A drag can leave Qt's dock layout suspended. Reapply the current arrangement.
+                    window.restoreState(window.saveState())
+        parent.raise_()
