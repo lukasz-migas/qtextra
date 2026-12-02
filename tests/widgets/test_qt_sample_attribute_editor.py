@@ -8,8 +8,9 @@ import pytest
 from pytestqt.qtbot import QtBot
 from qtpy.QtCore import QItemSelectionModel, QLocale, Qt
 from qtpy.QtGui import QDoubleValidator
-from qtpy.QtWidgets import QApplication, QLineEdit, QMenu
+from qtpy.QtWidgets import QApplication, QInputDialog, QLineEdit, QMenu
 
+import qtextra.widgets.qt_sample_attribute_editor as attribute_editor
 from qtextra.utils.sample_attributes import read_table
 from qtextra.widgets.qt_sample_attribute_editor import ADD_COLUMN, NAME_COLUMN, QtSampleAttributeEditor, _natural_key
 
@@ -443,3 +444,99 @@ def test_palette_reuses_numeric_validator_across_refreshes(editor: QtSampleAttri
         editor.set_current_attribute(key)
     assert line.validator() is original
     assert line.findChildren(QDoubleValidator) == [original]
+
+
+def test_reject_incompatible_merge_into_number_column(editor: QtSampleAttributeEditor) -> None:
+    editor.set_data({"A": {"note": "unknown"}, "B": {}})
+    editor.add_attribute("dose", "number")
+    _select(editor, ["B"], key="dose")
+    assert editor.apply_to_selection(10) == 1
+    assert not editor.merge_attributes("note", "dose")
+    assert editor.data() == {"A": {"note": "unknown"}, "B": {"dose": 10}}
+    assert "target column type" in editor.status_left.text()
+
+
+def test_reloaded_incompatible_value_does_not_break_number_palette(editor: QtSampleAttributeEditor) -> None:
+    editor.set_data({"A": {}, "B": {}})
+    editor.add_attribute("dose", "number")
+    _select(editor, ["B"], key="dose")
+    assert editor.apply_to_selection(10) == 1
+    editor.reload_sample("A", {"dose": "unknown"})
+    assert editor.data()["A"]["dose"] == "unknown"
+    assert "mean 10" in editor.palette_panel.summary.text()
+
+
+def test_import_prefers_leading_recognized_id_with_configured_name_elsewhere(
+    editor: QtSampleAttributeEditor, tmp_path: Path
+) -> None:
+    editor.set_data({"A": {}, "B": {}})
+    path = tmp_path / "table.csv"
+    path.write_text("sample,dataset,group\nA,B,for A\nB,A,for B\n")
+    plan = editor.plan_import(path)
+    assert plan.id_column == "sample"
+    assert editor.apply_import(plan) == 4
+    assert editor.data() == {"A": {"dataset": "B", "group": "for A"}, "B": {"dataset": "A", "group": "for B"}}
+    assert editor.plan_import(path, id_column="dataset").matched == {"B": "B", "A": "A"}
+
+
+def test_import_button_uses_the_selected_id_column(
+    editor: QtSampleAttributeEditor, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    editor.set_data({"A": {}, "B": {}})
+    path = tmp_path / "table.csv"
+    path.write_text("sample,dataset,group\nA,B,edit\n")
+    monkeypatch.setattr(attribute_editor.hp, "get_filename", lambda *args, **kwargs: str(path))
+
+    def pick_column(
+        _parent: QtSampleAttributeEditor, _title: str, _label: str, choices: list[str], *_: object
+    ) -> tuple[str, bool]:
+        assert choices == ["sample", "dataset"]
+        return "dataset", True
+
+    monkeypatch.setattr(QInputDialog, "getItem", pick_column)
+    monkeypatch.setattr(attribute_editor.SampleAttributeImportDialog, "exec", lambda _: True)
+    editor.import_btn.click()
+    assert editor.data() == {"A": {}, "B": {"sample": "A", "group": "edit"}}
+
+
+def test_save_keeps_submitted_kind_if_column_is_deleted_before_ack(editor: QtSampleAttributeEditor) -> None:
+    editor.set_data({"A": {}})
+    editor.add_attribute("comment", "text")
+    _select(editor, ["A"], key="comment")
+    assert editor.apply_to_selection("2025-03-01") == 1
+    editor.save_btn.click()
+    assert editor.delete_attribute("comment")
+    editor.mark_saved()
+    assert editor.changes() == {"A": {"comment": None}}
+    editor.revert()
+    assert editor.data() == {"A": {"comment": "2025-03-01"}}
+    assert editor.store.kind_of("comment") == "text"
+
+
+def test_cancelling_an_old_save_unblocks_a_replacement_dataset(editor: QtSampleAttributeEditor) -> None:
+    requests = []
+    editor.evt_save_requested.connect(requests.append)
+    _select(editor, ["S01"], key="group")
+    assert editor.apply_to_selection("submitted") == 1
+    editor.save_btn.click()
+    editor.set_data({"new sample": {"group": "loaded"}})
+    _select(editor, ["new sample"], key="group")
+    assert editor.apply_to_selection("new edit") == 1
+    assert not editor.save_btn.isEnabled()
+    editor.cancel_save()
+    assert editor.save_btn.isEnabled()
+    editor.save_btn.click()
+    assert requests == [{"S01": {"group": "submitted"}}, {"new sample": {"group": "new edit"}}]
+    editor.mark_saved()
+    assert not editor.is_dirty()
+
+
+def test_palette_and_filter_labels_distinguish_equal_looking_values(editor: QtSampleAttributeEditor) -> None:
+    editor.set_data({"A": {"mixed": 1}, "B": {"mixed": 1.0}, "C": {"mixed": True}, "D": {"mixed": "1"}})
+    editor.set_current_attribute("mixed")
+    labels = [bar.label for bar in editor.palette_panel.values.bars()]
+    assert set(labels) == {"1", "1.0", "True", "'1'"}
+    menu = QMenu(editor)
+    editor._add_filter_menu(menu, "mixed")
+    actions = menu.actions()[0].menu().actions()
+    assert [action.text() for action in actions] == labels

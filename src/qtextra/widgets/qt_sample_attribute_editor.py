@@ -55,6 +55,7 @@ from qtpy.QtWidgets import (
 import qtextra.helpers as hp
 from qtextra.config import THEMES
 from qtextra.utils.sample_attributes import (
+    ID_COLUMNS,
     AttributeInfo,
     ImportPlan,
     Kind,
@@ -133,6 +134,11 @@ def _format_value(value: Value | None) -> str:
     if isinstance(value, float):
         return f"{value:g}"
     return str(value)
+
+
+def _value_labels(values: list[Value]) -> list[str]:
+    labels = [_format_value(value) for value in values]
+    return labels if len(set(labels)) == len(labels) else [repr(value) for value in values]
 
 
 def draw_chip(painter: QPainter, rect: QRect, text: str, color: str, font: QFont, left: int = 6) -> QRectF:
@@ -597,7 +603,17 @@ class SampleAttributeHeader(QHeaderView):
         for issue in store.issues(key):
             lines.append(f"<span style='color:{warn}'><b>Warning:</b> {issue.message}</span>")
         if key in self.proxy.value_filters:
-            shown = ", ".join(sorted(_format_value(v) for _, v in self.proxy.value_filters[key]))
+            allowed = self.proxy.value_filters[key]
+            values = [value for value, _ in store.value_counts(key)]
+            identities = {(type(value), value) for value in values}
+            values.extend(value for _, value in allowed - identities)
+            shown = ", ".join(
+                sorted(
+                    label
+                    for value, label in zip(values, _value_labels(values), strict=True)
+                    if (type(value), value) in allowed
+                )
+            )
             lines.append(f"Filtered to: {shown}")
         lines.append("<i>Click to select and sort (ascending, descending, off) - right-click for more</i>")
         return "<br>".join(lines)
@@ -726,9 +742,16 @@ class SampleAttributePalette(QFrame):
         n_set = sum(n for value, n in counts if kind != "tag" or value is True)
         summary = f"{n_set} of {total} set"
         if kind == "number" and counts:
-            numbers = [float(v) for v, n in counts for _ in range(n)]
-            mean = sum(numbers) / len(numbers)
-            summary += f"<br><span style='color:{_muted().name()}'>min {min(numbers):g} - max {max(numbers):g} - mean {mean:.3g}</span>"
+            numbers: list[tuple[float, int]] = []
+            for value, count in counts:
+                try:
+                    number = float(value)
+                except (ValueError, OverflowError):
+                    continue
+                numbers.append((number, count))
+            if numbers:
+                mean = sum(number * count for number, count in numbers) / sum(count for _, count in numbers)
+                summary += f"<br><span style='color:{_muted().name()}'>min {min(numbers)[0]:g} - max {max(numbers)[0]:g} - mean {mean:.3g}</span>"
         elif kind == "date" and counts:
             dates = sorted(str(v) for v, _ in counts)
             summary += f"<br><span style='color:{_muted().name()}'>{dates[0]} to {dates[-1]}</span>"
@@ -740,7 +763,11 @@ class SampleAttributePalette(QFrame):
         if kind == "tag":
             items = [ValueBarItem(True, key, self.store.color_for(key), n_set)]
         elif kind in ("categorical", "text") and key != self.store.display_key:
-            items = [ValueBarItem(v, _format_value(v), self.store.color_for(v), n) for v, n in counts]
+            labels = _value_labels([value for value, _ in counts])
+            items = [
+                ValueBarItem(value, label, self.store.color_for(value), n)
+                for (value, n), label in zip(counts, labels, strict=True)
+            ]
         else:
             items = []
         self.values.color_editable = kind in ("categorical", "tag")
@@ -930,7 +957,8 @@ class QtSampleAttributeEditor(QWidget):
         Values, dirty state or history changed.
     evt_save_requested(dict)
         The user clicked Save; payload is :meth:`changes`. Report successes with :meth:`mark_saved`
-        and failures with :meth:`set_failed`. Another save can start once all results have been reported.
+        and failures with :meth:`set_failed`. If the writer is cancelled, call :meth:`cancel_save`
+        when it will no longer report results.
     evt_color_changed(str, str)
         A value's colour changed (value, hex colour).
     evt_current_attribute_changed(str)
@@ -958,6 +986,7 @@ class QtSampleAttributeEditor(QWidget):
         self._last_dir = ""
         # An empty payload keeps a replaced sample's outstanding result from acknowledging new data.
         self._pending_save: dict[str, dict[str, Value | None]] = {}
+        self._pending_save_kinds: dict[str, Kind] = {}
 
         self.model = SampleAttributeTableModel(self.store, self)
         self.model.sample_label = sample_label
@@ -1126,7 +1155,9 @@ class QtSampleAttributeEditor(QWidget):
             saved = {sample: self._pending_save[sample] for sample in samples if sample in self._pending_save}
             for sample in saved:
                 del self._pending_save[sample]
-            self.store.mark_saved(saved, changes=saved)
+            self.store.mark_saved(saved, changes=saved, kinds=self._pending_save_kinds)
+            if not self._pending_save:
+                self._pending_save_kinds.clear()
             samples = saved
         else:
             samples = list(self.store.samples if samples is None else samples)
@@ -1144,7 +1175,16 @@ class QtSampleAttributeEditor(QWidget):
         }
         for sample in failed:
             self._pending_save.pop(sample, None)
+        if not self._pending_save:
+            self._pending_save_kinds.clear()
         self.model.refresh()
+
+    def cancel_save(self) -> None:
+        """Release a cancelled save after its writer has stopped and will report no further results."""
+        if self._pending_save:
+            self._pending_save.clear()
+            self._pending_save_kinds.clear()
+            self.save_btn.setEnabled(self.store.is_dirty)
 
     def reload_sample(self, sample: str, tags: Mapping[str, Value]) -> None:
         """Replace a sample's saved values (e.g. changed on disk), keeping unsaved edits on top."""
@@ -1214,6 +1254,9 @@ class QtSampleAttributeEditor(QWidget):
     def rename_attribute(self, old: str, new: str) -> bool:
         """Rename an attribute (merging into ``new`` when it exists)."""
         if not self.store.rename_attribute(old, new):
+            self._flash(
+                f"Could not rename '{old}' to '{new}'. Check the target column type and editability.", error=True
+            )
             return False
         self._replace_key(old, new.strip())
         return True
@@ -1332,15 +1375,22 @@ class QtSampleAttributeEditor(QWidget):
             suffix += 1
         write_table(path, self.store.values, keys, sample_label=header)
 
-    def plan_import(self, path: str | Path) -> ImportPlan:
-        """Read a table and work out what importing it would change."""
+    def plan_import(self, path: str | Path, *, id_column: str | None = None) -> ImportPlan:
+        """Preview an import using an explicit ID column or the first recognized header."""
         header, rows = read_table(path)
-        label = self.model.sample_label.casefold().strip()
-        id_column = next((name for name in header if name.casefold() == label), None)
-        # A colliding attribute name makes the export use a numbered ID header in the first column.
-        if header and re.fullmatch(rf"{re.escape(label)} \(sample id \d+\)", header[0].casefold()):
-            id_column = header[0]
+        if id_column is None and header:
+            id_column = self._import_id_columns(header)[0]
         return plan_import(self.store, header, rows, id_column=id_column)
+
+    def _import_id_columns(self, header: list[str]) -> list[str]:
+        if not header:
+            return []
+        label = self.model.sample_label.casefold().strip()
+        # A numbered ID header in the first position is emitted by export when the configured name is taken.
+        if re.fullmatch(rf"{re.escape(label)} \(sample id \d+\)", header[0].casefold()):
+            return [header[0]]
+        recognized = {*ID_COLUMNS, label}
+        return [name for name in header if name.casefold() in recognized] or header[:1]
 
     def apply_import(self, plan: ImportPlan, columns: Iterable[str] | None = None) -> int:
         """Apply an import plan (optionally only some columns) as one undo step."""
@@ -1355,7 +1405,18 @@ class QtSampleAttributeEditor(QWidget):
             return
         self._last_dir = str(Path(path).parent)
         try:
-            plan = self.plan_import(path)
+            header, rows = read_table(path)
+            candidates = self._import_id_columns(header)
+            id_column = candidates[0] if candidates else None
+            if len(set(candidates)) > 1:
+                from qtpy.QtWidgets import QInputDialog
+
+                id_column, ok = QInputDialog.getItem(
+                    self, "Import attributes", "Sample ID column:", candidates, 0, False
+                )
+                if not ok:
+                    return
+            plan = plan_import(self.store, header, rows, id_column=id_column)
         except (OSError, ValueError) as err:
             self._flash(f"Could not read '{Path(path).name}': {err}", error=True)
             return
@@ -1585,8 +1646,8 @@ class QtSampleAttributeEditor(QWidget):
         if not values and allowed is None:
             return
         sub = menu.addMenu("Filter")
-        for value, _ in values:
-            text = _format_value(value)
+        labels = _value_labels([value for value, _ in values])
+        for (value, _), text in zip(values, labels, strict=True):
             action = sub.addAction(f"{key}: {text}" if kind == "tag" else text)
             action.setCheckable(True)
             action.setChecked(allowed is None or (type(value), value) in allowed)
@@ -1655,6 +1716,7 @@ class QtSampleAttributeEditor(QWidget):
         changes = self.store.changes()
         if changes:
             self._pending_save = {sample: dict(values) for sample, values in changes.items()}
+            self._pending_save_kinds = self.store.declared_kinds()
             self.save_btn.setEnabled(False)
             self.evt_save_requested.emit(changes)
 

@@ -355,3 +355,48 @@ def test_import_resolves_repeated_matches_per_cell_before_diffing(store: SampleA
     assert plan.changes == [("S01", "age", 12, 8)]
     assert store.set_cells(plan.cells(), kinds=plan.kinds) == 1
     assert store.get("S01", "group") == "control"
+
+
+@pytest.mark.parametrize("operation", ["rename", "delete"])
+def test_revert_restores_saved_text_kind_after_structural_change(operation: str) -> None:
+    store = SampleAttributeStore()
+    store.set_data({"A": {}})
+    store.add_attribute("comment", "text")
+    store.set_values(["A"], "comment", "2025-03-01")
+    store.mark_saved()
+    if operation == "rename":
+        assert store.rename_attribute("comment", "note")
+    else:
+        assert store.delete_attribute("comment")
+    assert store.revert()
+    assert store.get("A", "comment") == "2025-03-01"
+    assert store.kind_of("comment") == "text"
+    assert store.set_values(["A"], "comment", "follow-up") == 1
+
+
+def test_merge_validates_declared_target_before_changing_any_rows() -> None:
+    store = SampleAttributeStore()
+    store.set_data({"A": {"source": "2.5"}, "B": {"source": "unknown"}, "C": {"source": "invalid"}})
+    store.add_attribute("dose", "number")
+    store.set_values(["C"], "dose", 10)
+    before = store.data()
+    assert not store.rename_attribute("source", "dose")
+    assert store.data() == before
+
+    store.set_values(["B"], "source", "3")
+    assert store.rename_attribute("source", "dose")
+    assert store.data() == {"A": {"dose": 2.5}, "B": {"dose": 3}, "C": {"dose": 10}}
+    assert store.kind_of("dose") == "number"
+
+
+def test_later_negative_tag_cancels_earlier_proposal_without_clearing_saved_tag() -> None:
+    store = SampleAttributeStore()
+    store.set_data({"A": {}, "B": {"flag": True}, "C": {}})
+    plan = plan_import(
+        store,
+        ["sample", "flag"],
+        [["A", "yes"], ["A", "no"], ["B", "no"], ["C", "false"], ["C", "true"]],
+    )
+    assert plan.cells() == [("C", "flag", True)]
+    assert store.set_cells(plan.cells(), kinds=plan.kinds) == 1
+    assert store.data() == {"A": {}, "B": {"flag": True}, "C": {"flag": True}}

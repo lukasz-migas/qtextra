@@ -203,6 +203,7 @@ class SampleAttributeStore:
         self.colors: dict[str, str] = {}
         # Explicit kinds and the last known kinds of columns that were cleared.
         self._kinds: dict[str, Kind] = {}
+        self._saved_kinds: dict[str, Kind] = {}
         self._undo: list[_Snapshot] = []
         self._redo: list[_Snapshot] = []
 
@@ -213,6 +214,7 @@ class SampleAttributeStore:
         self.original = {s: dict(tags) for s, tags in data.items()}
         self.values = deepcopy(self.original)
         self._kinds.clear()
+        self._saved_kinds.clear()
         self._undo.clear()
         self._redo.clear()
         self.assign_colors()
@@ -266,6 +268,10 @@ class SampleAttributeStore:
         if key in self._kinds:
             return self._kinds[key]
         return infer_kind(tags[key] for tags in self.values.values() if key in tags)
+
+    def declared_kinds(self) -> dict[str, Kind]:
+        """Return the column kinds retained independently of the current values."""
+        return dict(self._kinds)
 
     def is_readonly(self, key: str) -> bool:
         """Whether a key cannot be edited."""
@@ -412,16 +418,35 @@ class SampleAttributeStore:
         return True
 
     def rename_attribute(self, old: str, new: str) -> bool:
-        """Rename (or merge into an existing) attribute; on conflict the existing ``new`` value wins."""
+        """Rename or merge an attribute, retaining existing target cells and validating moved values."""
         new = new.strip()
         if not new or old == new or self.is_readonly(old) or self.is_readonly(new):
             return False
         target_exists = new in self.all_keys()
+        target_kind = self._kinds.get(new)
+        moved: dict[str, Value] = {}
+        for sample, tags in self.values.items():
+            if old not in tags or new in tags:
+                continue
+            value = tags[old]
+            if target_kind is not None and (
+                target_kind in ("number", "date")
+                or (target_kind == "tag" and not isinstance(value, bool))
+                or (target_kind == "categorical" and not isinstance(value, str))
+            ):
+                try:
+                    coerced = coerce_value(value, target_kind)
+                except ValueError:
+                    return False
+                if coerced is None:
+                    return False
+                value = coerced
+            moved[sample] = value
         self._snapshot()
-        for tags in self.values.values():
-            if old in tags:
-                value = tags.pop(old)
-                tags.setdefault(new, value)
+        for sample, tags in self.values.items():
+            tags.pop(old, None)
+            if sample in moved:
+                tags[new] = moved[sample]
         if old in self._kinds:
             kind = self._kinds.pop(old)
             if not target_exists:
@@ -495,7 +520,7 @@ class SampleAttributeStore:
         self._snapshot()
         self.values = deepcopy(self.original)
         restored_keys = {key for tags in self.values.values() for key in tags}
-        self._kinds = {key: kind for key, kind in self._kinds.items() if key in restored_keys}
+        self._kinds = {key: kind for key, kind in self._saved_kinds.items() if key in restored_keys}
         return True
 
     # Dirty tracking ------------------------------------------------------------------------------------------------
@@ -534,19 +559,34 @@ class SampleAttributeStore:
         samples: ty.Iterable[str] | None = None,
         *,
         changes: ty.Mapping[str, ty.Mapping[str, Value | None]] | None = None,
+        kinds: ty.Mapping[str, Kind] | None = None,
     ) -> None:
-        """Accept the current values as saved, or acknowledge only the supplied changes."""
+        """Accept saved values and their kinds, optionally from a submitted save payload."""
+        kinds = self._kinds if kinds is None else kinds
+        removed_keys: set[str] = set()
         for s in self.samples if samples is None else samples:
             if s not in self.values:
                 continue
+            saved: ty.Mapping[str, Value | None]
             if changes is None:
-                self.original[s] = deepcopy(self.values[s])
+                saved = self.values[s]
+                removed_keys.update(self.original[s].keys() - saved.keys())
+                self.original[s] = dict(self.values[s])
             else:
-                for key, value in changes.get(s, {}).items():
+                saved = changes.get(s, {})
+                for key, value in saved.items():
                     if value is None:
                         self.original[s].pop(key, None)
+                        removed_keys.add(key)
                     else:
                         self.original[s][key] = value
+            self._saved_kinds.update(
+                {key: kinds[key] for key, value in saved.items() if value is not None and key in kinds}
+            )
+        if removed_keys & self._saved_kinds.keys():
+            original_keys = {key for tags in self.original.values() for key in tags}
+            for key in self._saved_kinds.keys() - original_keys:
+                del self._saved_kinds[key]
 
     def reload_sample(self, sample: str, tags: ty.Mapping[str, Value]) -> None:
         """Replace the saved values of a sample (e.g. after it changed on disk), keeping unsaved edits on top."""
@@ -657,7 +697,8 @@ def plan_import(
     Rows are matched to samples by the id column (default: a column named sample/dataset/name/id, else the
     first column): exact name first, then ignoring case, then the display key's value. Ambiguous
     IDs are skipped and duplicate column names are rejected. For repeated rows, the last valid
-    nonempty value per cell wins. Empty cells are ignored, so importing never clears a value.
+    nonempty value per cell wins. Empty cells are ignored. A negative tag cancels an earlier
+    proposal for that cell and leaves any stored value intact.
     """
     if not header:
         return ImportPlan(id_column="", columns=[])
@@ -711,7 +752,9 @@ def plan_import(
             except ValueError:
                 plan.invalid.append((sample, key, text))
                 continue
-            if new is not None:
+            if new is None:
+                proposed.pop((sample, key), None)
+            else:
                 proposed[sample, key] = new
     for (sample, key), new in proposed.items():
         old = store.get(sample, key)
