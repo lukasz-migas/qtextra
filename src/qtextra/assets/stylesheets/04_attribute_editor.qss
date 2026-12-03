@@ -1,0 +1,34 @@
+/* ------------ QtSampleAttributeEditor ------------ */
+
+/* the delegate paints the selection and hover; stop the theme painting a second, opaque one */
+QTableView#sample_attribute_table {
+    background-color: {{ background }};
+    selection-background-color: transparent;
+}
+
+QTableView#sample_attribute_table::item:selected,
+QTableView#sample_attribute_table::item:hover {
+    background: transparent;
+}
+
+/* ------------ SampleAttributePalette ------------ */
+
+QFrame#sample_attribute_issue_card {
+    border: 1px solid {{ warning }};
+    border-radius: 8px;
+    background-color: {{ opacity(warning, 31) }};
+}
+
+QFrame#sample_attribute_issue_card QLabel {
+    border: none;
+    background: transparent;
+}
+
+QLabel#sample_attribute_kind {
+    border: 1px solid {{ opacity(text, 60) }};
+    border-radius: 8px;
+    padding: 1px 8px;
+    background-color: {{ foreground }};
+    color: {{ opacity(text, 170) }};
+    font-size: {{ decrease(font_size, 2) }};
+}

@@ -50,7 +50,7 @@ all = [
     "qtextra[console,sentry,df,pyqt6]"
 ]
 df = [
-    "pandas",
+    "pandas>=2.2,<4",
     "polars[pandas]",
 ]
 sentry = ["sentry-sdk>=2,<4"]
