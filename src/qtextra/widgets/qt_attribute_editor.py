@@ -71,11 +71,11 @@ from qtextra.widgets.qt_value_bar import QtValueBarGroup, ValueBarItem
 __all__ = ("QtSampleAttributeEditor",)
 
 KIND_LABEL: dict[str, str] = {
-    "categorical": "CATEGORY",
-    "number": "NUMBER",
-    "date": "DATE",
-    "tag": "TAG",
-    "text": "TEXT",
+    "categorical": "category",
+    "number": "number",
+    "date": "date",
+    "tag": "tag",
+    "text": "text",
 }
 TABLE_FILTER = "Delimited text (*.csv *.tsv *.txt);;CSV (*.csv);;TSV (*.tsv);;Text (*.txt)"
 NAME_COLUMN = "\x00sample"  # sentinel key of the sample-name column
@@ -541,12 +541,11 @@ class SampleAttributeHeader(QHeaderView):
         if info is not None:
             small = QFont(font)
             small.setPointSizeF(max(6.0, small.pointSizeF() * 0.78))
-            small.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 108)
             painter.setFont(small)
             painter.setPen(_muted())
             subtitle = "" if key == self.model_.store.display_key else KIND_LABEL[info.kind]
             if info.readonly:
-                subtitle = f"{subtitle}  READ-ONLY".strip()
+                subtitle = f"{subtitle}, read-only" if subtitle else "read-only"
             painter.drawText(rect.adjusted(10, rect.height() // 2 + 2, -6, -4), Qt.AlignmentFlag.AlignTop, subtitle)
 
         is_sorted = key == self.sort_key
@@ -587,7 +586,7 @@ class SampleAttributeHeader(QHeaderView):
             return f"{self.model_.sample_label} (read-only)<br><i>Click to sort</i>"
         info = self.model_.info(key)
         store = self.model_.store
-        kind = KIND_LABEL[info.kind].lower() if info else ""
+        kind = KIND_LABEL[info.kind] if info else ""
         count = (
             sum(n for value, n in store.value_counts(key) if value is True)
             if info and info.kind == "tag"
@@ -660,7 +659,7 @@ class SampleAttributePalette(QFrame):
         self.setMaximumWidth(360)
 
         self.title = hp.make_label(self, "", bold=True, font_size=13, elide_mode=Qt.TextElideMode.ElideRight)
-        self.kind = hp.make_label(self, "", font_size=9)
+        self.kind = hp.make_label(self, "", object_name="sample_attribute_kind")
         self.summary = hp.make_label(self, "", wrap=True)
 
         self.issue_card = QFrame(self)
@@ -728,6 +727,7 @@ class SampleAttributePalette(QFrame):
         if key is None or key not in self.store.all_keys():
             self.title.setText("No attribute")
             self.kind.setText("")
+            self.kind.hide()
             self.summary.setText("Click a column header, or add an attribute with '+'.")
             self.issue_card.hide()
             self.values.clear()
@@ -736,7 +736,8 @@ class SampleAttributePalette(QFrame):
         kind = self.store.kind_of(key)
         readonly = self.store.is_readonly(key)
         self.title.setText(self.title_text)
-        self.kind.setText(f"<span style='color:{_muted().name()}'>{KIND_LABEL[kind]}</span>")
+        self.kind.setText(KIND_LABEL[kind])
+        self.kind.show()
         counts = self.store.value_counts(key)
         total = len(self.store.samples)
         n_set = sum(n for value, n in counts if kind != "tag" or value is True)
@@ -811,12 +812,8 @@ class SampleAttributePalette(QFrame):
         if not issues:
             return
         issue = issues[0]
-        warn = _theme("warning")
-        self.issue_card.setStyleSheet(
-            f"#sample_attribute_issue_card {{ border: 1px solid {warn.name()}; border-radius: 8px;"
-            f" background: {_with_alpha(warn, 0.12).name(QColor.NameFormat.HexArgb)}; }}"
-        )
-        self.issue_text.setText(f"<b style='color:{warn.name()}'>Warning</b><br>{issue.message}")
+        warn = _theme("warning").name()
+        self.issue_text.setText(f"<b style='color:{warn}'>Warning</b><br>{issue.message}")
         if issue.source and issue.target:
             self._merge = (issue.source, issue.target)
             self.issue_btn.setText(f"Merge '{issue.source}' into '{issue.target}'")
@@ -880,7 +877,7 @@ class SampleAttributeImportDialog(QtDialog):
         for _, key, _, _ in plan.changes:
             counts[key] = counts.get(key, 0) + 1
         for key in plan.columns:
-            item = QListWidgetItem(f"{key}  ({KIND_LABEL[plan.kinds[key]].lower()}, {counts.get(key, 0)} change(s))")
+            item = QListWidgetItem(f"{key}  ({KIND_LABEL[plan.kinds[key]]}, {counts.get(key, 0)} change(s))")
             item.setData(Qt.ItemDataRole.UserRole, key)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(Qt.CheckState.Checked if counts.get(key) else Qt.CheckState.Unchecked)
@@ -1021,6 +1018,7 @@ class QtSampleAttributeEditor(QWidget):
 
         # table
         self.table = QTableView(self)
+        self.table.setObjectName("sample_attribute_table")
         self.table.setModel(self.proxy)
         self.header = SampleAttributeHeader(self.model, self.proxy, self.table)
         self.table.setHorizontalHeader(self.header)
@@ -1038,11 +1036,6 @@ class QtSampleAttributeEditor(QWidget):
         self.table.setFrameShape(QFrame.Shape.NoFrame)
         self.table.verticalHeader().hide()
         self.table.verticalHeader().setDefaultSectionSize(34)
-        # the delegate paints the selection; stop the theme stylesheet painting a second, opaque one
-        self.table.setStyleSheet(
-            "QTableView { selection-background-color: transparent; }"
-            "QTableView::item:selected, QTableView::item:hover { background: transparent; }"
-        )
         self.header.sectionClicked.connect(self._on_header_clicked)
         self.header.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.header.customContextMenuRequested.connect(self._on_header_menu)
