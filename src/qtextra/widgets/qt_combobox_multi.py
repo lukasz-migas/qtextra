@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from qtpy.QtCore import QRectF, Qt, Signal
 from qtpy.QtGui import QFontMetrics, QPainter
-from qtpy.QtWidgets import QHBoxLayout, QLineEdit, QWidget
+from qtpy.QtWidgets import QHBoxLayout, QLineEdit, QSizePolicy, QWidget
 
 from qtextra.config import QtStyler
-from qtextra.widgets._qt_combobox import _BTN_H, _base_font, _BaseButton, _draw_chevron, _MultiItemRow, _ScrollablePanel
+from qtextra.widgets._qt_combobox import _BaseButton, _draw_chevron, _MultiItemRow, _ScrollablePanel
 
 
 class _MultiPanel(_ScrollablePanel):
@@ -19,6 +19,7 @@ class _MultiPanel(_ScrollablePanel):
         self._rows: list[_MultiItemRow] = []
 
         self._search = QLineEdit()
+        self._search.setObjectName("combobox_search")
         self._search.setPlaceholderText("Search...")
         self._search.textChanged.connect(self._filter)
         self._outer_l.insertWidget(0, self._search)
@@ -86,7 +87,8 @@ class _MultiPanel(_ScrollablePanel):
 
 
 class _MultiBtn(_BaseButton):
-    _CHIP_H = 20
+    _CHIP_H_MIN = 14
+    _CHIP_FONT_SCALE = 11 / 13  # chips use a slightly smaller font than the button text
     _CHIP_PAD = 6
     _CHIP_GAP = 4
 
@@ -94,7 +96,6 @@ class _MultiBtn(_BaseButton):
         super().__init__(parent=parent)
         self._selected: list[str] = []
         self._placeholder = placeholder
-        self.setMinimumHeight(_BTN_H)
 
     def set_selected(self, items: list[str]):
         self._selected = items
@@ -107,17 +108,21 @@ class _MultiBtn(_BaseButton):
         self._draw_frame(p)
 
         if not self._selected:
-            p.setFont(_base_font())
+            p.setFont(self.text_font())
             p.setPen(QtStyler.text_muted())
             p.drawText(
-                QRectF(12, 0, self.width() - 32, _BTN_H),
+                QRectF(12, 0, self.width() - 32, self.height()),
                 Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
                 self._placeholder,
             )
         else:
+            chip_font = self.text_font(scale=self._CHIP_FONT_SCALE)
+            fm = QFontMetrics(chip_font)
+            # chips grow with the font but always leave a margin inside the button
+            chip_h = max(min(fm.height() + 4, self.height() - 6), self._CHIP_H_MIN)
             x = 8
-            y = (_BTN_H - self._CHIP_H) / 2
-            fm = QFontMetrics(_base_font(size=11))
+            y = (self.height() - chip_h) / 2
+            p.setFont(chip_font)
             for i, item in enumerate(self._selected):
                 tw = fm.horizontalAdvance(item)
                 cw = tw + self._CHIP_PAD * 2
@@ -129,23 +134,21 @@ class _MultiBtn(_BaseButton):
                     # paint chip
                     p.setPen(Qt.PenStyle.NoPen)
                     p.setBrush(QtStyler.foreground())
-                    p.drawRoundedRect(QRectF(x, y, bw, self._CHIP_H), self._CHIP_H / 2, self._CHIP_H / 2)
+                    p.drawRoundedRect(QRectF(x, y, bw, chip_h), chip_h / 2, chip_h / 2)
                     # write text
-                    p.setFont(_base_font(size=11))
                     p.setPen(QtStyler.text())
-                    p.drawText(QRectF(x, y, bw, self._CHIP_H), Qt.AlignmentFlag.AlignCenter, badge)
+                    p.drawText(QRectF(x, y, bw, chip_h), Qt.AlignmentFlag.AlignCenter, badge)
                     break
 
                 # paint chip
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(QtStyler.foreground())
-                p.drawRoundedRect(QRectF(x, y, cw, self._CHIP_H), self._CHIP_H / 2, self._CHIP_H / 2)
+                p.drawRoundedRect(QRectF(x, y, cw, chip_h), chip_h / 2, chip_h / 2)
                 # write text
-                p.setFont(_base_font(size=11))
                 p.setPen(QtStyler.text())
-                p.drawText(QRectF(x, y, cw, self._CHIP_H), Qt.AlignmentFlag.AlignCenter, item)
+                p.drawText(QRectF(x, y, cw, chip_h), Qt.AlignmentFlag.AlignCenter, item)
                 x += cw + self._CHIP_GAP
-        _draw_chevron(p, self.width() - 14, _BTN_H / 2, close=not self._open)
+        _draw_chevron(p, self.width() - 14, self.height() / 2, close=not self._open)
         p.end()
 
 
@@ -161,6 +164,7 @@ class QtMultiSelectComboBox(QWidget):
         self._panel = _MultiPanel(items or [], parent=self)
         self._panel.evt_selection_changed.connect(self._on_change)
         self._panel.evt_hidden.connect(self._close_panel)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._build()
 
     def _build(self):

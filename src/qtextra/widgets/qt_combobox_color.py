@@ -5,10 +5,10 @@ from __future__ import annotations
 
 from qtpy.QtCore import QRectF, Qt, Signal
 from qtpy.QtGui import QColor, QPainter, QPen
-from qtpy.QtWidgets import QAbstractButton, QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
+from qtpy.QtWidgets import QAbstractButton, QGridLayout, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 
 from qtextra.config import QtStyler
-from qtextra.widgets._qt_combobox import _BTN_H, _base_font, _BaseButton, _draw_chevron, _PopupPanel
+from qtextra.widgets._qt_combobox import _BaseButton, _draw_chevron, _PopupPanel
 
 
 class QtColorSwatchComboBox(QWidget):
@@ -24,6 +24,7 @@ class QtColorSwatchComboBox(QWidget):
         self._panel = _SwatchPanel(parent=self)
         self._panel.evt_color_selected.connect(self._on_select)
         self._panel.evt_hidden.connect(self._close_panel)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._build()
 
     def _build(self):
@@ -201,20 +202,20 @@ class _SwatchComboBtn(_BaseButton):
         x = 10
         if self._color:
             sw = 18
-            sy = (_BTN_H - sw) / 2
+            sy = (self.height() - sw) / 2
             p.setPen(QPen(QColor(0, 0, 0, 40), 0.8))
             p.setBrush(self._color)
             p.drawRoundedRect(QRectF(x, sy, sw, sw), 4, 4)
             x += sw + 8
         label = self._name or (self._color.name().upper() if self._color else self._placeholder)
-        p.setFont(_base_font())
+        p.setFont(self.text_font())
         p.setPen(QtStyler.text() if self._color else QtStyler.text_muted())
         p.drawText(
-            QRectF(x, 0, self.width() - x - 20, _BTN_H),
+            QRectF(x, 0, self.width() - x - 20, self.height()),
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
             label,
         )
-        _draw_chevron(p, self.width() - 14, _BTN_H / 2, close=not self._open)
+        _draw_chevron(p, self.width() - 14, self.height() / 2, close=not self._open)
         p.end()
 
 
