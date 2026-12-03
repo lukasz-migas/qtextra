@@ -5,7 +5,7 @@ import random
 from qtpy.QtWidgets import QApplication
 
 from qtextra.config import THEMES
-from qtextra.widgets.qt_sample_attribute_editor import QtSampleAttributeEditor
+from qtextra.widgets.qt_attribute_editor import QtSampleAttributeEditor
 
 
 def make_data(n: int = 30) -> dict[str, dict]:

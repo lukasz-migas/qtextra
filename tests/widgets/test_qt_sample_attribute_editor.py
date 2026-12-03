@@ -10,9 +10,9 @@ from qtpy.QtCore import QItemSelectionModel, QLocale, Qt
 from qtpy.QtGui import QDoubleValidator
 from qtpy.QtWidgets import QApplication, QInputDialog, QLineEdit, QMenu
 
-import qtextra.widgets.qt_sample_attribute_editor as attribute_editor
+import qtextra.widgets.qt_attribute_editor as attribute_editor
 from qtextra.utils.sample_attributes import read_table
-from qtextra.widgets.qt_sample_attribute_editor import ADD_COLUMN, NAME_COLUMN, QtSampleAttributeEditor, _natural_key
+from qtextra.widgets.qt_attribute_editor import ADD_COLUMN, NAME_COLUMN, QtSampleAttributeEditor, _natural_key
 
 DATA = {
     "S01": {"tag": "Kidney 1", "group": "control", "age": 12, "polarity": "positive"},
