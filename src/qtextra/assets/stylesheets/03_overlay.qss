@@ -30,3 +30,12 @@ QFrame#overlayCard:hover,
 QFrame#overlayMessageCard:hover {
     border-color: {{ highlight }};
 }
+
+/* ----------------- QtOverlayWidget ----------------- */
+/* inner containers are transparent so the card's own background shows through */
+QWidget#settingsCardHeader,
+QWidget#settingsCardBody,
+QWidget#settingsCardBody > QStackedWidget,
+QWidget#settingsCardBody > QStackedWidget > QWidget {
+    background-color: transparent;
+}

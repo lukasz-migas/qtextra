@@ -41,6 +41,7 @@ class QtOverlayWidget(QWidget):
         self.card.setGraphicsEffect(shadow)
 
         self.header = QWidget(self.card)
+        self.header.setObjectName("settingsCardHeader")
         self.header.setToolTip("Drag to move (or right-click and drag anywhere on the card).")
         self.header.setCursor(Qt.CursorShape.OpenHandCursor)
         icon = hp.make_qta_label(self.header, "gear", size_preset="small")
@@ -67,6 +68,7 @@ class QtOverlayWidget(QWidget):
         )
 
         self.body = QWidget(self.card)
+        self.body.setObjectName("settingsCardBody")
         self.stack = QStackedWidget(self.body)
         body_layout = hp.make_v_layout(parent=self.body, margin=(0, 4, 0, 0), spacing=0)
         body_layout.addWidget(self.stack)
