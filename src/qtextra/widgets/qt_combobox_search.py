@@ -13,12 +13,13 @@ from qtpy.QtWidgets import (
     QCompleter,
     QHBoxLayout,
     QLineEdit,
+    QSizePolicy,
     QStyledItemDelegate,
     QWidget,
 )
 
 from qtextra.config import QtStyler
-from qtextra.widgets._qt_combobox import _BTN_H, _base_font, _BaseButton, _ItemRow, _ScrollablePanel
+from qtextra.widgets._qt_combobox import _BaseButton, _ItemRow, _ScrollablePanel
 
 
 class _SearchPanel(_ScrollablePanel):
@@ -32,6 +33,7 @@ class _SearchPanel(_ScrollablePanel):
 
         # search bar pinned above the scroll area
         self._search = QLineEdit()
+        self._search.setObjectName("combobox_search")
         self._search.setPlaceholderText("Search...")
         self._search.textChanged.connect(self._filter)
         self._outer_l.insertWidget(0, self._search)
@@ -112,20 +114,21 @@ class _SearchComboBtn(_BaseButton):
         self._draw_frame(p)
         # label
         label = self._text or self._placeholder
-        p.setFont(_base_font())
+        p.setFont(self.text_font())
         p.setPen(QtStyler.text() if self._text else QtStyler.text_muted())
         # p.setPen(_TEXT if self._text else _MUTED)
         p.drawText(
-            QRectF(12, 0, self.width() - 32, _BTN_H),
+            QRectF(12, 0, self.width() - 32, self.height()),
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
             label,
         )
         # search icon
         ic = self.width() - 22
+        cy = self.height() / 2
         p.setPen(QPen(QtStyler.icon(), 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawEllipse(QRectF(ic - 7, _BTN_H / 2 - 5, 8, 8))
-        p.drawLine(int(ic - 1), int(_BTN_H / 2 + 3), int(ic + 3), int(_BTN_H / 2 + 7))
+        p.drawEllipse(QRectF(ic - 7, cy - 5, 8, 8))
+        p.drawLine(int(ic - 1), int(cy + 3), int(ic + 3), int(cy + 7))
         p.end()
 
 
@@ -141,6 +144,7 @@ class QtSearchComboBox(QWidget):
         self._panel = _SearchPanel(items or [], parent=self)
         self._panel.itemSelected.connect(self._on_select)
         self._panel.evt_hidden.connect(self._close_panel)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._build()
 
     def _build(self):

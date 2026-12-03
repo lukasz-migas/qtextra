@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from qtpy.QtCore import QPoint, QRectF, Qt, Signal
+from qtpy.QtCore import QEvent, QPoint, QRectF, Qt, Signal
 from qtpy.QtGui import QColor, QFont, QPainter, QPen
-from qtpy.QtWidgets import QAbstractButton, QFrame, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
+from qtpy.QtWidgets import QAbstractButton, QComboBox, QFrame, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from qtextra.config import QtStyler
 
@@ -41,8 +41,64 @@ def _draw_chevron(painter: QPainter, cx: float, cy: float, close: bool = True):
         painter.drawLine(int(cx), int(cy - 2), int(cx + 4), int(cy + 2))
 
 
-class _BaseButton(QAbstractButton):
-    """Shared pill-shaped dropdown trigger button."""
+def _combobox_style(widget: QWidget) -> tuple[int, QFont]:
+    """Return the height and font of a standard ``QComboBox`` styled like `widget` (its stylesheet is inherited)."""
+    probe = QComboBox(widget)
+    probe.ensurePolished()
+    height = probe.sizeHint().height()
+    font = QFont(probe.font())
+    probe.setParent(None)
+    probe.deleteLater()
+    return (height if height > 0 else _BTN_H), font
+
+
+def _scaled_font(font: QFont, scale: float) -> QFont:
+    """Return a copy of `font` scaled by `scale`, whether its size is set in points or pixels."""
+    font = QFont(font)
+    if scale != 1.0:
+        if font.pointSizeF() > 0:
+            font.setPointSizeF(font.pointSizeF() * scale)
+        elif font.pixelSize() > 0:
+            font.setPixelSize(max(1, round(font.pixelSize() * scale)))
+    return font
+
+
+class _StyledLikeComboBox:
+    """Mixin that keeps the text font (and optionally the height) in step with a standard ``QComboBox``.
+
+    Both are read again whenever the widget is styled, e.g. after a theme or font-size change.
+    """
+
+    _MATCH_HEIGHT = False
+    _text_font: QFont | None = None
+
+    def event(self, event: QEvent) -> bool:
+        """Read the combobox height and font once styled, and again whenever the stylesheet changes."""
+        if event.type() in (QEvent.Type.Polish, QEvent.Type.StyleChange):
+            height, self._text_font = _combobox_style(self)
+            if self._MATCH_HEIGHT:
+                self.setFixedHeight(height)
+        return super().event(event)
+
+    def text_font(self, scale: float = 1.0) -> QFont:
+        """Return the font of a standard combobox, optionally scaled (e.g. for chips)."""
+        return _scaled_font(self._text_font or _base_font(), scale)
+
+
+def _row_font(row: QWidget) -> QFont:
+    """Return the text font of the popup panel that `row` is shown in."""
+    panel = row.window()
+    return panel.text_font() if isinstance(panel, _StyledLikeComboBox) else _base_font()
+
+
+class _BaseButton(_StyledLikeComboBox, QAbstractButton):
+    """Shared pill-shaped dropdown trigger button.
+
+    Fills the available width and has the height and font of a standard combobox under the current stylesheet, so it
+    lines up with the other inputs of a form.
+    """
+
+    _MATCH_HEIGHT = True
 
     def __init__(self, min_width: int = 180, parent: QWidget | None = None):
         super().__init__(parent)
@@ -50,6 +106,7 @@ class _BaseButton(QAbstractButton):
         self._hovered = False
         self.setFixedHeight(_BTN_H)
         self.setMinimumWidth(min_width)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
 
@@ -65,7 +122,7 @@ class _BaseButton(QAbstractButton):
         return QtStyler.background()
 
     def _draw_frame(self, p: QPainter):
-        rect = QRectF(0.5, 0.5, self.width() - 1, _BTN_H - 1)
+        rect = QRectF(0.5, 0.5, self.width() - 1, self.height() - 1)
         border = QtStyler.highlight() if self._open else QtStyler.foreground()
         p.setPen(QPen(border, 1.5 if self._open else 1))
         p.setBrush(self._bg())
@@ -82,7 +139,7 @@ class _BaseButton(QAbstractButton):
         super().leaveEvent(e)
 
 
-class _PopupPanel(QWidget):
+class _PopupPanel(_StyledLikeComboBox, QWidget):
     """Floating popup card that closes when clicking outside."""
 
     evt_hidden = Signal()
@@ -181,7 +238,7 @@ class _ItemRow(QAbstractButton):
         self.update()
 
     def _draw_content(self, p: QPainter):
-        p.setFont(_base_font())
+        p.setFont(_row_font(self))
         p.setPen(QtStyler.text())
         p.drawText(
             QRectF(10, 0, self.width() - 36, _ITEM_H),
@@ -277,7 +334,7 @@ class _MultiItemRow(QAbstractButton):
             p.drawLine(int(cx - 1), int(cy + 2), int(cx + 4), int(cy - 3))
 
         # text
-        p.setFont(_base_font())
+        p.setFont(_row_font(self))
         p.setPen(QtStyler.text())
         p.drawText(
             QRectF(32, 0, self.width() - 42, _ITEM_H),

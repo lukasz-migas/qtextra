@@ -40,6 +40,42 @@ class TestBaseButton:
         assert btn._open is False
 
 
+@pytest.mark.parametrize("widget_cls", [QtMultiSelectComboBox, QtSearchComboBox, QtColorSwatchComboBox])
+def test_dropdown_matches_combobox_size_in_form(qtbot, widget_cls):
+    """Custom dropdowns have the height of a styled QComboBox and fill the form field like it."""
+    from qtpy.QtWidgets import QFormLayout, QWidget
+
+    from qtextra.config import THEMES
+
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    THEMES.set_theme_stylesheet(parent)
+    combo = QComboBox(parent)
+    custom = widget_cls(parent=parent)
+    form = QFormLayout(parent)
+    form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
+    combo.setSizePolicy(custom.sizePolicy())
+    form.addRow("standard", combo)
+    form.addRow("custom", custom)
+    parent.resize(600, 200)
+    parent.show()
+    qtbot.waitExposed(parent)
+
+    assert custom.height() == combo.height()
+    assert custom.width() == combo.width() > 300
+    assert custom._btn.text_font().pointSizeF() == combo.font().pointSizeF()
+    search = getattr(custom._panel, "_search", None)
+    if search is not None:  # the popup search field uses the combobox font too
+        search.ensurePolished()
+        assert search.font().pointSizeF() == combo.font().pointSizeF()
+
+    height = combo.height()
+    parent.setStyleSheet(parent.styleSheet() + "\nQComboBox { padding: 12px; font-size: 20pt; }")
+    qtbot.waitUntil(lambda: combo.height() > height)
+    assert custom.height() == combo.height()
+    assert custom._btn.text_font().pointSizeF() == combo.font().pointSizeF() == 20
+
+
 # ---------------------------------------------------------------------------
 # _ItemRow
 # ---------------------------------------------------------------------------

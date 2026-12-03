@@ -111,15 +111,16 @@ QScrollBar#combobox_scroll::sub-line:vertical {
     height: 0;
 }
 
-_SearchPanel QLineEdit {
+/* search field of the custom dropdown popups; same font size as QComboBox */
+QLineEdit#combobox_search {
     border: 1px solid {{ foreground }};
     border-radius: 6px;
     padding: 4px 8px;
-    font-size: 13px;
+    font-size: {{ increase(font_size, 1) }};
     color: {{ text }};
     background: {{ background }};
 }
-_SearchPanel QLineEdit:focus {
+QLineEdit#combobox_search:focus {
     border-color: {{ highlight }};
     background: {{ background }};
 }
