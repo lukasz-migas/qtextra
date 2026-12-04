@@ -6,44 +6,30 @@
 [![Test](https://github.com/lukasz-migas/qtextra/actions/workflows/test_and_deploy.yml/badge.svg?branch=main)](https://github.com/lukasz-migas/qtextra/actions/workflows/test_and_deploy.yml)
 [![codecov](https://codecov.io/gh/lukasz-migas/qtextra/branch/main/graph/badge.svg)](https://codecov.io/gh/lukasz-migas/qtextra)
 
-### Extra widgets and dialogs for PyQt/PySide via `qtpy`
-
-`qtextra` packages reusable Qt widgets, dialogs, and helpers that sit on top of
-PyQt/PySide through [`qtpy`](https://github.com/spyder-ide/qtpy). The library
-focuses on opinionated, application-level building blocks such as searchable
-comboboxes, step progress indicators, styled buttons, collapsible sections, and
-utility dialogs.
+Reusable, themed Qt widgets, dialogs and helpers for building desktop apps with
+PyQt6/PySide6 via [`qtpy`](https://github.com/spyder-ide/qtpy).
 
 ![qtextra widget showcase](docs/assets/readme_showcase.jpg)
 
-Components are tested on:
+## What's inside
 
-- macOS, Windows & Linux
-- Python 3.10 and above
-- PyQt6
-- PySide6
+- `qtextra.helpers` - factory functions (`make_btn`, `make_combobox`, `make_form_layout`, ...) for quickly building widgets
+- `qtextra.widgets` - buttons, comboboxes, collapsibles, tables, tag editors, overlays, progress indicators, splitters and more
+- `qtextra.dialogs` - ready-made dialogs (changelog, confirm, console, logger, theme editor, what's new, ...)
+- `qtextra.config` - theme management and bundled stylesheets
+- `qtextra.queue` - task queue for running CLI tasks with progress UI
 
-The project overlaps somewhat with [superqt](https://github.com/pyapp-kit/superqt),
-but it leans more heavily into application-ready widgets and bundled styling in
-[`src/qtextra/assets/stylesheets`](src/qtextra/assets/stylesheets).
-
-## Documentation
-
-Documentation is available at https://lukasz-migas.github.io/qtextra/
+Tested on macOS, Windows and Linux with Python 3.10+ and PyQt6/PySide6.
 
 ## Installation
 
 ```bash
-pip install qtextra
+pip install "qtextra[pyqt6]"   # or qtextra[pyside6]
 ```
 
-Optional extras:
+Other extras: `console`, `sentry`, `df` (pandas/polars tables), `all`.
 
-```bash
-pip install "qtextra[console,sentry]"
-```
-
-## Quick Start
+## Quick start
 
 ```python
 from qtpy.QtWidgets import QApplication, QVBoxLayout, QWidget
@@ -53,7 +39,6 @@ from qtextra.widgets.qt_collapsible import QtCheckCollapsible
 from qtextra.widgets.qt_progress_step import QtStepProgressBar
 
 app = QApplication([])
-
 window = QWidget()
 layout = QVBoxLayout(window)
 
@@ -68,27 +53,23 @@ layout.addWidget(details)
 
 THEMES.apply(window)
 window.show()
-app.exec_()
+app.exec()
 ```
 
-A larger showcase example is available at [`examples/qt_readme_showcase.py`](examples/showcase.py).
+See [`examples/`](examples) for one script per widget/dialog, or run
+[`examples/showcase.py`](examples/showcase.py) for an overview.
 
 ## Documentation
 
-- Automatic widget generation: [`docs/auto.md`](docs/auto.md)
-- Mixins reference: [`docs/mixins.md`](docs/mixins.md)
-- User guides: [`docs/`](docs)
-- Widgets overview: [`docs/widgets/index.md`](docs/widgets/index.md)
-- Dialogs overview: [`docs/dialogs/index.md`](docs/dialogs/index.md)
-- Examples: [`examples/`](examples)
+https://lukasz-migas.github.io/qtextra/
 
-## Contributing
-
-Contributions are always welcome. Please feel free to submit PRs with new features, bug fixes, or documentation improvements.
+## Development
 
 ```bash
 git clone https://github.com/lukasz-migas/qtextra.git
-
-pip install -e ".[dev]"
-pytest
+cd qtextra
+uv sync --group dev --extra pyqt6
+uv run pytest
 ```
+
+Contributions are welcome.
