@@ -114,3 +114,36 @@ def test_make_text_splitter_first_title_raises(qtbot):
     qtbot.addWidget(parent)
     with pytest.raises(ValueError, match="first widget"):
         hp.make_text_splitter(parent, ("Title", QLabel("A")), QLabel("B"))
+
+
+BOLD_QSS = 'QtTextSplitterHandle[bold="true"] { font-weight: bold; }'
+
+
+def test_bold_titles_opt_in(qtbot):
+    splitter = _splitter(qtbot)
+    splitter.setStyleSheet(BOLD_QSS)
+    splitter.setHandleText(1, "Title")
+    handle = splitter.handle(1)
+    handle.ensurePolished()
+    assert not splitter.boldTitles()
+    assert not handle.font().bold()
+
+    splitter.setBoldTitles(True)
+    assert splitter.boldTitles()
+    assert handle.font().bold()
+    # handles created later follow the splitter setting
+    panel = QLabel("D")
+    splitter.addWidget(panel, "Later")
+    later = splitter.handle(splitter.indexOf(panel))
+    later.ensurePolished()
+    assert later.font().bold()
+
+    splitter.setBoldTitles(False)
+    assert not handle.font().bold()
+
+
+def test_make_text_splitter_bold(qtbot):
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    assert not hp.make_text_splitter(parent, QLabel("A"), ("B", QLabel("B"))).boldTitles()
+    assert hp.make_text_splitter(parent, QLabel("A"), ("B", QLabel("B")), bold=True).boldTitles()

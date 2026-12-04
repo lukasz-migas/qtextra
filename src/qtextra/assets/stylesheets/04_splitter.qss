@@ -27,6 +27,10 @@ QtTextSplitterHandle {
     qproperty-lineWidth: 4; /* matches the painted thickness of a plain handle */
     color: {{ text }};
     font-size: {{ increase(font_size, 1) }}; /* same as QLabel */
+}
+
+/* opt-in via `QtTextSplitter.setBoldTitles(True)` or `make_text_splitter(..., bold=True)` */
+QtTextSplitterHandle[bold="true"] {
     font-weight: bold;
 }
 
