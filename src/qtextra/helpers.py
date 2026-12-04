@@ -74,6 +74,7 @@ if ty.TYPE_CHECKING:
     from qtextra.widgets.qt_progress_eta import QtLabeledProgressBar
     from qtextra.widgets.qt_select_multi import QtMultiIconSelect, QtMultiSelect
     from qtextra.widgets.qt_separator import QtHorzLine, QtHorzLineWithText, QtVertLine
+    from qtextra.widgets.qt_splitter import QtTextSplitter
     from qtextra.widgets.qt_theme_gallery import QtThemeGallery
     from qtextra.widgets.qt_theme_swatch_card import QtThemeSwatchCard
     from qtextra.widgets.qt_toggle_group import QtToggleGroup
@@ -2814,6 +2815,38 @@ def make_h_line_with_text(
         parent = parent_or_label if isinstance(parent_or_label, Qw.QWidget) else None
     parent = kwargs.pop("parent", parent)
     return QtHorzLineWithText(parent=parent, label=label, bold=bold, position=position, **kwargs)
+
+
+def make_text_splitter(
+    parent: Qw.QWidget | None,
+    *widgets: Qw.QWidget | tuple[str, Qw.QWidget],
+    orientation: Orientation = "vertical",
+    collapsible: bool = True,
+) -> QtTextSplitter:
+    """Make splitter whose handles can show a section title, e.g. `--- Study statistics ---`.
+
+    Parameters
+    ----------
+    parent : QWidget | None
+        Parent widget.
+    *widgets : QWidget | tuple[str, QWidget]
+        Panels to add. Pass `(title, widget)` to put a title on the handle before (above/left of) that widget.
+        The first widget cannot have a title since Qt never shows the first handle.
+    orientation : {"vertical", "horizontal"}
+        "vertical" stacks panels on top of each other, "horizontal" places them side-by-side.
+    collapsible : bool
+        Whether panels can be collapsed by dragging the handle all the way.
+    """
+    from qtextra.widgets.qt_splitter import QtTextSplitter
+
+    widget = QtTextSplitter(get_orientation(orientation), parent)
+    widget.setChildrenCollapsible(collapsible)
+    for index, item in enumerate(widgets):
+        title, panel = item if isinstance(item, tuple) else ("", item)
+        if title and index == 0:
+            raise ValueError("The first widget cannot have a title - the first splitter handle is never shown.")
+        widget.addWidget(panel, title)
+    return widget
 
 
 def make_h_line(parent: Qw.QWidget | None = None, thin: bool = False, hide: bool = False) -> QtHorzLine:

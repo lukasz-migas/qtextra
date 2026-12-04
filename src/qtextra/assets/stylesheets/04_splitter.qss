@@ -20,6 +20,16 @@ QSplitter#with_background::handle {
     background: {{ darken_or_lighten_for_theme(secondary, 50) }};
 }
 
+/* ------------- QtTextSplitter --------- */
+/* only used when the handle has text; plain handles use the QSplitter::handle rules above */
+QtTextSplitterHandle {
+    qproperty-lineColor: {{ secondary }};
+    qproperty-lineWidth: 4; /* matches the painted thickness of a plain handle */
+    color: {{ text }};
+    font-size: {{ increase(font_size, 1) }}; /* same as QLabel */
+    font-weight: bold;
+}
+
 /* ------------- QtVertLine / QtHorzLine --------- */
 QtVertLine, QtHorzLine{
     border: 2px solid {{ secondary }};
