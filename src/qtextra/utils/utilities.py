@@ -67,6 +67,23 @@ def process_memory_usage() -> float:
     return process.memory_percent()
 
 
+def _has_opengl() -> bool:
+    """Return whether the running Qt application can create an OpenGL context.
+
+    Platforms such as 'offscreen' or 'minimal' have no OpenGL support, and querying GL state there (as
+    ``vispy.sys_info`` does) crashes the process instead of raising. Without a Qt application the platform can't be
+    checked, so this returns False rather than letting vispy create an application on an unknown platform.
+    """
+    try:
+        from qtpy.QtGui import QGuiApplication, QOpenGLContext
+
+        if QGuiApplication.instance() is None:
+            return False
+        return QOpenGLContext().create()
+    except Exception:  # noqa: BLE001
+        return False
+
+
 @lru_cache(maxsize=2)
 def get_system_info(as_html=False) -> str:
     """Gathers relevant module versions for troubleshooting purposes.
@@ -122,12 +139,14 @@ def get_system_info(as_html=False) -> str:
     text += "<br><b>OpenGL:</b><br>"
 
     if loaded.get("vispy", False):
-        sys_info_text = (
-            "<br>".join([loaded["vispy"].sys_info().split("\n")[index] for index in [-4, -3]])
-            .replace("'", "")
-            .replace("<br>", "<br>  - ")
-        )
-        text += f"  - {sys_info_text}<br>"
+        if _has_opengl():
+            sys_info_lines = loaded["vispy"].sys_info().split("\n")
+            sys_info_text = (
+                "<br>".join([sys_info_lines[index] for index in [-4, -3]]).replace("'", "").replace("<br>", "<br>  - ")
+            )
+            text += f"  - {sys_info_text}<br>"
+        else:
+            text += "  - OpenGL is not available on this Qt platform<br>"
     else:
         text += "  - failed to load vispy"
 

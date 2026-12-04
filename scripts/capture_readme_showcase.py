@@ -19,12 +19,7 @@ from qtpy.QtWidgets import QApplication, QWidget
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 BUILD_HOME = ROOT / "docs" / "_build_home"
-BUILD_HOME.mkdir(parents=True, exist_ok=True)
-os.environ.setdefault("HOME", str(BUILD_HOME))
-os.environ.setdefault("XDG_CACHE_HOME", str(BUILD_HOME / ".cache"))
-os.environ.setdefault("MPLCONFIGDIR", str(BUILD_HOME / ".matplotlib"))
 
 
 def _appdirs_path(kind: str, appname: str = "", *_args) -> str:
@@ -35,11 +30,23 @@ def _appdirs_path(kind: str, appname: str = "", *_args) -> str:
     return str(path)
 
 
-appdirs.user_cache_dir = lambda appname="", *args: _appdirs_path("cache", appname, *args)
-appdirs.user_config_dir = lambda appname="", *args: _appdirs_path("config", appname, *args)
-appdirs.user_data_dir = lambda appname="", *args: _appdirs_path("data", appname, *args)
-appdirs.user_state_dir = lambda appname="", *args: _appdirs_path("state", appname, *args)
-appdirs.user_log_dir = lambda appname="", *args: _appdirs_path("log", appname, *args)
+def _configure_capture_environment() -> None:
+    """Run headless and keep caches inside the repo.
+
+    This must only be called from ``main`` (before Qt or qtextra are initialized) - doing it at import time leaks the
+    offscreen platform and patched ``appdirs`` into anything that imports helpers from this module, e.g. the test suite.
+    """
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    BUILD_HOME.mkdir(parents=True, exist_ok=True)
+    os.environ.setdefault("HOME", str(BUILD_HOME))
+    os.environ.setdefault("XDG_CACHE_HOME", str(BUILD_HOME / ".cache"))
+    os.environ.setdefault("MPLCONFIGDIR", str(BUILD_HOME / ".matplotlib"))
+
+    appdirs.user_cache_dir = lambda appname="", *args: _appdirs_path("cache", appname, *args)
+    appdirs.user_config_dir = lambda appname="", *args: _appdirs_path("config", appname, *args)
+    appdirs.user_data_dir = lambda appname="", *args: _appdirs_path("data", appname, *args)
+    appdirs.user_state_dir = lambda appname="", *args: _appdirs_path("state", appname, *args)
+    appdirs.user_log_dir = lambda appname="", *args: _appdirs_path("log", appname, *args)
 
 
 DEFAULT_SOURCE = ROOT / "examples" / "showcase.py"
@@ -194,6 +201,7 @@ def _display_path(path: Path) -> str:
 
 def main() -> int:
     """Capture the showcase sections into a composite image."""
+    _configure_capture_environment()
     args = parse_args()
     source = args.source if args.source.is_absolute() else ROOT / args.source
     output = args.output if args.output.is_absolute() else ROOT / args.output

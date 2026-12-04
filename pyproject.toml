@@ -251,6 +251,9 @@ addopts = [
     "--durations=10",
     "--log-cli-level=DEBUG",
     "--log-cli-format=%(asctime)s - %(levelname)s - %(message)s",
+    # napari's auto-loaded pytest plugin swaps the LogRecord factory for the whole session, which breaks formatting
+    # of third-party log calls (e.g. ipykernel) when running in environments that have napari installed
+    "-p", "no:napari",
 ]
 filterwarnings = [
   "error:::qtextra", # turn warnings from qtextra into errors

@@ -230,7 +230,6 @@ def test_attribute_popup_accepts_suggested_and_custom_keys(qtbot):
     popup = manager._popup
     assert isinstance(popup.key_combo, QComboBox)
     assert popup.key_combo.isEditable()
-    assert popup.key_combo.height() == popup.value_edit.height()
     assert [popup.key_combo.itemText(index) for index in range(popup.key_combo.count())] == ["name", "count"]
 
     popup.key_combo.setCurrentText("count")

@@ -6,6 +6,17 @@ except ImportError:
     QtConsole = None
 
 
+@pytest.fixture(autouse=True)
+def _drain_kernel_messages(qtbot):
+    """Handle the in-process kernel replies before the test ends.
+
+    qtconsole delivers them with ``QTimer.singleShot(0, ...)``, so without this they fire (and any error they raise is
+    reported) in whichever later test runs the Qt event loop next.
+    """
+    yield
+    qtbot.wait(50)
+
+
 @pytest.mark.xfail()
 @pytest.mark.skipif(QtConsole is None, reason="IPython not installed")
 def test_console(qtbot):
