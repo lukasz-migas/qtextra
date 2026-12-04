@@ -2822,6 +2822,7 @@ def make_text_splitter(
     *widgets: Qw.QWidget | tuple[str, Qw.QWidget],
     orientation: Orientation = "vertical",
     collapsible: bool = True,
+    bold: bool = False,
 ) -> QtTextSplitter:
     """Make splitter whose handles can show a section title, e.g. `--- Study statistics ---`.
 
@@ -2836,11 +2837,14 @@ def make_text_splitter(
         "vertical" stacks panels on top of each other, "horizontal" places them side-by-side.
     collapsible : bool
         Whether panels can be collapsed by dragging the handle all the way.
+    bold : bool
+        Whether handle titles are drawn in bold.
     """
     from qtextra.widgets.qt_splitter import QtTextSplitter
 
     widget = QtTextSplitter(get_orientation(orientation), parent)
     widget.setChildrenCollapsible(collapsible)
+    widget.setBoldTitles(bold)
     for index, item in enumerate(widgets):
         title, panel = item if isinstance(item, tuple) else ("", item)
         if title and index == 0:

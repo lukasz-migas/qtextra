@@ -15,7 +15,8 @@ class QtTextSplitterHandle(QSplitterHandle):
 
     Without text, the handle is drawn by the style exactly like a normal `QSplitter` handle.
     Line color and width can be set from QSS with `qproperty-lineColor` and `qproperty-lineWidth`,
-    text color and font with `color` and `font-*`.
+    text color and font with `color` and `font-*`. The `bold` dynamic property can be used in QSS to
+    style bold titles, e.g. `QtTextSplitterHandle[bold="true"]`.
     """
 
     def __init__(self, orientation: Qt.Orientation, parent: QSplitter):
@@ -116,9 +117,28 @@ class QtTextSplitter(QSplitter):
     handle 0, so the first widget cannot have a title.
     """
 
+    _bold_titles: bool = False
+
     def createHandle(self) -> QSplitterHandle:
         """Create handle that can display text."""
-        return QtTextSplitterHandle(self.orientation(), self)
+        handle = QtTextSplitterHandle(self.orientation(), self)
+        handle.setProperty("bold", self._bold_titles)
+        return handle
+
+    def boldTitles(self) -> bool:
+        """Return whether handle titles are drawn in bold."""
+        return self._bold_titles
+
+    def setBoldTitles(self, bold: bool) -> None:
+        """Draw handle titles in bold (styled by the `QtTextSplitterHandle[bold="true"]` QSS rule)."""
+        self._bold_titles = bold
+        for index in range(self.count()):
+            handle = self.handle(index)
+            handle.setProperty("bold", bold)
+            handle.style().unpolish(handle)
+            handle.style().polish(handle)
+            handle.updateGeometry()
+            handle.update()
 
     def addWidget(self, widget: QWidget, title: str = "") -> None:
         """Add widget, optionally with a title on the handle before it."""

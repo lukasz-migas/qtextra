@@ -26,6 +26,7 @@ vertical = hp.make_text_splitter(
     ("Study statistics", _panel("Statistics panel")),
     ("Notes", _panel("Notes panel")),
     _panel("Panel with a plain handle above it"),
+    bold=True,  # opt-in bold titles
 )
 
 # panels side-by-side - the title is rotated
