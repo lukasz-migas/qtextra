@@ -5,7 +5,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import ClassVar
 
-from qtpy.QtCore import Property, QEasingCurve, QRect, QSize, Qt, QTimer, QVariantAnimation, Signal
+from qtpy.QtCore import Property, QEasingCurve, QMetaObject, QRect, QSize, Qt, QVariantAnimation, Signal, Slot
 from qtpy.QtGui import QColor, QPainter, QPainterPath, QPen
 from qtpy.QtWidgets import QLabel, QVBoxLayout, QWidget
 
@@ -208,7 +208,7 @@ class QtProgressReport(QWidget):
     def showEvent(self, event) -> None:
         """Refresh layout after the widget receives its first final geometry."""
         super().showEvent(event)
-        QTimer.singleShot(0, self._refresh_layout_after_show)
+        QMetaObject.invokeMethod(self, "_refresh_layout_after_show", Qt.ConnectionType.QueuedConnection)
 
     def paintEvent(self, event) -> None:
         """Paint the progress timeline and markers."""
@@ -417,6 +417,7 @@ class QtProgressReport(QWidget):
             if index >= len(old_statuses) or old_statuses[index] != step.status:
                 self._marker_animations[index].start()
 
+    @Slot()
     def _refresh_layout_after_show(self) -> None:
         """Relayout text after style polish and final show-time sizing."""
         self._layout_text_widgets()

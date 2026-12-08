@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import pytest
+from pytestqt.qtbot import QtBot
+from qtpy.QtCore import QCoreApplication, QEvent
 from qtpy.QtGui import QColor
 from qtpy.QtWidgets import QLabel
 
@@ -122,6 +124,17 @@ def test_progress_report_renders_without_errors(qtbot):
     qtbot.waitExposed(widget)
 
     assert widget.grab().isNull() is False
+
+
+def test_progress_report_can_be_deleted_before_layout_refresh(qtbot: QtBot) -> None:
+    """A widget deleted immediately after showing has no pending layout work."""
+    widget = QtProgressReport(steps=[{"title": "Validate"}])
+    qtbot.addWidget(widget)
+    widget.show()
+    widget.deleteLater()
+
+    QCoreApplication.sendPostedEvents(widget, QEvent.Type.DeferredDelete)
+    QCoreApplication.processEvents()
 
 
 def test_progress_report_in_progress_marker_and_connector_use_different_colors(qtbot):

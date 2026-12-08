@@ -1,5 +1,6 @@
 """Tests for automatic widget generation helpers."""
 
+from pytestqt.qtbot import QtBot
 from qtpy import QtWidgets as Qw
 from superqt import QLabeledDoubleSlider, QLabeledSlider
 
@@ -47,7 +48,8 @@ def test_guess_widget_cls_rejects_unknown_types():
         raise AssertionError("Expected unsupported schema types to raise.")
 
 
-def test_get_widget_for_schema_builds_hidden_line_edit_with_metadata(qapp, qtbot):
+def test_get_widget_for_schema_builds_hidden_line_edit_with_metadata(qapp: Qw.QApplication, qtbot: QtBot) -> None:
+    """The supplied parent owns the input and its metadata before layout installation."""
     parent = Qw.QWidget()
     qtbot.addWidget(parent)
     widget, layout = get_widget_for_schema(
@@ -68,6 +70,7 @@ def test_get_widget_for_schema_builds_hidden_line_edit_with_metadata(qapp, qtbot
     assert widget.validator() is not None
     assert layout is not None
     assert layout.count() == 4
+    assert all(layout.itemAt(index).widget().parentWidget() is parent for index in range(layout.count()))
 
 
 def test_get_widget_for_schema_builds_toggle_group(qapp, qtbot):

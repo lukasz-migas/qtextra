@@ -98,8 +98,10 @@ class QtIconLabel(QLabel):
 
     evt_clicked = Signal()
 
-    def __init__(self, object_name: str, *args, **kwargs):
-        super().__init__()
+    def __init__(self, object_name: str, *args: ty.Any, parent: QWidget | None = None, **kwargs: ty.Any) -> None:
+        if parent is None and args and isinstance(args[0], QWidget):
+            parent = args[0]
+        super().__init__(parent)
         self.setMouseTracking(True)
         self.setObjectName(object_name)
 

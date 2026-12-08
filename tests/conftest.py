@@ -1,11 +1,17 @@
 """Configuration for pytest."""
 
-from collections.abc import Iterator
+import gc
+from collections.abc import Generator, Iterator
 from typing import Any, TypeVar
 
 import pytest
 from pytestqt.qtbot import QtBot
 from qtpy import API_NAME
+from qtpy.QtCore import QCoreApplication, QEvent
+from qtpy.QtWidgets import QApplication, QWidget
+
+_WIDGETS_BEFORE_TEST = pytest.StashKey[set[QWidget]]()
+_TEST_PASSED = pytest.StashKey[bool]()
 
 T = TypeVar("T")
 try:
@@ -26,7 +32,7 @@ def get_icon_path(tmpdir_factory):
 
 
 @pytest.fixture(autouse=True)
-def _hold_qtbot_widgets(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def _hold_qtbot_widgets(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> Iterator[None]:
     """Keep widgets registered with ``qtbot.addWidget`` alive until pytest-qt closes them in teardown.
 
     pytest-qt only keeps weak references. A widget that sits in a Python reference cycle is then freed by
@@ -35,6 +41,9 @@ def _hold_qtbot_widgets(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     'pure virtual method called'.
     """
     import pytestqt.plugin
+
+    # Keep existing wrappers stable even when Qt owns the native widget.
+    request.node.stash[_WIDGETS_BEFORE_TEST] = _parentless_widgets()
 
     held: list[Any] = []
     add_widget = QtBot.addWidget
@@ -56,6 +65,51 @@ def _hold_qtbot_widgets(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(pytestqt.plugin, "_close_widgets", _close_live_widgets)
     yield
     held.clear()
+
+
+def _parentless_widgets() -> set[QWidget]:
+    if not isinstance(QApplication.instance(), QApplication):
+        return set()
+    return {widget for widget in QApplication.topLevelWidgets() if widget.parent() is None}
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(
+    item: pytest.Item, call: pytest.CallInfo[None]
+) -> Generator[None, pytest.TestReport, pytest.TestReport]:
+    """Record successful test calls so failure tracebacks do not look like leaks."""
+    report = yield
+    if call.when == "call":
+        item.stash[_TEST_PASSED] = report.passed
+    return report
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_teardown(item: pytest.Item) -> Generator[None, None, None]:
+    """Report new parentless widgets left alive after pytest-qt and fixture cleanup."""
+    before = item.stash.get(_WIDGETS_BEFORE_TEST, None)
+    if before is not None:
+        del item.stash[_WIDGETS_BEFORE_TEST]
+    yield
+    if before is None or not item.stash.get(_TEST_PASSED, False):
+        return
+    if not isinstance(QApplication.instance(), QApplication):
+        return
+
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    if not _parentless_widgets().difference(before):
+        return
+
+    # Release unreachable Python cycles before deciding which widgets are retained.
+    gc.collect()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    details = sorted(
+        f"{widget.metaObject().className()} (objectName={widget.objectName()!r})"
+        for widget in _parentless_widgets().difference(before)
+    )
+    before.clear()
+    if details:
+        pytest.fail("Parentless Qt widgets survived test teardown:\n  " + "\n  ".join(details), pytrace=False)
 
 
 def _is_deleted(widget: Any) -> bool:

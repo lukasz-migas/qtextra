@@ -376,7 +376,7 @@ def _search_popup_palette(background: QColor, highlight: QColor, text: QColor) -
 def add_search_to_combobox(combobox: QComboBox) -> None:
     """Add search to combobox."""
     combobox.setEditable(True)
-    completer_object = QCompleter()
+    completer_object = QCompleter(parent=combobox.lineEdit())
     completer_object.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
     completer_object.setModelSorting(QCompleter.ModelSorting.CaseSensitivelySortedModel)
     completer_object.setFilterMode(Qt.MatchFlag.MatchContains)

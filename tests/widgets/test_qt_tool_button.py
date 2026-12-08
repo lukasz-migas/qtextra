@@ -1,4 +1,7 @@
+from collections.abc import Callable
+
 import pytest
+from pytestqt.qtbot import QtBot
 from qtpy.QtGui import QIcon
 from qtpy.QtWidgets import QMenu
 
@@ -6,11 +9,12 @@ from qtextra.widgets.qt_button_tool import QtToolButton
 
 
 @pytest.fixture
-def make_menu(qapp):
+def make_menu(qtbot: QtBot) -> Callable[[], QMenu]:
     """Make menu."""
 
-    def _wrap():
-        menu = QMenu(None)
+    def _wrap() -> QMenu:
+        menu = QMenu()
+        qtbot.addWidget(menu)
         menu.addAction("Action 1")
         return menu
 

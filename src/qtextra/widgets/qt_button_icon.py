@@ -70,11 +70,13 @@ class QtImagePushButton(QPushButton, QtaMixin):
     has_right_click: bool = False
     menu_enabled: bool = False
 
-    def __init__(self, *args: ty.Any, **kwargs: ty.Any):
+    def __init__(self, *args: ty.Any, parent: QWidget | None = None, **kwargs: ty.Any) -> None:
         self._icon_color = kwargs.pop("icon_color_override", None)
         self._badge: QtNotificationBadge | None = None
         self._base_button_size: QSize = QSize(20, 20)
-        super().__init__()
+        if parent is None and args and isinstance(args[0], QWidget):
+            parent = args[0]
+        super().__init__(parent)
         self.setFixedSize(20, 20)
         self.setProperty("transparent", False)
         self.transparent = False

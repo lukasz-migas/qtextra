@@ -3,6 +3,7 @@
 from typing import ClassVar
 
 import pytest
+from pytestqt.qtbot import QtBot
 from qtpy.QtCore import Qt
 from qtpy.QtGui import QColor
 from qtpy.QtWidgets import QComboBox
@@ -436,6 +437,14 @@ class TestAddSearchToCombobox:
         add_search_to_combobox(plain_combo)
         assert plain_combo.completer() is not None
         assert hasattr(plain_combo, "completer_object")
+
+    def test_destroys_popup_with_combobox(self, plain_combo: QComboBox, qtbot: QtBot) -> None:
+        """The search popup is destroyed when its combobox is deleted."""
+        add_search_to_combobox(plain_combo)
+        popup = plain_combo.completer().popup()
+
+        with qtbot.waitSignal(popup.destroyed):
+            plain_combo.deleteLater()
 
     def test_no_insert_policy(self, plain_combo):
         add_search_to_combobox(plain_combo)

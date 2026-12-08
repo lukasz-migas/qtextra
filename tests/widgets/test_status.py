@@ -3,8 +3,10 @@
 import builtins
 import sys
 import types
+from collections.abc import Callable
 
 import pytest
+from pytestqt.qtbot import QtBot
 from qtpy.QtCore import Qt
 from qtpy.QtGui import QIcon, QMovie
 from qtpy.QtWidgets import QMainWindow, QMenu
@@ -23,11 +25,12 @@ from qtextra.widgets.qt_status import (
 
 
 @pytest.fixture
-def make_menu(qapp):
+def make_menu(qtbot: QtBot) -> Callable[[], QMenu]:
     """Make menu."""
 
-    def _wrap():
-        menu = QMenu(None)
+    def _wrap() -> QMenu:
+        menu = QMenu()
+        qtbot.addWidget(menu)
         menu.addAction("Action 1")
         return menu
 

@@ -6,6 +6,7 @@ import warnings
 
 import pytest
 from koyo.system import IS_MAC
+from pytestqt.qtbot import QtBot
 from qtpy import API
 from qtpy.QtCore import QSize, Qt
 from qtpy.QtGui import QAction, QIntValidator
@@ -24,12 +25,12 @@ class TestMakeLayouts:
         assert layout is not None
         assert layout.count() == 0
 
-    def test_make_h_layout_with_widgets(self, qtbot):
+    def test_make_h_layout_with_widgets(self, qtbot: QtBot) -> None:
         w = QWidget()
         qtbot.addWidget(w)
         a = QLabel("A")
         b = QLabel("B")
-        layout = hp.make_h_layout(a, b)
+        layout = hp.make_h_layout(a, b, parent=w)
         assert layout.count() == 2
 
     def test_make_h_layout_spacing(self, qtbot):
@@ -46,15 +47,17 @@ class TestMakeLayouts:
         m = layout.contentsMargins()
         assert (m.left(), m.top(), m.right(), m.bottom()) == (1, 2, 3, 4)
 
-    def test_make_h_layout_stretch_before(self, qtbot):
-        a = QLabel("A")
-        layout = hp.make_h_layout(a, stretch_before=True)
+    def test_make_h_layout_stretch_before(self, qtbot: QtBot) -> None:
+        parent = QWidget()
+        qtbot.addWidget(parent)
+        layout = hp.make_h_layout(QLabel("A"), stretch_before=True, parent=parent)
         # stretch item + widget = 2 items
         assert layout.count() == 2
 
-    def test_make_h_layout_stretch_after(self, qtbot):
-        a = QLabel("A")
-        layout = hp.make_h_layout(a, stretch_after=True)
+    def test_make_h_layout_stretch_after(self, qtbot: QtBot) -> None:
+        parent = QWidget()
+        qtbot.addWidget(parent)
+        layout = hp.make_h_layout(QLabel("A"), stretch_after=True, parent=parent)
         assert layout.count() == 2
 
     def test_make_v_layout_empty(self, qtbot):
@@ -62,10 +65,12 @@ class TestMakeLayouts:
         assert layout is not None
         assert layout.count() == 0
 
-    def test_make_v_layout_with_widgets(self, qtbot):
+    def test_make_v_layout_with_widgets(self, qtbot: QtBot) -> None:
+        parent = QWidget()
+        qtbot.addWidget(parent)
         a = QLabel("A")
         b = QLabel("B")
-        layout = hp.make_v_layout(a, b)
+        layout = hp.make_v_layout(a, b, parent=parent)
         assert layout.count() == 2
 
     def test_make_v_layout_spacing_and_margin(self, qtbot):
@@ -160,6 +165,26 @@ class TestFormLayoutHelpers:
 
 
 # ── widget factory functions ───────────────────────────────────────────────────
+
+
+def test_make_qta_btn_uses_parent_before_layout_installation(qtbot: QtBot) -> None:
+    """The supplied parent owns a standalone icon button."""
+    parent = QWidget()
+    qtbot.addWidget(parent)
+
+    button = hp.make_qta_btn(parent, "help")
+
+    assert button.parentWidget() is parent
+
+
+def test_close_widget_destroys_child(qtbot: QtBot) -> None:
+    """Closing a child with the helper destroys it while the parent is still alive."""
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    child = hp.make_label(parent, "Temporary")
+
+    with qtbot.waitSignal(child.destroyed):
+        hp.close_widget(child)
 
 
 class TestMakeLabel:
