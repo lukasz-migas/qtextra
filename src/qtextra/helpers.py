@@ -2695,10 +2695,13 @@ def make_toggle_group(
     checked_label: str | list[str] = "",
     orientation: Orientation = "horizontal",
     exclusive: bool = True,
-    multiline: bool = True,
+    multiline: bool = False,
     **_kwargs: ty.Any,
 ) -> tuple[Qw.QHBoxLayout, Qw.QButtonGroup]:
-    """Make toggle button."""
+    """Make toggle button.
+
+    With ``multiline=True``, button labels wrap onto multiple lines when there is not enough horizontal space.
+    """
     widget = Qw.QButtonGroup(parent)
     widget.setExclusive(exclusive)
 
@@ -2720,6 +2723,8 @@ def make_toggle_group(
             tooltip=tooltip,
             check=btn_label in checked_label,
         )
+        if multiline:
+            radio_btn.setWordWrap(True)
         widget.addButton(radio_btn, btn_id)
         layout.addWidget(radio_btn)
     return layout, widget

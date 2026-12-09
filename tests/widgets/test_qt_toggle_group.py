@@ -90,3 +90,26 @@ def test_qt_toggle_group_from_schema_applies_description_as_button_tooltip(qtbot
     qtbot.addWidget(widget)
 
     assert [button.toolTip() for button in widget.buttons] == ["Toggle help", "Toggle help"]
+
+
+@pytest.mark.parametrize("multiline", [False, True])
+def test_qt_toggle_group_multiline_wraps_labels(qtbot, multiline):
+    from qtpy.QtWidgets import QSizePolicy
+
+    widget = QtToggleGroup(
+        None, options=["Robust default", "Best accuracy"], value="Robust default", multiline=multiline
+    )
+    qtbot.addWidget(widget)
+    for button in widget.buttons:
+        assert button._label.wordWrap() is multiline
+        # wrapped buttons must be allowed to grow taller, otherwise the extra lines are clipped
+        expected = QSizePolicy.Policy.Minimum if multiline else QSizePolicy.Policy.Fixed
+        assert button.sizePolicy().verticalPolicy() == expected
+
+
+def test_qt_toggle_group_multiline_grows_when_narrow(qtbot):
+    widget = QtToggleGroup(None, options=["Trends (PCA)", "Clusters (k-means)"], value="Trends (PCA)", multiline=True)
+    qtbot.addWidget(widget)
+    widget.show()
+    assert widget.hasHeightForWidth()
+    assert widget.heightForWidth(100) > widget.heightForWidth(400)

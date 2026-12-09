@@ -41,10 +41,16 @@ class QtPushButton(QPushButton):
         set_properties(self._label, {"checked": state})
 
     def setWordWrap(self, state: bool) -> None:
-        """Set word wrap on the button."""
-        label = self.findChild(QLabel)
-        if label:
-            label.setWordWrap(state)
+        """Set word wrap on the button.
+
+        When enabled, the button may also grow vertically to fit the wrapped text. Otherwise ``QPushButton``'s fixed
+        vertical size policy caps it at a single line and the extra lines are clipped.
+        """
+        self._label.setWordWrap(state)
+        policy = self.sizePolicy()
+        policy.setVerticalPolicy(QSizePolicy.Policy.Minimum if state else QSizePolicy.Policy.Fixed)
+        policy.setHeightForWidth(state)
+        self.setSizePolicy(policy)
 
     def setText(self, text: str) -> None:
         """Set text on the label."""
