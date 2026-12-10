@@ -5,11 +5,6 @@ import typing as ty
 from loguru import logger
 from qtpy.QtCore import QObject, Signal
 
-try:
-    from qtextra.utils.notifications import Notification
-except ImportError:
-    Notification = object
-
 
 class Events(QObject):
     """Events emitter."""
@@ -39,7 +34,7 @@ class Events(QObject):
     # notification events
     evt_notification_action = Signal(str, tuple)
     evt_notification_dismiss = Signal()
-    evt_notification = Signal(Notification)
+    evt_notification = Signal(object)  # qtextra.utils.notifications.Notification
 
     # splash screen events
     evt_splash_msg = Signal(str)  # message to be displayed

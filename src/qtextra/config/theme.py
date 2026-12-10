@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import sys
 import typing as ty
 import warnings
 from functools import lru_cache, partial
@@ -226,13 +227,15 @@ class Themes(ConfigBase):
         self.themes: dict[str, Theme] = {}
         self._load_builtin_themes()
         # synchronize our icon with napari icon color
-        try:
-            from napari.utils.theme import _themes
+        self.sync_napari_icons()
 
-            for name in _themes:
-                _themes[name].icon = self.get_hex_color("icon")
-        except ImportError:
-            pass
+    def sync_napari_icons(self) -> None:
+        """Synchronize napari icon colour with ours, only if napari is already loaded (importing it is slow)."""
+        napari_theme = sys.modules.get("napari.utils.theme")
+        if napari_theme is None:
+            return
+        for name in napari_theme._themes:
+            napari_theme._themes[name].icon = self.get_hex_color("icon")
 
     @staticmethod
     def _get_builtin_theme_paths() -> list[Path]:
@@ -320,13 +323,7 @@ class Themes(ConfigBase):
             raise ValueError(f"Unrecognized theme {value}. Available themes are {self.available_themes()}")
         self._theme = value
         # synchronize our icon with napari icon color
-        try:
-            from napari.utils.theme import _themes
-
-            for name in _themes:
-                _themes[name].icon = self.get_hex_color("icon")
-        except ImportError:
-            pass
+        self.sync_napari_icons()
         with MeasureTimer() as timer:
             self.evt_theme_changed.emit()
             self.evt_theme_icon_changed.emit()
