@@ -6,10 +6,31 @@ import typing as ty
 from types import SimpleNamespace
 
 from qtpy.QtCore import Qt
-from qtpy.QtWidgets import QApplication, QDialog, QLineEdit, QMainWindow, QVBoxLayout, QWidget
+from qtpy.QtWidgets import QApplication, QDialog, QLabel, QLineEdit, QMainWindow, QVBoxLayout, QWidget
 
 import qtextra.helpers as hp
+from qtextra.config import THEMES
 from qtextra.widgets.qt_toast_info import QtInfoToast, QtInfoToastManager, ToastPosition
+
+
+def test_toast_content_uses_normal_font_and_left_alignment(qtbot) -> None:
+    """Long messages should use normal label sizing and natural spacing."""
+    parent = QWidget()
+    parent.resize(600, 400)
+    qtbot.addWidget(parent)
+    toast = QtInfoToast(
+        "success", "Release created", "Wrote release to /private/tmp/" + "long-path-" * 12,
+        duration=-1, position=ToastPosition.NONE, parent=parent,
+    )
+    label = QLabel(parent)
+    THEMES.set_theme_stylesheet(parent)
+    toast.ensurePolished()
+    toast.contentLabel.ensurePolished()
+    label.ensurePolished()
+
+    assert toast.contentLabel.alignment() & Qt.AlignmentFlag.AlignLeft
+    assert toast.contentLabel.font().pointSizeF() == label.font().pointSizeF()
+    assert toast.titleLabel.font().pointSizeF() > toast.contentLabel.font().pointSizeF()
 
 
 def test_qt_info_toast_manager_make_returns_cached_manager():
