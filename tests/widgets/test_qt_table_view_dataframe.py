@@ -12,7 +12,8 @@ from qtpy.QtGui import QGuiApplication
 from qtextra.widgets.qt_table_view_dataframe import ColumnVisibilityDialog, QtDataFrameWidget, RowVisibilityDialog
 
 
-def test_qt_dataframe_widget_renders_pandas_dataframe_and_keeps_headers_aligned(qtbot):
+@pytest.mark.parametrize("layout_margin", [0, 2])
+def test_qt_dataframe_widget_renders_pandas_dataframe_and_keeps_headers_aligned(qtbot, layout_margin: int) -> None:
     df = pd.DataFrame(
         {
             "alpha": [1.23456, np.nan],
@@ -22,6 +23,7 @@ def test_qt_dataframe_widget_renders_pandas_dataframe_and_keeps_headers_aligned(
     )
 
     widget = QtDataFrameWidget(None, df)
+    widget.gridLayout.setContentsMargins(layout_margin, layout_margin, layout_margin, layout_margin)
     qtbot.addWidget(widget)
     widget.resize(640, 320)
     widget.show()
@@ -34,8 +36,8 @@ def test_qt_dataframe_widget_renders_pandas_dataframe_and_keeps_headers_aligned(
     assert model.data(model.index(1, 0)) == ""
     assert model.data(model.index(1, 0), role=Qt.ItemDataRole.ToolTipRole) == "NaN"
 
-    assert widget.dataView.geometry().x() == widget.indexHeader.width()
-    assert widget.dataView.geometry().y() == widget.columnHeader.height()
+    assert widget.dataView.x() == widget.indexHeader.x() + widget.indexHeader.width()
+    assert widget.dataView.y() == widget.columnHeader.y() + widget.columnHeader.height()
     assert widget.cornerView.width() == widget.indexHeader.width()
     assert widget.cornerView.height() == widget.columnHeader.height()
 
@@ -164,8 +166,8 @@ def test_qt_dataframe_widget_realigns_when_switching_single_to_multi_index(qtbot
     widget.set_data(pd.DataFrame([[1, 2], [3, 4]], index=index, columns=columns))
     qtbot.wait(10)
 
-    assert widget.dataView.geometry().x() == widget.indexHeader.width()
-    assert widget.dataView.geometry().y() == widget.columnHeader.height()
+    assert widget.dataView.x() == widget.indexHeader.x() + widget.indexHeader.width()
+    assert widget.dataView.y() == widget.columnHeader.y() + widget.columnHeader.height()
     assert widget.cornerView.width() == widget.indexHeader.width()
     assert widget.cornerView.height() == widget.columnHeader.height()
     assert widget.columnHeader.model().rowCount() == 2
@@ -184,8 +186,8 @@ def test_qt_dataframe_widget_realigns_when_switching_multi_to_single_index(qtbot
     widget.set_data(pd.DataFrame({"alpha": [1, 2], "beta": ["x", "y"]}))
     qtbot.wait(10)
 
-    assert widget.dataView.geometry().x() == widget.indexHeader.width()
-    assert widget.dataView.geometry().y() == widget.columnHeader.height()
+    assert widget.dataView.x() == widget.indexHeader.x() + widget.indexHeader.width()
+    assert widget.dataView.y() == widget.columnHeader.y() + widget.columnHeader.height()
     assert widget.cornerView.width() == widget.indexHeader.width()
     assert widget.cornerView.height() == widget.columnHeader.height()
     assert widget.columnHeader.model().rowCount() == 1
@@ -458,8 +460,8 @@ def test_qt_dataframe_widget_resets_proxy_state_on_set_data(qtbot):
     assert widget.proxy_model.sort_column is None
     assert widget.dataView.model().rowCount() == 2
     assert widget.visible_columns() == [0, 1]
-    assert widget.dataView.geometry().x() == widget.indexHeader.width()
-    assert widget.dataView.geometry().y() == widget.columnHeader.height()
+    assert widget.dataView.x() == widget.indexHeader.x() + widget.indexHeader.width()
+    assert widget.dataView.y() == widget.columnHeader.y() + widget.columnHeader.height()
 
 
 def test_column_visibility_dialog_lists_columns_in_bounded_view(qtbot):
