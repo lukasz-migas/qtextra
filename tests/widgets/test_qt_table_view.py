@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
+import typing as ty
+
 import pytest
 from qtpy.QtCore import QEvent, Qt
 from qtpy.QtGui import QKeyEvent
+from qtpy.QtWidgets import QTableView
 
 from qtextra.utils.table_config import TableConfig
 from qtextra.widgets.qt_table_view_check import (
+    ColorSwatchDelegate,
     MultiColumnSingleValueProxyModel,
     QtCheckableItemModel,
     QtCheckableTableView,
 )
+
+if ty.TYPE_CHECKING:
+    from pytestqt.qtbot import QtBot
 
 # ── fixtures ──────────────────────────────────────────────────────────────────
 
@@ -296,6 +303,73 @@ class TestTableView:
         # sorting still uses the raw numeric values
         model.sort(1, Qt.SortOrder.AscendingOrder)
         assert [row[0] for row in model.get_data()] == ["C", "A", "B"]
+
+    def test_set_config_rebuilds_columns(self, qtbot: QtBot) -> None:
+        cfg = TableConfig().add("", "check", "bool", 25).add("Name", "name")
+        w = QtCheckableTableView(None, config=cfg)
+        qtbot.addWidget(w)
+        w.add_data([[True, "A"]])
+        assert w.config is cfg
+
+        new = TableConfig().add("", "check", "bool", 25).add("Name", "name").add("Value", "value", tooltip="Tip")
+        with qtbot.waitSignal(w.evt_reset):
+            w.set_config(new)
+        assert w.config is new
+        assert w.n_rows == 0
+        assert w.n_cols == 3
+        w.add_data([[False, "B", 2]])
+        assert w.get_value(new.value, 0) == 2
+        assert w.model().headerData(2, Qt.Orientation.Horizontal, Qt.ItemDataRole.ToolTipRole) == "Tip"
+
+    def test_set_config_deletes_old_model(self, qtbot: QtBot) -> None:
+        w = QtCheckableTableView(None, config=TableConfig().add("Name", "name"))
+        qtbot.addWidget(w)
+        destroyed: list[str] = []
+        w.model().destroyed.connect(lambda: destroyed.append("model"))
+        w.selectionModel().destroyed.connect(lambda: destroyed.append("selection"))
+        w.set_config(TableConfig().add("Name", "name"))
+        qtbot.waitUntil(lambda: len(destroyed) == 2)
+        assert sorted(destroyed) == ["model", "selection"]
+        assert w.model() is not None
+
+    def test_set_config_resets_color_delegates(self, qtbot: QtBot) -> None:
+        cfg = TableConfig().add("Name", "name").add("Color", "color", "color", is_color=True)
+        w = QtCheckableTableView(None, config=cfg)
+        qtbot.addWidget(w)
+        w.add_data([["A", "#ff0000"]])
+        assert isinstance(w.itemDelegateForColumn(1), ColorSwatchDelegate)
+        w.set_config(TableConfig().add("Name", "name").add("Value", "value", "float"))
+        w.add_data([["A", 1.0]])
+        assert not isinstance(w.itemDelegateForColumn(1), ColorSwatchDelegate)
+
+    def test_set_config_keeps_proxy(self, qtbot: QtBot) -> None:
+        w = QtCheckableTableView(None, config=TableConfig().add("Name", "name"))
+        qtbot.addWidget(w)
+        proxy = MultiColumnSingleValueProxyModel(w)
+        proxy.setSourceModel(w.model())
+        w.model().table_proxy = proxy
+        w.setModel(proxy)
+
+        w.set_config(TableConfig().add("Name", "name").add("Value", "value"))
+        assert QTableView.model(w) is proxy  # the view still shows the proxy
+        assert proxy.sourceModel() is w.model()
+        assert w.model().table_proxy is proxy
+        w.add_data([["Alice", 1], ["Bob", 2]])
+        proxy.setFilterByColumn("Bob", 0)
+        assert proxy.rowCount() == 1
+        assert w.row_visible_count() == 1
+
+    def test_config_can_be_assigned_by_subclasses(self, qtbot: QtBot) -> None:
+        class Table(QtCheckableTableView):
+            def __init__(self, config: TableConfig) -> None:
+                self.config = config  # set before the base class initializes the table
+                super().__init__(None, config=config)
+
+        cfg = TableConfig().add("Name", "name")
+        w = Table(cfg)
+        qtbot.addWidget(w)
+        assert w.config is cfg
+        assert w.n_cols == 1
 
     def test_setup_model_from_config_preserves_color_and_checkable_columns(self, qtbot):
         cfg = (

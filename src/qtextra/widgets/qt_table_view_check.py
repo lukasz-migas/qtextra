@@ -1459,6 +1459,48 @@ class QtCheckableTableView(TableHeaderMenuMixin, QTableView):
         """Check."""
         self.evt_checked.emit(row, value)
 
+    @property
+    def config(self) -> TableConfig | None:
+        """Return the column configuration (None if the table was set up without one)."""
+        return self._config
+
+    @config.setter
+    def config(self, config: TableConfig | None) -> None:
+        """Store the column configuration without rebuilding the table (use `set_config` to apply it)."""
+        self._config = config
+
+    def set_config(self, config: TableConfig) -> None:
+        """Replace the column configuration and rebuild the table.
+
+        All rows are removed (`evt_reset` is emitted), so data has to be added again afterwards. The source model is
+        re-created: connections to `model()` or `selectionModel()` signals have to be made again, and subclasses that
+        install their own source model get a plain `QtCheckableItemModel`. A proxy model set on the view (e.g. a
+        filter proxy) is kept and attached to the new source model. The previous model and selection model are deleted.
+        """
+        view_model = super().model()
+        proxy = view_model if hasattr(view_model, "sourceModel") else None
+        stale: list[ty.Any] = [self.model(), self.selectionModel()]
+        # per-column delegates belong to the view and would keep painting the old color columns
+        for column in self._config.color_columns if self._config else []:
+            stale.append(self.itemDelegateForColumn(column))
+            self.setItemDelegateForColumn(column, None)
+
+        self._config = config
+        self.init_from_config()
+        if proxy is not None:
+            model = self.model()
+            stale.append(self.selectionModel())
+            proxy.setSourceModel(model)
+            model.table_proxy = proxy
+            self.setModel(proxy)
+            self.init()  # re-apply column settings for the proxy
+        current = {id(self.model()), id(self.selectionModel()), id(proxy)}
+        current |= {id(self.itemDelegateForColumn(column)) for column in config.color_columns}
+        for obj in stale:
+            if obj is not None and id(obj) not in current and obj.parent() is self:
+                obj.deleteLater()
+        self.evt_reset.emit()
+
     def init_from_config(self) -> None:
         """Initialize based on config."""
         self.set_data(
