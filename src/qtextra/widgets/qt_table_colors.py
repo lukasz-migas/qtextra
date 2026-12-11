@@ -447,3 +447,4 @@ class TableHeaderMenuMixin:
         self._populate_header_menu(menu, column)
         if not menu.isEmpty():
             menu.exec(header.viewport().mapToGlobal(position))
+        menu.deleteLater()

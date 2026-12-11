@@ -283,7 +283,7 @@ class ScreenshotMixin:
         menu_save.triggered.connect(self.to_screenshot)
         menu_clip = hp.make_menu_item(self, "Copy screenshot to clipboard", menu=menu)
         menu_clip.triggered.connect(self.clipboard)
-        hp.show_menu(menu)
+        hp.show_menu(hp.delete_menu_on_hide(menu))
 
 
 class QtBase(ConfigMixin, DocumentationMixin, IndicatorMixin, TimerMixin, ScreenshotMixin):

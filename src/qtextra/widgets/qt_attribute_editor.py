@@ -1631,6 +1631,7 @@ class QtSampleAttributeEditor(QWidget):
                 for text, callback in custom:
                     menu.addAction(text, lambda c=callback: c(key))
         menu.exec(self.header.mapToGlobal(pos))
+        menu.deleteLater()
 
     def _add_filter_menu(self, menu: QMenu, key: str) -> None:
         kind = self.store.kind_of(key)

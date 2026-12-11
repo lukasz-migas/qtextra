@@ -264,6 +264,8 @@ def get_sample_event(**kwargs: ty.Any) -> dict:
             1 / 0  # noqa
         except ZeroDivisionError as exc:
             scope.capture_exception(exc)
+            # sentry keeps the exception, so drop the traceback that would keep the calling frames alive
+            exc.__traceback__ = None
         finally:
             client.close()
     return event

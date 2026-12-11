@@ -287,6 +287,7 @@ class TaskWidget(QFrame):
                 icon=action["icon"],
                 func=partial(self._execute_action, action["func"]),
             )
+        hp.show_menu(hp.delete_menu_on_hide(menu))
 
     def _execute_action(self, func: ty.Callable[[Task], None]) -> None:
         """Execute action."""

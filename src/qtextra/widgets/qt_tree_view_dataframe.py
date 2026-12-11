@@ -1032,6 +1032,7 @@ class DataFrameTreeHeader(Qw.QHeaderView):
         menu.addAction("Expand all", self._widget.expand_all)
         menu.addAction("Collapse all", self._widget.collapse_all)
         menu.exec(position)
+        menu.deleteLater()
 
     def _add_color_menu(self, menu: Qw.QMenu, source: int) -> None:
         model = self.tree_model

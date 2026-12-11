@@ -119,9 +119,9 @@ def test_gallery_button_click_that_closes_popup_does_not_reopen(qtbot) -> None:
     first_menu.close()  # e.g. closed by pressing on the button while open
 
     button._on_released()  # the release of that same click
-    assert button._menu is first_menu
+    assert button._menu is None  # released with the close, and not reopened
 
     button._menu_closed_at = 0.0  # later click
     button._on_released()
-    assert button._menu is not first_menu
+    assert button._menu not in (None, first_menu)
     button._menu.close()

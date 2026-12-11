@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-from typing import ClassVar
-
-from qtpy.QtCore import QEasingCurve, QPropertyAnimation, QRectF, Qt
+from qtpy.QtCore import QEasingCurve, QEvent, QPropertyAnimation, QRectF, Qt
 from qtpy.QtGui import QColor, QPainter
 from qtpy.QtWidgets import QProgressBar
 
@@ -20,7 +18,6 @@ class QtLineProgressBar(QProgressBar):
     # Enum attributes
     TOP = 0
     BOTTOM = 1
-    Instances: ClassVar[dict[QtLineProgressBar, QtLineProgressBar]] = {}
 
     def __init__(self, parent=None, *args, **kwargs):
         super().__init__(*args, parent=parent, **kwargs)
@@ -38,7 +35,6 @@ class QtLineProgressBar(QProgressBar):
         self.animation.setEasingCurve(QEasingCurve.Type.SineCurve)
         self.animation.setStartValue(0)
         self.animation.setEndValue(255)
-        self.Instances[self] = self
 
     @property
     def alpha(self):
@@ -72,18 +68,16 @@ class QtLineProgressBar(QProgressBar):
 
     def eventFilter(self, obj, event):
         """Filter events."""
-        if event.type() == event.Resize:
-            # resize event
-            widget = QtLineProgressBar.Instances.get(obj, None)
-            if widget:
-                direction = widget._direction or QtLineProgressBar.Direction
-                height = widget._height or QtLineProgressBar.Height
-                widget.setGeometry(
-                    0,
-                    0 if direction == QtLineProgressBar.TOP else obj.height() - height,
-                    obj.width(),
-                    height,
-                )
+        if event.type() == QEvent.Type.Resize and obj is self.parent():
+            # follow the parent, the bar spans its full width
+            direction = self._direction or QtLineProgressBar.Direction
+            height = self._height or QtLineProgressBar.Height
+            self.setGeometry(
+                0,
+                0 if direction == QtLineProgressBar.TOP else obj.height() - height,
+                obj.width(),
+                height,
+            )
         return super().eventFilter(obj, event)
 
     def start(self, minimum=0, maximum=100, height=None, direction=None, color=None, failed_color=None):

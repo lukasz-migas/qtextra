@@ -628,9 +628,27 @@ def close_widget(widget: Qw.QWidget):
 # ---------------------------------------------------------------------------
 
 
-def call_later(parent: Qw.QWidget, func: ty.Callable, delay: int) -> None:
-    """Call later."""
-    QTimer(parent).singleShot(int(delay), func)
+def call_later(parent: Qw.QWidget | None, func: ty.Callable, delay: int) -> None:
+    """Call a function once, after a delay, unless the parent is destroyed first.
+
+    Parameters
+    ----------
+    parent : QWidget | None
+        Owner of the call. The call is dropped when the parent is destroyed before the delay elapses, so the function
+        never runs against a deleted widget. With ``None`` the call always runs.
+    func : Callable
+        Function to call.
+    delay : int
+        Delay in milliseconds.
+    """
+    if parent is None:
+        QTimer.singleShot(int(delay), func)
+        return
+    timer = QTimer(parent)
+    timer.setSingleShot(True)
+    timer.timeout.connect(func)
+    timer.timeout.connect(timer.deleteLater)
+    timer.start(int(delay))
 
 
 run_delayed = call_later
@@ -3006,6 +3024,62 @@ def make_menu(
     return widget
 
 
+_MenuT = ty.TypeVar("_MenuT", bound="Qw.QMenu | None")
+
+
+def delete_menu(menu: Qw.QMenu) -> None:
+    """Schedule deletion of a menu, its submenus, and the actions they hold.
+
+    Parameters
+    ----------
+    menu : QMenu
+        Menu that is no longer needed. It must not hold actions shared with other widgets.
+    """
+    for action in menu.actions():
+        submenu = action.menu()
+        if submenu is not None:
+            delete_menu(submenu)
+        else:
+            action.deleteLater()
+    menu.deleteLater()
+
+
+def delete_menu_on_hide(menu: _MenuT) -> _MenuT:
+    """Delete a menu built for a single use once it is hidden, and return the menu.
+
+    A menu created with a parent lives as long as that parent, so a menu rebuilt on every click piles up as hidden
+    windows. Deletion is deferred to the event loop, so the triggered action still runs. The actions and submenus of
+    the menu are deleted with it, so do not use it for a menu that holds actions shared with other widgets.
+
+    Parameters
+    ----------
+    menu : QMenu | None
+        Menu about to be shown. ``None`` is returned unchanged.
+    """
+    if menu is not None:
+        menu.aboutToHide.connect(partial(delete_menu, menu))
+    return menu
+
+
+def exec_dialog(dialog: Qw.QDialog) -> int:
+    """Run a modal dialog, schedule its deletion, and return its result code.
+
+    A dialog created with a parent is otherwise kept, hidden, for as long as that parent lives. Deletion is deferred
+    to the event loop, so the widgets of the dialog can still be read by the caller after this function returns.
+
+    Parameters
+    ----------
+    dialog : QDialog
+        Dialog to run. It must not be used again once control returns to the event loop.
+    """
+    # `QDialog.exec` deletes a delete-on-close dialog before returning, which would make its widgets unreadable
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, False)
+    try:
+        return dialog.exec()
+    finally:
+        dialog.deleteLater()
+
+
 def make_menu_from_options(
     parent: Qw.QWidget,
     menu: Qw.QMenu,
@@ -3590,6 +3664,8 @@ def choose(
         options = {opt: opt for opt in options}
 
     dlg = QtScrollablePickOption(parent, text, options, orientation=orientation)
+    # the buttons of the dialog reference it, so it is not released on its own
+    dlg.deleteLater()
     if dlg.exec():
         return dlg.option
     return None
@@ -3695,7 +3771,7 @@ def get_integer(
     step: int = 1,
 ) -> int | None:
     """Get text."""
-    value, ok = Qw.QInputDialog.getInt(parent, title, label, value=value, min=minimum, max=maximum, step=step)
+    value, ok = Qw.QInputDialog.getInt(parent, title, label, value, minimum, maximum, step)
     if ok:
         return value
     return None

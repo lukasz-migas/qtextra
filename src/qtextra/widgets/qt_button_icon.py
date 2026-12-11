@@ -28,6 +28,7 @@ from qtpy.QtWidgets import (
     QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QPushButton,
     QSizePolicy,
     QToolTip,
@@ -785,8 +786,15 @@ class QtMultiStatePushButton(QtImagePushButton):
                 func=partial(self.set_state, state=state),
                 menu=menu,
             )
+        menu.aboutToHide.connect(partial(self._release_menu, menu))
         self._menu = menu
         hp.show_below_widget(menu, self, x_offset=20)
+
+    def _release_menu(self, menu: QMenu) -> None:
+        """Delete a menu that was built for a single use."""
+        if self._menu is menu:
+            self._menu = None
+        hp.delete_menu(menu)
 
     def on_click(self) -> None:
         """Show the state menu on click when auto-hover is disabled."""
@@ -988,6 +996,7 @@ class QtThemeGalleryButton(QtMultiThemeButton):
 
         menu = hp.make_menu(self)
         menu.aboutToHide.connect(self._on_menu_hidden)
+        menu.aboutToHide.connect(partial(self._release_menu, menu))
         container = QWidget(menu)
         gallery = QtThemeGallery(
             container,

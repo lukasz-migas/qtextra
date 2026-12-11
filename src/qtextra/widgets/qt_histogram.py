@@ -240,6 +240,7 @@ class QClimLineItem(QGraphicsRectItem):
             menu = QClimMenu(self.scene().views()[0], self)
             menu._edit.setFocus()
             menu.exec(event.screenPos())
+            menu.deleteLater()
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event: QGraphicsSceneMouseEvent):

@@ -1599,6 +1599,7 @@ class DataTableView(Qw.QTableView):
         clear_all_action.triggered.connect(lambda _checked=False: self.parent.clear_colors())
 
         menu.exec(self.viewport().mapToGlobal(position))
+        menu.deleteLater()
 
     def paste(self):
         """Paste data from clipboard."""
@@ -2315,6 +2316,7 @@ class HeaderView(Qw.QTableView):
         add_color_menu(menu, self.parent._source_model, source_column)
 
         menu.exec(position)
+        menu.deleteLater()
 
     def _clear_filter(self, source_column: int) -> None:
         """Clear a source column filter."""
@@ -2383,6 +2385,7 @@ class HeaderView(Qw.QTableView):
         choose_rows_action = menu.addAction("Choose rows...")
         choose_rows_action.triggered.connect(self._open_row_visibility_dialog)
         menu.exec(position)
+        menu.deleteLater()
 
     def _selected_source_rows(self) -> list[int]:
         """Return the currently selected source rows."""
