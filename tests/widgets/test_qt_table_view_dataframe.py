@@ -36,7 +36,19 @@ def test_qt_dataframe_widget_renders_pandas_dataframe_and_keeps_headers_aligned(
     assert model.data(model.index(1, 0)) == ""
     assert model.data(model.index(1, 0), role=Qt.ItemDataRole.ToolTipRole) == "NaN"
 
-    assert widget.dataView.x() == widget.indexHeader.x() + widget.indexHeader.width()
+    geometry = {
+        "data": widget.dataView.geometry().getRect(),
+        "index": widget.indexHeader.geometry().getRect(),
+        "column": widget.columnHeader.geometry().getRect(),
+        "corner": widget.cornerView.geometry().getRect(),
+        "index_cell": widget.gridLayout.cellRect(1, 0).getRect(),
+        "data_cell": widget.gridLayout.cellRect(1, 1).getRect(),
+        "index_extent": widget.indexHeader.header_extent(),
+        "corner_fixed_size": (widget.cornerView.minimumWidth(), widget.cornerView.maximumWidth()),
+        "index_frame_width": widget.indexHeader.frameWidth(),
+        "corner_frame_width": widget.cornerView.frameWidth(),
+    }
+    assert widget.dataView.x() == widget.indexHeader.x() + widget.indexHeader.width(), geometry
     assert widget.dataView.y() == widget.columnHeader.y() + widget.columnHeader.height()
     assert widget.cornerView.width() == widget.indexHeader.width()
     assert widget.cornerView.height() == widget.columnHeader.height()
