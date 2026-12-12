@@ -891,9 +891,9 @@ class QtDataFrameWidget(Qw.QWidget):
             item.setFrameShape(Qw.QFrame.Shape.NoFrame)
         # Ensure widgets expand within the layout
         self.dataView.setSizePolicy(Qw.QSizePolicy.Policy.Expanding, Qw.QSizePolicy.Policy.Expanding)
-        self.columnHeader.setSizePolicy(Qw.QSizePolicy.Policy.Expanding, Qw.QSizePolicy.Policy.Fixed)
-        self.indexHeader.setSizePolicy(Qw.QSizePolicy.Policy.Fixed, Qw.QSizePolicy.Policy.Expanding)
-        self.cornerView.setSizePolicy(Qw.QSizePolicy.Policy.Fixed, Qw.QSizePolicy.Policy.Fixed)
+        self.columnHeader.setSizePolicy(Qw.QSizePolicy.Policy.Expanding, Qw.QSizePolicy.Policy.Preferred)
+        self.indexHeader.setSizePolicy(Qw.QSizePolicy.Policy.Preferred, Qw.QSizePolicy.Policy.Expanding)
+        self.cornerView.setSizePolicy(Qw.QSizePolicy.Policy.Preferred, Qw.QSizePolicy.Policy.Preferred)
 
     def showEvent(self, event: Qg.QShowEvent):
         """Initialize column and row sizes on the first time the widget is shown."""
@@ -1779,6 +1779,10 @@ class CornerModel(Qc.QAbstractTableModel):
 class CornerView(Qw.QTableView):
     """Corner view that renders index and column level names without gutter headers."""
 
+    def sizeHint(self) -> Qc.QSize:
+        """Prefer the extent of the corresponding headers."""
+        return self.minimumSize()
+
     def __init__(self, parent: QtDataFrameWidget, df):
         super().__init__(parent)
         self.parent = parent
@@ -1817,7 +1821,7 @@ class CornerView(Qw.QTableView):
         for row in range(self.model().rowCount()):
             self.setRowHeight(row, column_header.rowHeight(row))
 
-        self.setFixedSize(index_header.header_extent(), column_header.header_extent())
+        self.setMinimumSize(index_header.header_extent(), column_header.header_extent())
 
     def _apply_spans(self) -> None:
         """Merge the empty top-left region into a single visual block."""
@@ -2039,9 +2043,9 @@ class HeaderView(Qw.QTableView):
         """Constrain the header widget to its content extent."""
         extent = self.header_extent()
         if self.orientation == Qt.Orientation.Horizontal:
-            self.setFixedHeight(extent)
+            self.setMinimumHeight(extent)
         else:
-            self.setFixedWidth(extent)
+            self.setMinimumWidth(extent)
 
     # This sets spans to group together adjacent cells with the same values
     def setSpans(self):
@@ -2268,9 +2272,14 @@ class HeaderView(Qw.QTableView):
         self.table.wheelEvent(event)
 
     # Return the size of the header needed to match the corresponding DataTableView
-    def sizeHint(self):
-        """Size hint."""
-        return super().sizeHint()
+    def sizeHint(self) -> Qc.QSize:
+        """Prefer the header extent along its constrained axis."""
+        size = super().sizeHint()
+        if self.orientation == Qt.Orientation.Horizontal:
+            size.setHeight(self.minimumHeight())
+        else:
+            size.setWidth(self.minimumWidth())
+        return size
 
     # This is needed because otherwise when the horizontal header is a single row it will add whitespace to be bigger
     def minimumSizeHint(self):

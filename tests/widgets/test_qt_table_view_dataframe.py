@@ -46,6 +46,22 @@ def test_dataframe_headers_ignore_style_layout_margins(qtbot: QtBot, monkeypatch
     assert widget.cornerView.y() == widget.columnHeader.y()
 
 
+def test_dataframe_headers_fill_larger_grid_cells(qtbot: QtBot) -> None:
+    """Keep the views adjacent when the style requires a larger grid cell."""
+    widget = QtDataFrameWidget(None, pd.DataFrame({"value": [1]}, index=["row_1"]))
+    qtbot.addWidget(widget)
+    widget.resize(640, 320)
+    widget.show()
+    qtbot.wait(10)
+    widget.gridLayout.setColumnMinimumWidth(0, widget.indexHeader.width() + 2)
+    widget.gridLayout.setRowMinimumHeight(0, widget.columnHeader.height() + 2)
+    widget.gridLayout.activate()
+
+    assert widget.dataView.x() == widget.indexHeader.x() + widget.indexHeader.width()
+    assert widget.dataView.y() == widget.columnHeader.y() + widget.columnHeader.height()
+    assert widget.cornerView.size() == widget.gridLayout.cellRect(0, 0).size()
+
+
 @pytest.mark.parametrize("layout_margin", [0, 2])
 def test_qt_dataframe_widget_renders_pandas_dataframe_and_keeps_headers_aligned(qtbot, layout_margin: int) -> None:
     df = pd.DataFrame(
