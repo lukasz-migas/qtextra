@@ -5,14 +5,14 @@ QtInfoToast {
 }
 
 QtInfoToast > QLabel#titleLabel {
-    font-size: {{ increase(font_size, 4) }};
+    font-size: {{ increase(font_size, 2) }};
     font-weight: bold;
     color: {{ text }};
     background-color: transparent;
 }
 
 QtInfoToast > QLabel#contentLabel {
-    font-size: {{ increase(font_size, 3) }};
+    font-size: {{ increase(font_size, 1) }};
     color: {{ text }};
     background-color: transparent;
 }

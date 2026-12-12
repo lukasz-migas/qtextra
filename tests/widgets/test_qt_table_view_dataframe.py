@@ -6,13 +6,64 @@ import numpy as np
 import pandas as pd
 import pandas.testing as pdt
 import pytest
-from qtpy.QtCore import Qt
+from pytestqt.qtbot import QtBot
+from qtpy.QtCore import QRect, Qt
 from qtpy.QtGui import QGuiApplication
+from qtpy.QtWidgets import QProxyStyle, QStyle, QStyleOption, QWidget
 
 from qtextra.widgets.qt_table_view_dataframe import ColumnVisibilityDialog, QtDataFrameWidget, RowVisibilityDialog
 
 
-def test_qt_dataframe_widget_renders_pandas_dataframe_and_keeps_headers_aligned(qtbot):
+def test_dataframe_headers_ignore_style_layout_margins(qtbot: QtBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Style-provided frame margins must not create gaps between the table views."""
+    from qtextra.widgets.qt_table_view_dataframe import CornerView
+
+    class FrameMarginStyle(QProxyStyle):
+        def subElementRect(self, element: QStyle.SubElement, option: QStyleOption, widget: QWidget | None = None) -> QRect:
+            rect = super().subElementRect(element, option, widget)
+            if element == QStyle.SubElement.SE_FrameLayoutItem:
+                return rect.adjusted(-1, -1, 1, 1)
+            return rect
+
+    original_init = CornerView.__init__
+
+    def init_with_style(self: CornerView, parent: QtDataFrameWidget, df: pd.DataFrame) -> None:
+        original_init(self, parent, df)
+        self._test_style = FrameMarginStyle()
+        self._test_style.setParent(self)
+        self.setStyle(self._test_style)
+
+    monkeypatch.setattr(CornerView, "__init__", init_with_style)
+    widget = QtDataFrameWidget(None, pd.DataFrame({"value": [1]}, index=["row_1"]))
+    qtbot.addWidget(widget)
+    widget.resize(640, 320)
+    widget.show()
+    qtbot.wait(10)
+
+    assert widget.dataView.x() == widget.indexHeader.x() + widget.indexHeader.width()
+    assert widget.dataView.y() == widget.columnHeader.y() + widget.columnHeader.height()
+    assert widget.cornerView.x() == widget.indexHeader.x()
+    assert widget.cornerView.y() == widget.columnHeader.y()
+
+
+def test_dataframe_headers_fill_larger_grid_cells(qtbot: QtBot) -> None:
+    """Keep the views adjacent when the style requires a larger grid cell."""
+    widget = QtDataFrameWidget(None, pd.DataFrame({"value": [1]}, index=["row_1"]))
+    qtbot.addWidget(widget)
+    widget.resize(640, 320)
+    widget.show()
+    qtbot.wait(10)
+    widget.gridLayout.setColumnMinimumWidth(0, widget.indexHeader.width() + 2)
+    widget.gridLayout.setRowMinimumHeight(0, widget.columnHeader.height() + 2)
+    widget.gridLayout.activate()
+
+    assert widget.dataView.x() == widget.indexHeader.x() + widget.indexHeader.width()
+    assert widget.dataView.y() == widget.columnHeader.y() + widget.columnHeader.height()
+    assert widget.cornerView.size() == widget.gridLayout.cellRect(0, 0).size()
+
+
+@pytest.mark.parametrize("layout_margin", [0, 2])
+def test_qt_dataframe_widget_renders_pandas_dataframe_and_keeps_headers_aligned(qtbot, layout_margin: int) -> None:
     df = pd.DataFrame(
         {
             "alpha": [1.23456, np.nan],
@@ -22,6 +73,7 @@ def test_qt_dataframe_widget_renders_pandas_dataframe_and_keeps_headers_aligned(
     )
 
     widget = QtDataFrameWidget(None, df)
+    widget.gridLayout.setContentsMargins(layout_margin, layout_margin, layout_margin, layout_margin)
     qtbot.addWidget(widget)
     widget.resize(640, 320)
     widget.show()
@@ -34,8 +86,8 @@ def test_qt_dataframe_widget_renders_pandas_dataframe_and_keeps_headers_aligned(
     assert model.data(model.index(1, 0)) == ""
     assert model.data(model.index(1, 0), role=Qt.ItemDataRole.ToolTipRole) == "NaN"
 
-    assert widget.dataView.geometry().x() == widget.indexHeader.width()
-    assert widget.dataView.geometry().y() == widget.columnHeader.height()
+    assert widget.dataView.x() == widget.indexHeader.x() + widget.indexHeader.width()
+    assert widget.dataView.y() == widget.columnHeader.y() + widget.columnHeader.height()
     assert widget.cornerView.width() == widget.indexHeader.width()
     assert widget.cornerView.height() == widget.columnHeader.height()
 
@@ -164,8 +216,8 @@ def test_qt_dataframe_widget_realigns_when_switching_single_to_multi_index(qtbot
     widget.set_data(pd.DataFrame([[1, 2], [3, 4]], index=index, columns=columns))
     qtbot.wait(10)
 
-    assert widget.dataView.geometry().x() == widget.indexHeader.width()
-    assert widget.dataView.geometry().y() == widget.columnHeader.height()
+    assert widget.dataView.x() == widget.indexHeader.x() + widget.indexHeader.width()
+    assert widget.dataView.y() == widget.columnHeader.y() + widget.columnHeader.height()
     assert widget.cornerView.width() == widget.indexHeader.width()
     assert widget.cornerView.height() == widget.columnHeader.height()
     assert widget.columnHeader.model().rowCount() == 2
@@ -184,8 +236,8 @@ def test_qt_dataframe_widget_realigns_when_switching_multi_to_single_index(qtbot
     widget.set_data(pd.DataFrame({"alpha": [1, 2], "beta": ["x", "y"]}))
     qtbot.wait(10)
 
-    assert widget.dataView.geometry().x() == widget.indexHeader.width()
-    assert widget.dataView.geometry().y() == widget.columnHeader.height()
+    assert widget.dataView.x() == widget.indexHeader.x() + widget.indexHeader.width()
+    assert widget.dataView.y() == widget.columnHeader.y() + widget.columnHeader.height()
     assert widget.cornerView.width() == widget.indexHeader.width()
     assert widget.cornerView.height() == widget.columnHeader.height()
     assert widget.columnHeader.model().rowCount() == 1
@@ -458,8 +510,8 @@ def test_qt_dataframe_widget_resets_proxy_state_on_set_data(qtbot):
     assert widget.proxy_model.sort_column is None
     assert widget.dataView.model().rowCount() == 2
     assert widget.visible_columns() == [0, 1]
-    assert widget.dataView.geometry().x() == widget.indexHeader.width()
-    assert widget.dataView.geometry().y() == widget.columnHeader.height()
+    assert widget.dataView.x() == widget.indexHeader.x() + widget.indexHeader.width()
+    assert widget.dataView.y() == widget.columnHeader.y() + widget.columnHeader.height()
 
 
 def test_column_visibility_dialog_lists_columns_in_bounded_view(qtbot):

@@ -109,7 +109,7 @@ class QtInfoToast(QFrame):
             object_name="contentLabel",
             wrap=True,
             enable_url=True,
-            alignment=Qt.AlignmentFlag.AlignJustify,
+            alignment=Qt.AlignmentFlag.AlignLeft,
         )
 
         self.closeButton = hp.make_qta_btn(self, "cross", func=self.close)
