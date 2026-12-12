@@ -6,10 +6,44 @@ import numpy as np
 import pandas as pd
 import pandas.testing as pdt
 import pytest
-from qtpy.QtCore import Qt
+from pytestqt.qtbot import QtBot
+from qtpy.QtCore import QRect, Qt
 from qtpy.QtGui import QGuiApplication
+from qtpy.QtWidgets import QProxyStyle, QStyle, QStyleOption, QWidget
 
 from qtextra.widgets.qt_table_view_dataframe import ColumnVisibilityDialog, QtDataFrameWidget, RowVisibilityDialog
+
+
+def test_dataframe_headers_ignore_style_layout_margins(qtbot: QtBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Style-provided frame margins must not create gaps between the table views."""
+    from qtextra.widgets.qt_table_view_dataframe import CornerView
+
+    class FrameMarginStyle(QProxyStyle):
+        def subElementRect(self, element: QStyle.SubElement, option: QStyleOption, widget: QWidget | None = None) -> QRect:
+            rect = super().subElementRect(element, option, widget)
+            if element == QStyle.SubElement.SE_FrameLayoutItem:
+                return rect.adjusted(-1, -1, 1, 1)
+            return rect
+
+    original_init = CornerView.__init__
+
+    def init_with_style(self: CornerView, parent: QtDataFrameWidget, df: pd.DataFrame) -> None:
+        original_init(self, parent, df)
+        self._test_style = FrameMarginStyle()
+        self._test_style.setParent(self)
+        self.setStyle(self._test_style)
+
+    monkeypatch.setattr(CornerView, "__init__", init_with_style)
+    widget = QtDataFrameWidget(None, pd.DataFrame({"value": [1]}, index=["row_1"]))
+    qtbot.addWidget(widget)
+    widget.resize(640, 320)
+    widget.show()
+    qtbot.wait(10)
+
+    assert widget.dataView.x() == widget.indexHeader.x() + widget.indexHeader.width()
+    assert widget.dataView.y() == widget.columnHeader.y() + widget.columnHeader.height()
+    assert widget.cornerView.x() == widget.indexHeader.x()
+    assert widget.cornerView.y() == widget.columnHeader.y()
 
 
 @pytest.mark.parametrize("layout_margin", [0, 2])
@@ -36,19 +70,7 @@ def test_qt_dataframe_widget_renders_pandas_dataframe_and_keeps_headers_aligned(
     assert model.data(model.index(1, 0)) == ""
     assert model.data(model.index(1, 0), role=Qt.ItemDataRole.ToolTipRole) == "NaN"
 
-    geometry = {
-        "data": widget.dataView.geometry().getRect(),
-        "index": widget.indexHeader.geometry().getRect(),
-        "column": widget.columnHeader.geometry().getRect(),
-        "corner": widget.cornerView.geometry().getRect(),
-        "index_cell": widget.gridLayout.cellRect(1, 0).getRect(),
-        "data_cell": widget.gridLayout.cellRect(1, 1).getRect(),
-        "index_extent": widget.indexHeader.header_extent(),
-        "corner_fixed_size": (widget.cornerView.minimumWidth(), widget.cornerView.maximumWidth()),
-        "index_frame_width": widget.indexHeader.frameWidth(),
-        "corner_frame_width": widget.cornerView.frameWidth(),
-    }
-    assert widget.dataView.x() == widget.indexHeader.x() + widget.indexHeader.width(), geometry
+    assert widget.dataView.x() == widget.indexHeader.x() + widget.indexHeader.width()
     assert widget.dataView.y() == widget.columnHeader.y() + widget.columnHeader.height()
     assert widget.cornerView.width() == widget.indexHeader.width()
     assert widget.cornerView.height() == widget.columnHeader.height()

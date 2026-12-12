@@ -866,6 +866,9 @@ class QtDataFrameWidget(Qw.QWidget):
         self.gridLayout.setContentsMargins(0, 0, 0, 0)
         self.gridLayout.setSpacing(0)
 
+        for item in [self.dataView, self.columnHeader, self.indexHeader, self.cornerView]:
+            item.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect, True)
+
         # Add items to the layout
         # widget, row, column, rowspan, colspan
         self.gridLayout.addWidget(self.cornerView, 0, 0, 1, 1)
