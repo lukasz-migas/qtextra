@@ -21,6 +21,7 @@ class QtConfirmCloseDialog(QDialog):
         save_func: ty.Callable | None = None,
         config: object | None = None,
         no_icon: bool = False,
+        hide_do_not_ask: bool = False,
     ) -> None:
         super().__init__(parent)
         self.attr = attr
@@ -49,10 +50,9 @@ class QtConfirmCloseDialog(QDialog):
                 tooltip="Close the app.",
             )
 
-        icon_label = hp.make_qta_label(self, "warning", color="orange")
-        icon_label.set_qta_size_preset("xxxlarge")
+        icon_label = hp.make_qta_label(self, "warning", color="orange", size_preset="xxxlarge")
 
-        self.do_not_ask = hp.make_checkbox(self, "Do not ask in future")
+        self.do_not_ask = hp.make_checkbox(self, "Do not ask in future", hide=hide_do_not_ask)
 
         self.setWindowTitle("Close Application?")
         shortcut = QKeySequence("Ctrl+Q").toString(QKeySequence.SequenceFormat.NativeText)
