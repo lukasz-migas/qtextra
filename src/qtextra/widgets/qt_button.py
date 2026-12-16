@@ -6,7 +6,7 @@ import typing as ty
 
 from qtpy.QtCore import QEvent, QPointF, QSize, Qt, Signal
 from qtpy.QtGui import QColor, QMovie, QPainter, QPolygonF
-from qtpy.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QWidget
+from qtpy.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QStyle, QStyleOptionButton, QWidget
 
 from qtextra.config import THEMES
 
@@ -80,6 +80,16 @@ class QtPushButton(QPushButton):
         sh.setWidth(width)
         sh.setHeight(height)
         return sh
+
+    def heightForWidth(self, width: int) -> int:
+        """Return the height needed to show the (wrapped) label at ``width``, including the button's padding."""
+        label_height = super().heightForWidth(width)
+        if label_height < 0:
+            return label_height
+        option = QStyleOptionButton()
+        self.initStyleOption(option)
+        padding = self.style().sizeFromContents(QStyle.ContentsType.CT_PushButton, option, QSize(0, 0), self)
+        return max(label_height + padding.height(), QPushButton.sizeHint(self).height())
 
     def paintEvent(self, event) -> None:
         """Paint event/."""

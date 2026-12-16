@@ -4110,7 +4110,9 @@ def fit_window_to_scroll_area(
     tend to open too small and show a scrollbar even when there is plenty of space. This resizes the window to fit the
     content instead, up to ``max_fraction`` of the available screen size, beyond which the scroll area scrolls.
 
-    Call it once the window's layout is set up and polished, e.g. at the start of ``showEvent``.
+    Call it once the window's layout is set up and polished, e.g. at the start of ``showEvent``. It assumes that
+    ``scroll_area`` is the only widget in the window's layout that takes up extra height, otherwise the window may end up
+    slightly too small.
 
     Parameters
     ----------

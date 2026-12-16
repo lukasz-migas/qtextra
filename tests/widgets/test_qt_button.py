@@ -1,6 +1,7 @@
 import pytest
 from qtpy.QtCore import Qt
 from qtpy.QtGui import QColor, QImage
+from qtpy.QtWidgets import QPushButton
 
 from qtextra.config import THEMES
 from qtextra.widgets.qt_button import QtActivePushButton, QtPushButton, QtRichTextButton
@@ -48,6 +49,16 @@ class TestQtPushButton:
         widget.setWordWrap(True)
 
         assert widget._label.wordWrap() is True
+
+    def test_height_for_width_includes_padding(self, qtbot):
+        widget = QtPushButton(text="A fairly long label that wraps onto several lines " * 3)
+        qtbot.addWidget(widget)
+        widget.setWordWrap(True)
+
+        assert widget.hasHeightForWidth()
+        # never shorter than a single-line button, and taller than the bare wrapped label
+        assert widget.heightForWidth(100) > widget._label.heightForWidth(100)
+        assert widget.heightForWidth(5000) >= QPushButton.sizeHint(widget).height()
 
     def test_right_click_signal(self, qtbot):
         widget = QtPushButton(text="hello")
