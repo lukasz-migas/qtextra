@@ -167,3 +167,24 @@ def test_progress_report_is_not_squeezed_and_grows_when_wrapped(qtbot):
     assert widget.minimumSizeHint().height() == widget.sizeHint().height()
     assert widget.hasHeightForWidth()
     assert widget.heightForWidth(250) > widget.heightForWidth(2000)
+
+
+def test_progress_report_active_labels_have_no_border(qtbot):
+    widget = QtProgressReport(
+        steps=[
+            ProgressReportStep(title="Done", subtitle="Complete", status=ProgressStepStatus.COMPLETE),
+            ProgressReportStep(title="Running", subtitle="Working", status=ProgressStepStatus.IN_PROGRESS, active=True),
+        ]
+    )
+    qtbot.addWidget(widget)
+    widget.setStyleSheet(THEMES.get_theme_stylesheet())
+    widget.show()
+    qtbot.waitExposed(widget)
+
+    # labels are QFrames, so the generic `QFrame[active=true]` border must not apply to them
+    def inset(label: QLabel) -> int:
+        return label.contentsRect().left() - label.rect().left()
+
+    inactive, active = widget._text_widgets
+    assert inset(active.title_label) == inset(inactive.title_label)
+    assert inset(active.subtitle_label) == inset(inactive.subtitle_label)

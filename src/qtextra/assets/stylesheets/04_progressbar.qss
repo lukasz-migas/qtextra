@@ -101,6 +101,12 @@ QWidget#progressReportText {
     background: transparent;
 }
 
+/* labels are QFrames, so they must not pick up the `QFrame[active=true]` border */
+QLabel#progressReportTitle,
+QLabel#progressReportSubtitle {
+    border: none;
+}
+
 QLabel#progressReportTitle {
     color: {{ text }};
     font-size: {{ increase(font_size, 2) }};
