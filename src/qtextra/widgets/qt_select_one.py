@@ -6,6 +6,7 @@ import typing as ty
 from functools import partial
 
 from qtpy.QtCore import Qt, Signal
+from qtpy.QtGui import QShowEvent
 from qtpy.QtWidgets import QDialog, QFormLayout, QHBoxLayout, QVBoxLayout, QWidget
 
 import qtextra.helpers as hp
@@ -96,18 +97,28 @@ class QtScrollablePickOption(QtPickOptionBase):
         options: dict[str, ty.Any],
         orientation: str | Orientation = "horizontal",
         max_width: int = 500,
+        max_fraction: float = 0.75,
     ):
         self.orientation = orientation
+        # despite its name, ``max_width`` is the minimum width of the dialog (kept for backwards compatibility)
+        self._min_width = max_width
+        self._max_fraction = max_fraction
+        self._fitted = False
         super().__init__(parent, text, options)
-        size = self.sizeHint()
-        size.setWidth(max(size.width() + 50, max_width))
-        size.setHeight(min(400, 40 * len(options) + 70))
-        self.setMinimumSize(size)
 
     def _get_layout_widget(self) -> tuple[QWidget | None, QWidget | None]:
         """Get layout widget."""
-        scroll_area, scroll_widget = hp.make_scroll_area(self)
-        return scroll_area, scroll_widget
+        inner, self._scroll_area = hp.make_scroll_area(self)
+        return inner, self._scroll_area
+
+    def showEvent(self, event: QShowEvent) -> None:  # type: ignore[override]
+        """Fit the dialog to its options on first show, so it only scrolls when they don't fit on the screen."""
+        if not self._fitted:
+            self._fitted = True
+            hp.fit_window_to_scroll_area(
+                self, self._scroll_area, max_fraction=self._max_fraction, min_width=self._min_width
+            )
+        super().showEvent(event)
 
 
 class QtChoosePopup(QtFramelessTool):

@@ -88,7 +88,7 @@ class _QtProgressReportText(QWidget):
     def content_height_for_width(self, width: int) -> int:
         """Return the wrapped label height for a given width."""
         title_height = self.title_label.heightForWidth(width)
-        subtitle_height = self.subtitle_label.heightForWidth(width) if self.subtitle_label.isVisible() else 0
+        subtitle_height = self.subtitle_label.heightForWidth(width) if not self.subtitle_label.isHidden() else 0
         return title_height + (self.TITLE_SUBTITLE_SPACING + subtitle_height if subtitle_height else 0)
 
 
@@ -196,9 +196,23 @@ class QtProgressReport(QWidget):
         )
 
     def minimumSizeHint(self) -> QSize:  # type: ignore[override]
-        """Return the minimum sensible size for the widget."""
+        """Return the minimum sensible size for the widget.
+
+        The height is not reduced, since the steps cannot be squeezed without clipping them.
+        """
         hint = self.sizeHint()
-        return QSize(min(hint.width(), 260), min(hint.height(), 120))
+        return QSize(min(hint.width(), 260), hint.height())
+
+    def hasHeightForWidth(self) -> bool:  # type: ignore[override]
+        """The step text wraps, so the required height depends on the width."""
+        return True
+
+    def heightForWidth(self, width: int) -> int:  # type: ignore[override]
+        """Return the height needed to show all steps at ``width``."""
+        if not self._steps:
+            return 120
+        _, circle_rect, text_rect = self._compute_layouts(width)[-1]
+        return max(120, circle_rect.bottom(), text_rect.bottom()) + 1 + self.BOTTOM_PADDING
 
     def resizeEvent(self, event) -> None:
         """Reposition step labels when the widget is resized."""
@@ -276,9 +290,10 @@ class QtProgressReport(QWidget):
         for text_widget, (_, _, text_rect) in zip(self._text_widgets, self._compute_layouts(), strict=False):
             text_widget.setGeometry(text_rect)
 
-    def _compute_layouts(self) -> list[tuple[ProgressReportStep, QRect, QRect]]:
+    def _compute_layouts(self, width: int | None = None) -> list[tuple[ProgressReportStep, QRect, QRect]]:
+        width = self.width() if width is None else width
         available_text_width = max(
-            self.width() - self.LEFT_PADDING - self.CIRCLE_DIAMETER - self.TEXT_GAP - self.RIGHT_PADDING,
+            width - self.LEFT_PADDING - self.CIRCLE_DIAMETER - self.TEXT_GAP - self.RIGHT_PADDING,
             120,
         )
         circle_x = self.LEFT_PADDING

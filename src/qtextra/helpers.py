@@ -4098,6 +4098,74 @@ def make_scroll_area(
     return inner, scroll
 
 
+def fit_window_to_scroll_area(
+    window: Qw.QWidget,
+    scroll_area: Qw.QScrollArea,
+    max_fraction: float = 0.75,
+    min_width: int = 0,
+) -> None:
+    """Resize ``window`` so that ``scroll_area`` shows all of its content without scrolling.
+
+    ``QScrollArea`` caps its size hint (and caches it before the stylesheet is applied), so dialogs built around one
+    tend to open too small and show a scrollbar even when there is plenty of space. This resizes the window to fit the
+    content instead, up to ``max_fraction`` of the available screen size, beyond which the scroll area scrolls.
+
+    Call it once the window's layout is set up and polished, e.g. at the start of ``showEvent``.
+
+    Parameters
+    ----------
+    window : QWidget
+        Top-level window (e.g. dialog) that contains ``scroll_area`` in its layout.
+    scroll_area : QScrollArea
+        Scroll area whose content should be fully visible.
+    max_fraction : float
+        Largest fraction of the available screen width/height the window may occupy.
+    min_width : int
+        Minimum width of the window, as long as it fits on the screen.
+    """
+    content, layout = scroll_area.widget(), window.layout()
+    if content is None or layout is None:
+        return
+    window.ensurePolished()
+    parent = window.parentWidget()
+    screen = (parent.window() if parent else window).screen() or Qw.QApplication.primaryScreen()
+    available = screen.availableGeometry() if screen else QRect(0, 0, 1920, 1080)
+    max_width = int(available.width() * max_fraction)
+    max_height = int(available.height() * max_fraction)
+
+    def _resize(width: int, height: int) -> None:
+        window.resize(width, height)
+        layout.invalidate()
+        layout.activate()
+
+    frame = 2 * scroll_area.frameWidth()
+    scrollbar_width = scroll_area.verticalScrollBar().sizeHint().width()
+    _resize(min(max(window.width(), min_width), max_width), window.height())
+
+    # widen the window until the content fits horizontally
+    extra_width = max(content.sizeHint().width() + frame - scroll_area.width(), 0)
+    _resize(min(window.width() + extra_width, max_width), window.height())
+
+    # grow or shrink the window so that the content fits vertically
+    content_width = scroll_area.width() - frame
+    # height-for-width can underestimate (e.g. wrapping buttons that ignore their padding), so take the largest estimate
+    content_height = max(
+        content.heightForWidth(content_width) if content.hasHeightForWidth() else -1,
+        content.sizeHint().height(),
+        content.minimumSizeHint().height(),
+    )
+    if content.sizeHint().width() > content_width:
+        # the content is too wide for the screen and will scroll horizontally
+        content_height += scroll_area.horizontalScrollBar().sizeHint().height()
+    height = window.height() + content_height + frame - scroll_area.height()
+    if height > max_height:
+        # the content will scroll, so make room for the scrollbar
+        height = max_height
+        _resize(min(window.width() + scrollbar_width, max(max_width, window.width())), height)
+    else:
+        _resize(window.width(), height)
+
+
 def make_gif(
     which: str | GifOption = "confirm_close",
     size: tuple[int, int] = (20, 20),

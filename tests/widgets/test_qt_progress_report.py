@@ -152,3 +152,18 @@ def test_progress_report_in_progress_marker_and_connector_use_different_colors(q
     assert border_color == QColor(THEMES.get_qt_color("secondary"))
     assert fill_color == QColor(THEMES.get_qt_color("canvas"))
     assert connector_color == QColor(THEMES.get_qt_color("text"))
+
+
+def test_progress_report_is_not_squeezed_and_grows_when_wrapped(qtbot):
+    widget = QtProgressReport(
+        steps=[
+            ProgressReportStep(title=f"Step {i}", subtitle="A long subtitle that wraps onto several lines " * 3)
+            for i in range(5)
+        ]
+    )
+    qtbot.addWidget(widget)
+
+    # the steps cannot be squeezed without clipping them, so a scroll area must scroll instead
+    assert widget.minimumSizeHint().height() == widget.sizeHint().height()
+    assert widget.hasHeightForWidth()
+    assert widget.heightForWidth(250) > widget.heightForWidth(2000)
