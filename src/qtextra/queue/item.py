@@ -186,17 +186,20 @@ class TaskWidget(QFrame):
 
     def toggle_visibility(self) -> None:
         """Hide certain widgets."""
+        from qtextra.queue.queue_widget import QUEUE
+
         hp.hide_widgets(
             self.task_info,
             self.start_btn,
             self.retry_btn,
             self.pause_btn,
             self.cancel_btn,
-            # self.options_btn,
             self.info_btn,
             self.clipboard_btn,
             hidden=self.toggled,
         )
+        if QUEUE.has_actions():
+            hp.hide_widgets(self.options_btn, hidden=self.toggled)
 
     def set_task(
         self,
