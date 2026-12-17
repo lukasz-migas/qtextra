@@ -4103,6 +4103,7 @@ def fit_window_to_scroll_area(
     scroll_area: Qw.QScrollArea,
     max_fraction: float = 0.75,
     min_width: int = 0,
+    padding: tuple[int, int] = (0, 0),
 ) -> None:
     """Resize ``window`` so that ``scroll_area`` shows all of its content without scrolling.
 
@@ -4124,6 +4125,8 @@ def fit_window_to_scroll_area(
         Largest fraction of the available screen width/height the window may occupy.
     min_width : int
         Minimum width of the window, as long as it fits on the screen.
+    padding : tuple[int, int]
+        Extra width and height to add to the window size, e.g. to account for margins.
     """
     content, layout = scroll_area.widget(), window.layout()
     if content is None or layout is None:
@@ -4140,6 +4143,7 @@ def fit_window_to_scroll_area(
         layout.invalidate()
         layout.activate()
 
+    pad_width, pad_height = padding
     frame = 2 * scroll_area.frameWidth()
     scrollbar_width = scroll_area.verticalScrollBar().sizeHint().width()
     _resize(min(max(window.width(), min_width), max_width), window.height())
@@ -4149,7 +4153,7 @@ def fit_window_to_scroll_area(
     _resize(min(window.width() + extra_width, max_width), window.height())
 
     # grow or shrink the window so that the content fits vertically
-    content_width = scroll_area.width() - frame
+    content_width = scroll_area.width() - frame + pad_width
     # height-for-width can underestimate (e.g. wrapping buttons that ignore their padding), so take the largest estimate
     content_height = max(
         content.heightForWidth(content_width) if content.hasHeightForWidth() else -1,
@@ -4159,7 +4163,7 @@ def fit_window_to_scroll_area(
     if content.sizeHint().width() > content_width:
         # the content is too wide for the screen and will scroll horizontally
         content_height += scroll_area.horizontalScrollBar().sizeHint().height()
-    height = window.height() + content_height + frame - scroll_area.height()
+    height = window.height() + content_height + frame - scroll_area.height() + pad_height
     if height > max_height:
         # the content will scroll, so make room for the scrollbar
         height = max_height
