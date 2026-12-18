@@ -24,6 +24,12 @@ class QueuePopup(QtFramelessTool):
         self.queue_list = QueueList(self)
         self.queue_list.AUTO_EXPAND = True
 
+        self.search_edit = hp.make_line_edit(
+            self,
+            placeholder="Search tasks by name...",
+            tooltip="Show only tasks whose name contains this text (case-insensitive).",
+            func_changed=self.queue_list.set_text_filter,
+        )
         self.clear_btn = hp.make_btn(self, "Clear", func=self.queue_list.on_clear_queue, tooltip="Clear all tasks")
         self.n_tasks = hp.make_labelled_slider(
             self,
@@ -40,6 +46,7 @@ class QueuePopup(QtFramelessTool):
         layout.addRow("Number of parallel tasks", self.n_tasks)
         layout.addRow(self.clear_btn)
         layout.addRow(hp.make_h_line(self))
+        layout.addRow(self.search_edit)
         layout.addRow(self.queue_list)
         return layout
 

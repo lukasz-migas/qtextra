@@ -45,6 +45,8 @@ class QueueList(QScrollArea):
 
         # states
         self.selected: ty.Sequence[str] = ["running", "queued", "paused", "finished", "failed", "cancelled"]
+        # case-insensitive substring filter applied to task names
+        self.text_filter: str = ""
 
         # connect signals
         QUEUE.evt_queued.connect(self.on_task_queued)
@@ -89,15 +91,20 @@ class QueueList(QScrollArea):
                 yield widget.task
 
     def validate(self, selected: ty.Sequence[str] | None = None) -> None:
-        """Validate."""
+        """Show only tasks whose state is selected and whose name matches the text filter."""
         if selected is not None:
             self.selected = selected
-        for widget in self.widgets.values():
-            if widget.task:
-                widget.setVisible(widget.task.state in self.selected)
+        text = self.text_filter.lower()
         for widget in self.widget_iter():
             if widget.task:
-                widget.setVisible(widget.task.state in self.selected)
+                widget.setVisible(
+                    widget.task.state in self.selected and (not text or text in widget.task.task_name.lower())
+                )
+
+    def set_text_filter(self, text: str) -> None:
+        """Filter visible tasks by (case-insensitive) task name."""
+        self.text_filter = text.strip()
+        self.validate()
 
     def purge_finished(self, max_tasks: ty.Union[int, None] = None) -> None:
         """Purge tasks that are no longer necessary."""
