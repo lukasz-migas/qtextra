@@ -117,3 +117,5 @@ uv.lock
 .claude/
 CLAUDE.md
 reasonix.toml
+# roborev snapshots
+/.roborev/
