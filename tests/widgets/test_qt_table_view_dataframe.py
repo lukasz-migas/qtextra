@@ -62,6 +62,26 @@ def test_dataframe_headers_fill_larger_grid_cells(qtbot: QtBot) -> None:
     assert widget.cornerView.size() == widget.gridLayout.cellRect(0, 0).size()
 
 
+@pytest.mark.parametrize("multi_index", [False, True])
+def test_dataframe_headers_do_not_exceed_their_content(qtbot: QtBot, multi_index: bool) -> None:
+    """The headers must not leave an empty band before the first data row and column."""
+    df = pd.DataFrame(np.ones((4, 4)))
+    if multi_index:
+        df.index = pd.MultiIndex.from_product([["a", "b"], [1, 2]])
+        df.columns = pd.MultiIndex.from_product([["x", "y"], ["p", "q"]])
+    widget = QtDataFrameWidget(None, df)
+    qtbot.addWidget(widget)
+    widget.resize(640, 320)
+    widget.show()
+    qtbot.wait(10)
+
+    # styles can add a couple of pixels for the frame
+    assert widget.indexHeader.width() <= widget.indexHeader.header_extent() + 2
+    assert widget.columnHeader.height() <= widget.columnHeader.header_extent() + 2
+    assert widget.cornerView.width() == widget.indexHeader.width()
+    assert widget.cornerView.height() == widget.columnHeader.height()
+
+
 @pytest.mark.parametrize("layout_margin", [0, 2])
 def test_qt_dataframe_widget_renders_pandas_dataframe_and_keeps_headers_aligned(qtbot, layout_margin: int) -> None:
     df = pd.DataFrame(

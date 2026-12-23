@@ -1783,6 +1783,10 @@ class CornerView(Qw.QTableView):
         """Prefer the extent of the corresponding headers."""
         return self.minimumSize()
 
+    def minimumSizeHint(self) -> Qc.QSize:
+        """Return the header extent, as the default scroll area hint would enlarge the grid cell."""
+        return self.minimumSize()
+
     def __init__(self, parent: QtDataFrameWidget, df):
         super().__init__(parent)
         self.parent = parent
@@ -2282,11 +2286,11 @@ class HeaderView(Qw.QTableView):
         return size
 
     # This is needed because otherwise when the horizontal header is a single row it will add whitespace to be bigger
-    def minimumSizeHint(self):
-        """Minimum size hint."""
+    def minimumSizeHint(self) -> Qc.QSize:
+        """Return the header extent, as the default scroll area hint would enlarge the grid cell."""
         if self.orientation == Qt.Orientation.Horizontal:
-            return Qc.QSize(0, super().minimumSizeHint().height())
-        return Qc.QSize(super().minimumSizeHint().width(), 0)
+            return Qc.QSize(0, self.minimumHeight())
+        return Qc.QSize(self.minimumWidth(), 0)
 
     def _show_context_menu(self, source_column: int, position: Qc.QPoint) -> None:
         """Show the column actions menu."""
