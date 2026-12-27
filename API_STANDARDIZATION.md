@@ -92,15 +92,19 @@ Python hides this warning in applications, so users see nothing. Pytest shows it
 
 With the warning silenced, all five give exactly the same results as before. The line counts only include code that the tests run, so the real number is higher. ionglow does not fail because its filter names `image2image` instead of `ionglow`.
 
-Two ways to fix the three libraries that fail: replace the lines above, or add this as the last entry of `filterwarnings` in their `pyproject.toml` until that is done:
+The old names are replaced in image2image, qtextraplot, napari-imzy, annotine-review, ionglow and autoims, each on a branch `refactor/qtextra-names`. napari-plot and autoims-core do not use any. Those branches need this version of qtextra as the minimum, so merge and release qtextra first.
+
+Until a branch is merged, this last entry of `filterwarnings` in `pyproject.toml` silences the warning:
 
 ```toml
 "ignore:The property:DeprecationWarning",
 ```
 
-With this filter the failing tests of all three pass again, except `test_viewers_do_not_use_deprecated_napari_api` in qtextraplot. It forbids any deprecation warning, so the 4 lines in `qt_view_toolbar.py` (image and line) have to change from `n_items` to `itemCount()`. The new names need this version of qtextra as the minimum.
+With this filter the failing tests of all three pass again, except `test_viewers_do_not_use_deprecated_napari_api` in qtextraplot. It forbids any deprecation warning and only passes on the branch.
 
-autoims and autoims-core turn all warnings into errors too. Their tests were not run.
+autoims and autoims-core turn all warnings into errors too. Without its branch, 31 of the 168 autoims tests that ran fail. autoims-core only calls `qtextra.auto.get_data_for_widgets`, which works as before.
+
+autoims-run and ims-viewer use qtextra too, turn all warnings into errors and still have old names (e.g. `theme_btn.dark`, `play_btn.active`). They are not moved yet, and their tests were not run.
 
 ## 4. Inconsistencies worth knowing about
 
@@ -1309,7 +1313,7 @@ All fixed, each with a test that fails on the old code.
 1. Done: fix the bugs in section 5, with a test for each.
 2. Done: add `QtNamesMixin` and `renamed_property`, with tests.
 3. Done: convert the properties, and move qtextra, its tests, examples and docs to the new names.
-4. Move the downstream libraries off the deprecated properties (3.4).
+4. On branches, not merged: move the downstream libraries off the deprecated properties (3.4). autoims-run and ims-viewer are left.
 5. Convert the methods in small pull requests: buttons and labels, then lists, then tables, then toolbars, then dialogs and queue. Plain aliases, so nothing downstream needs to change.
 6. Remove the old property names in a major release.
 
