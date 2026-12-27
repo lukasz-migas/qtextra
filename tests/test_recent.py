@@ -34,7 +34,7 @@ def test_same_path_is_one_entry(store, other):
     store.add("/data/set", label="Label", kind="project")
     store.add(other)
     (entry,) = store.entries()
-    assert (entry.path, entry.label, entry.kind) == (Path("/data/set"), "Label", "project")
+    assert (entry.path, entry.label, entry.kind) == (Path("/data/set").absolute(), "Label", "project")
 
 
 def test_symlinks_are_kept(store, tmp_path):
@@ -108,7 +108,7 @@ def test_relocate_keeps_details(store):
     store.pin("/old/a")
     assert store.relocate("/old/a", "/new/a.csv")
     (entry,) = store.entries()
-    assert entry.path == Path("/new/a.csv")
+    assert entry.path == Path("/new/a.csv").absolute()
     assert (entry.label, entry.kind, entry.last_opened, entry.pinned) == ("Mine", "file", 5, True)
     assert not store.relocate("/old/a", "/new/b")
     assert not store.relocate("/new/a.csv", "/new/a.csv")
@@ -120,7 +120,7 @@ def test_relocate_onto_listed_path_merges(store):
     store.pin("/new/a")
     assert store.relocate("/old/a", "/new/a")
     (entry,) = store.entries()
-    assert (entry.path, entry.last_opened, entry.pinned) == (Path("/new/a"), 9, True)
+    assert (entry.path, entry.last_opened, entry.pinned) == (Path("/new/a").absolute(), 9, True)
 
 
 def test_two_processes_share_a_file(tmp_path):

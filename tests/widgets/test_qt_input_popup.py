@@ -114,6 +114,16 @@ def test_long_error_grows_once_and_does_not_shrink(parent):
     assert popup.height() == grown
 
 
+def test_height_fits_wrapped_errors_of_any_length(parent):
+    popup = QtInputPopup.text(parent, "Name", validator=lambda value: "word " * int(value or 0))
+    popup.show()
+    for words in range(1, 60):
+        popup.editor.setText(str(words))
+        grown = popup.height()
+        popup.editor.setText("")
+        assert popup.height() == grown, words
+
+
 def test_hide_cancels(parent):
     popup = QtInputPopup.text(parent, "Name")
     events = _record(popup)

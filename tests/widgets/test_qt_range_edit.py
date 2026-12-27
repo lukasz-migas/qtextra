@@ -392,8 +392,10 @@ def test_double_click_resets(make_edit, qtbot):
 
 
 # Wheel ---------------------------------------------------------------------------------------------------------------
-def test_wheel_is_left_to_the_parent_unless_focused(make_edit):
+def test_wheel_is_left_to_the_parent_unless_focused(make_edit, qtbot):
     widget = make_edit(maximum=100, value=(20, 60))
+    widget.activateWindow()
+    qtbot.waitUntil(widget.isActiveWindow)
     track, spin = widget._track, widget._low_spin
     for child, other in ((track, spin), (spin, track)):
         other.setFocus()

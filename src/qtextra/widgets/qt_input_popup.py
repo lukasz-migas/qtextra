@@ -200,7 +200,7 @@ class QtInputPopup(QtFramelessPopup, ty.Generic[Editor]):
             "left": self.show_left_of_widget,
         }
         show = placers[position]
-        self.adjustSize()
+        self._fit_height()
         show(widget, show=False)
         self.move(hp.check_if_outside_for_widget(widget, self.pos(), self.sizeHint().expandedTo(self.size())))
         self.show()
@@ -213,6 +213,11 @@ class QtInputPopup(QtFramelessPopup, ty.Generic[Editor]):
         if isinstance(self.editor, QComboBox):
             return self.editor.currentText()
         return self.editor.value()
+
+    def _fit_height(self) -> None:
+        # adjustSize() measures wrapped text at the width of the size hint, which is not the fixed width
+        self.ensurePolished()
+        self.resize(self.WIDTH, self.layout().totalHeightForWidth(self.WIDTH))
 
     def _validate(self) -> bool:
         """Update the error message and the accept button; return whether the value can be accepted."""
@@ -232,7 +237,7 @@ class QtInputPopup(QtFramelessPopup, ty.Generic[Editor]):
             self.error_label.setMinimumHeight(max(line, needed, self.error_label.minimumHeight()))
             self.editor.setAccessibleDescription(message or "")
             if self.isVisible():
-                self.adjustSize()
+                self._fit_height()
         self.accept_button.setEnabled(valid)
         return valid
 
@@ -265,6 +270,7 @@ class QtInputPopup(QtFramelessPopup, ty.Generic[Editor]):
     def showEvent(self, event: QShowEvent) -> None:
         """Focus the editor and select its existing text for quick replacement."""
         super().showEvent(event)
+        self._fit_height()
         self.editor.setFocus(Qt.FocusReason.PopupFocusReason)
         if isinstance(self.editor, (QAbstractSpinBox, QLineEdit)):
             self.editor.selectAll()

@@ -201,7 +201,7 @@ def test_enter_on_a_button_does_not_open_the_row(qtbot, widget):
 
 
 def test_filter(qtbot, widget, tmp_path):
-    widget.setFilter("CSV b")
+    widget.setFilter("CSV b.c")
     assert names(widget) == ["b.csv"]
     assert widget.search_edit.isVisible()
     assert not widget._pinned_label.isVisible()

@@ -41,8 +41,9 @@ def bar(qtbot: QtBot) -> QtReviewBar:
 
 
 def _show(qtbot: QtBot, widget: QWidget) -> None:
-    with qtbot.waitActive(widget):
-        widget.show()
+    widget.show()
+    widget.activateWindow()
+    qtbot.waitUntil(widget.isActiveWindow)
 
 
 def test_shows_current_item_and_progress(bar):
