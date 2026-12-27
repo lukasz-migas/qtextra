@@ -64,11 +64,11 @@ image_label = hp.make_label(window, alignment=Qt.AlignmentFlag.AlignCenter)
 
 bar = QtReviewBar(window, LABELS, items)
 bar.evt_item_changed.connect(lambda ion: image_label.setPixmap(to_pixmap(images[ion])))
-bar.set_shortcut_scope(window)
+bar.setShortcutScope(window)
 
 # labels from an earlier session
-bar.set_labels({item.item: item.suggestion or "unclear" for item in items[:11]})
-bar.go_to_unreviewed()
+bar.setLabels({item.item: item.suggestion or "unclear" for item in items[:11]})
+bar.goToUnreviewed()
 
 hp.make_v_layout(image_label, bar, stretch_id=0, spacing=8, margin=10, parent=window)
 THEMES.apply(window)

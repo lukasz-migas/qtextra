@@ -191,23 +191,23 @@ class ShortcutSheetController(QObject):
             binding.setWhatsThis("Show keyboard shortcuts")
             binding.setContext(Qt.ShortcutContext.WindowShortcut)
             binding.setAutoRepeat(False)
-            binding.activated.connect(self.show_sheet)
+            binding.activated.connect(self.showSheet)
 
-    def add_entries(self, group: str, entries: Iterable[tuple[str, str]]) -> None:
+    def addEntries(self, group: str, entries: Iterable[tuple[str, str]]) -> None:
         """Add `(keys, description)` pairs for things without an action, e.g. mouse gestures."""
         self._manual.setdefault(group, []).extend(entries)
         if self._sheet is not None and self._sheet.isVisible():
-            self._sheet.show_sheet()
+            self._sheet.showSheet()
 
-    def show_sheet(self) -> None:
+    def showSheet(self) -> None:
         """Create the sheet on demand and show it."""
         if self._sheet is None:
             self._sheet = QtShortcutSheet(self._window)
             self._sheet._manual = self._manual
             self._sheet._toggle_sequence = self._sequence
-        self._sheet.show_sheet()
+        self._sheet.showSheet()
 
-    def as_markdown(self) -> str:
+    def asMarkdown(self) -> str:
         """Return the shortcuts as markdown tables, without creating the sheet."""
         return _to_markdown(_collect(self._window, self._manual, self._sheet))
 
@@ -266,17 +266,17 @@ class QtShortcutSheet(QWidget):
         """Register a window shortcut (e.g. "F1" or "?") and return a controller without creating the sheet."""
         return ShortcutSheetController(window, shortcut)
 
-    def add_entries(self, group: str, entries: Iterable[tuple[str, str]]) -> None:
+    def addEntries(self, group: str, entries: Iterable[tuple[str, str]]) -> None:
         """Add `(keys, description)` pairs for things without an action, e.g. mouse gestures."""
         self._manual.setdefault(group, []).extend(entries)
         if self.isVisible():
-            self.show_sheet()
+            self.showSheet()
 
-    def as_markdown(self) -> str:
+    def asMarkdown(self) -> str:
         """Return the shortcuts as markdown tables, one per group."""
         return _to_markdown(_collect(self._window, self._manual, self))
 
-    def show_sheet(self) -> None:
+    def showSheet(self) -> None:
         """Read the shortcuts again and show the sheet over the window."""
         self._groups = _collect(self._window, self._manual, self)
         self._search.blockSignals(True)

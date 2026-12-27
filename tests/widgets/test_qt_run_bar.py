@@ -39,16 +39,16 @@ def record(signal):
 
 def run(bar, settings=None):
     if settings is not None:
-        bar.set_settings(settings)
+        bar.setSettings(settings)
     assert bar.start()
     assert bar.finish()
 
 
 def test_initial(bar):
-    assert bar.state is RunState.IDLE
-    assert bar.state == "idle"
-    assert bar.status == "Not run yet"
-    assert not bar.stale
+    assert bar.state() is RunState.IDLE
+    assert bar.state() == "idle"
+    assert bar.status() == "Not run yet"
+    assert not bar.isStale()
     assert bar.cancel_btn.isHidden()
     assert bar.progress_bar.isHidden()
     assert bar.details_btn.isHidden()
@@ -58,38 +58,38 @@ def test_button_asks_but_does_not_start(bar):
     seen = record(bar.evt_run)
     bar.run_btn.click()
     assert len(seen) == 1
-    assert bar.state is RunState.IDLE
+    assert bar.state() is RunState.IDLE
 
 
 def test_successful_run(bar, clock):
     states = record(bar.evt_state_changed)
     assert bar.start(100)
-    assert bar.status == "Running... 0 of 100 (0 s)"
+    assert bar.status() == "Running... 0 of 100 (0 s)"
     assert not bar.run_btn.isEnabled()
     assert not bar.cancel_btn.isHidden()
     clock.now += 3.4
-    assert bar.set_progress(40)
-    assert bar.status == "Running... 40 of 100 (3 s)"
+    assert bar.setProgress(40)
+    assert bar.status() == "Running... 40 of 100 (3 s)"
     assert bar.progress_bar.value() == 0.4 * bar.progress_bar.maximum()
     clock.now += 8.6
     assert bar.finish()
-    assert bar.status == "Finished in 12 s"
+    assert bar.status() == "Finished in 12 s"
     assert bar.run_btn.isEnabled()
     assert bar.cancel_btn.isHidden()
     assert states == [RunState.RUNNING, RunState.DONE]
     assert bar.start()
     assert bar.finish("Found 12 peaks")
-    assert bar.status == "Found 12 peaks (0.0 s)"
+    assert bar.status() == "Found 12 peaks (0.0 s)"
 
 
 def test_progress_options(bar):
     bar.start()
     assert bar.progress_bar.maximum() == 0  # busy
-    bar.set_progress(3)
-    assert bar.status == "Running... 3 (0 s)"
-    bar.set_progress(5, 10**12, "Reading")
-    assert bar.status == "Reading 5 of 1,000,000,000,000 (0 s)"
-    bar.set_progress(2 * 10**12)
+    bar.setProgress(3)
+    assert bar.status() == "Running... 3 (0 s)"
+    bar.setProgress(5, 10**12, "Reading")
+    assert bar.status() == "Reading 5 of 1,000,000,000,000 (0 s)"
+    bar.setProgress(2 * 10**12)
     assert bar.progress_bar.value() == bar.progress_bar.maximum()
     bar.finish()
     assert bar.progress_bar.maximum() > 0  # no hidden busy animation
@@ -103,35 +103,35 @@ def test_elapsed_text(bar, clock, seconds, text):
     bar.start()
     clock.now += seconds
     bar.finish()
-    assert bar.status == f"Finished in {text}"
+    assert bar.status() == f"Finished in {text}"
 
 
 def test_timer_updates_and_stops(bar, clock, qtbot):
     bar.start()
     clock.now += 2
-    qtbot.waitUntil(lambda: bar.status == "Running... (2 s)")
+    qtbot.waitUntil(lambda: bar.status() == "Running... (2 s)")
     assert bar._timer.interval() <= 1000
     bar.cancel()
     assert bar._timer.isActive()
     bar.cancelled()
     assert not bar._timer.isActive()
     clock.now += 50
-    assert bar.status == "Cancelled after 2.0 s"
+    assert bar.status() == "Cancelled after 2.0 s"
 
 
 def test_cancel(bar):
     requests, states = record(bar.evt_cancel), record(bar.evt_state_changed)
     bar.start(10)
     bar.cancel_btn.click()
-    assert bar.state is RunState.CANCELLING
-    assert bar.status == "Cancelling..."
+    assert bar.state() is RunState.CANCELLING
+    assert bar.status() == "Cancelling..."
     assert not bar.cancel_btn.isEnabled()
     assert not bar.cancel()
     bar.cancel_btn.click()
     assert len(requests) == 1
     # work that is still arriving does not bring the bar back to running
-    assert bar.set_progress(5)
-    assert bar.status == "Cancelling..."
+    assert bar.setProgress(5)
+    assert bar.status() == "Cancelling..."
     assert bar.cancelled()
     assert states == [RunState.RUNNING, RunState.CANCELLING, RunState.CANCELLED]
     # the next run can be cancelled again
@@ -145,25 +145,25 @@ def test_run_may_end_while_cancelling(bar, end, state):
     bar.start()
     bar.cancel()
     assert getattr(bar, end)(*(["no"] if end == "fail" else []))
-    assert bar.state is state
+    assert bar.state() is state
 
 
 def test_illegal_calls_change_nothing(bar):
     def try_all():
-        return [bar.set_progress(1), bar.finish(), bar.fail("no"), bar.cancel(), bar.cancelled()]
+        return [bar.setProgress(1), bar.finish(), bar.fail("no"), bar.cancel(), bar.cancelled()]
 
     run(bar)
-    status = bar.status
+    status = bar.status()
     states, requests = record(bar.evt_state_changed), record(bar.evt_cancel)
     assert try_all() == [False] * 5
-    assert (bar.state, bar.status) == (RunState.DONE, status)
+    assert (bar.state(), bar.status()) == (RunState.DONE, status)
     assert states == requests == []
 
     bar.start(10)
     seen = record(bar.evt_state_changed)
     assert not bar.start(99)
     assert not bar.reset()
-    assert bar.status == "Running... 0 of 10 (0 s)"
+    assert bar.status() == "Running... 0 of 10 (0 s)"
     assert seen == []
 
 
@@ -171,45 +171,45 @@ def test_cancelled_in_slot_of_cancel(bar):
     bar.evt_cancel.connect(bar.cancelled)
     bar.start()
     bar.cancel_btn.click()
-    assert bar.state is RunState.CANCELLED
+    assert bar.state() is RunState.CANCELLED
 
 
 def test_stale_names_settings_and_reverts(bar):
     seen = record(bar.evt_stale_changed)
-    bar.set_settings({"tolerance": 5, "method": "a"})
-    bar.set_settings({"tolerance": 6, "method": "a"})
-    assert not bar.stale  # nothing to be out of date yet
+    bar.setSettings({"tolerance": 5, "method": "a"})
+    bar.setSettings({"tolerance": 6, "method": "a"})
+    assert not bar.isStale()  # nothing to be out of date yet
     run(bar)
     assert bar.run_btn.text() == "Run"
-    bar.set_settings({"tolerance": 7, "method": "b"})
-    assert bar.stale
-    assert bar.status == "Settings changed since the last run: tolerance, method"
+    bar.setSettings({"tolerance": 7, "method": "b"})
+    assert bar.isStale()
+    assert bar.status() == "Settings changed since the last run: tolerance, method"
     assert bar.run_btn.text() == "Run again"
     assert bar.run_btn.property("stale")
-    bar.set_settings({"tolerance": 7, "method": "a"})
-    assert bar.status == "Settings changed since the last run: tolerance"
-    bar.set_settings({"tolerance": 6, "method": "a"})
-    assert not bar.stale
-    assert bar.status == "Finished in 0.0 s"
+    bar.setSettings({"tolerance": 7, "method": "a"})
+    assert bar.status() == "Settings changed since the last run: tolerance"
+    bar.setSettings({"tolerance": 6, "method": "a"})
+    assert not bar.isStale()
+    assert bar.status() == "Finished in 0.0 s"
     assert bar.run_btn.text() == "Run"
     assert seen == [True, False]
 
 
 def test_added_and_removed_settings(bar):
     run(bar, {"a": 1, "b": 2})
-    bar.set_settings({"b": 2, "c": 3})
-    assert bar.status == "Settings changed since the last run: c, a"
+    bar.setSettings({"b": 2, "c": 3})
+    assert bar.status() == "Settings changed since the last run: c, a"
 
 
 def test_change_during_run_is_seen_at_the_end(bar):
     seen = record(bar.evt_stale_changed)
-    bar.set_settings({"a": 1})
+    bar.setSettings({"a": 1})
     bar.start()
-    bar.set_settings({"a": 2})
-    assert not bar.stale
+    bar.setSettings({"a": 2})
+    assert not bar.isStale()
     assert seen == []
     bar.finish()
-    assert bar.stale
+    assert bar.isStale()
     assert seen == [True]
 
 
@@ -234,8 +234,8 @@ def test_change_during_run_is_seen_at_the_end(bar):
 )
 def test_comparison(bar, before, after, same):
     run(bar, {"value": before})
-    bar.set_settings({"value": after})
-    assert bar.stale is not same
+    bar.setSettings({"value": after})
+    assert bar.isStale() is not same
 
 
 def test_uncomparable_values_count_as_changed(bar):
@@ -246,8 +246,8 @@ def test_uncomparable_values_count_as_changed(bar):
         __hash__ = None
 
     run(bar, {"value": Odd()})
-    bar.set_settings({"value": Odd()})
-    assert bar.stale
+    bar.setSettings({"value": Odd()})
+    assert bar.isStale()
 
 
 def test_in_place_edits_are_noticed(bar):
@@ -255,53 +255,53 @@ def test_in_place_edits_are_noticed(bar):
     run(bar, settings)
     settings["array"][0] = 1
     settings["items"].append(2)
-    assert not bar.stale
-    bar.set_settings(settings)
-    assert bar.status == "Settings changed since the last run: array, items"
+    assert not bar.isStale()
+    bar.setSettings(settings)
+    assert bar.status() == "Settings changed since the last run: array, items"
 
 
 def test_failed_rerun_keeps_result_stale(bar):
     run(bar, {"a": 1})
-    bar.set_settings({"a": 2})
+    bar.setSettings({"a": 2})
     seen = record(bar.evt_stale_changed)
     bar.start()
     assert bar.run_btn.text() == "Run"
     bar.fail("Broken")
-    assert bar.stale
+    assert bar.isStale()
     bar.start()
     bar.cancelled()
-    assert bar.stale
-    assert bar.status.endswith("The result shown is out of date.")
+    assert bar.isStale()
+    assert bar.status().endswith("The result shown is out of date.")
     assert seen == []
     run(bar)
     assert seen == [False]
 
 
 def test_mark_stale(bar):
-    bar.mark_stale("new dataset")
-    assert not bar.stale
+    bar.markStale("new dataset")
+    assert not bar.isStale()
     run(bar, {"a": 1})
-    assert not bar.stale
-    bar.mark_stale("new dataset")
-    bar.mark_stale("new dataset")
-    assert bar.status == "Out of date since the last run: new dataset"
-    bar.set_settings({"a": 2})
-    assert bar.status == "Out of date since the last run: new dataset, a"
-    bar.set_settings({"a": 1})
-    assert bar.stale  # reverting the settings does not bring the dataset back
+    assert not bar.isStale()
+    bar.markStale("new dataset")
+    bar.markStale("new dataset")
+    assert bar.status() == "Out of date since the last run: new dataset"
+    bar.setSettings({"a": 2})
+    assert bar.status() == "Out of date since the last run: new dataset, a"
+    bar.setSettings({"a": 1})
+    assert bar.isStale()  # reverting the settings does not bring the dataset back
     run(bar)
-    assert not bar.stale
-    bar.mark_stale()
-    assert bar.status == "Out of date since the last run"
+    assert not bar.isStale()
+    bar.markStale()
+    assert bar.status() == "Out of date since the last run"
 
 
 def test_mark_stale_during_run(bar):
     run(bar)
-    bar.mark_stale("before")
+    bar.markStale("before")
     bar.start()
-    bar.mark_stale("during")
+    bar.markStale("during")
     bar.finish()
-    assert bar.status == "Out of date since the last run: during"
+    assert bar.status() == "Out of date since the last run: during"
 
 
 def read_file():
@@ -310,14 +310,14 @@ def read_file():
 
 def test_failure_details(bar, qtbot):
     bar.show()
-    assert bar.show_details() is None
+    assert bar.showDetails() is None
     with pytest.raises(ValueError, match="Bad file") as info:
         read_file()
     bar.start()
     bar.fail(info.value)
-    assert bar.status == "Failed: Bad file"
+    assert bar.status() == "Failed: Bad file"
     assert not bar.details_btn.isHidden()
-    dialog = bar.show_details()
+    dialog = bar.showDetails()
     text = dialog.findChild(QTextEdit).toPlainText()
     assert "Traceback" in text
     assert "second line" in text
@@ -342,15 +342,15 @@ def test_failure_details(bar, qtbot):
 def test_failure_text(bar, error, status):
     bar.start()
     bar.fail(error)
-    assert bar.status == status
+    assert bar.status() == status
 
 
 def test_reset(bar):
     run(bar, {"a": 1})
-    bar.set_settings({"a": 2})
+    bar.setSettings({"a": 2})
     stale, states = record(bar.evt_stale_changed), record(bar.evt_state_changed)
     assert bar.reset()
-    assert bar.status == "Not run yet"
+    assert bar.status() == "Not run yet"
     assert stale == [False]
     assert states == [RunState.IDLE]
     assert bar.reset()
@@ -408,7 +408,7 @@ def test_height_is_the_same_in_all_states(bar, qtbot):
         heights.append((bar.sizeHint().height(), bar.status_label.y()))
 
     measure()
-    bar.set_settings({"a": 1})
+    bar.setSettings({"a": 1})
     bar.start(10)
     measure()
     bar.cancel()
@@ -420,7 +420,7 @@ def test_height_is_the_same_in_all_states(bar, qtbot):
     measure()
     run(bar)
     measure()
-    bar.set_settings({"a": 2})
+    bar.setSettings({"a": 2})
     measure()
     assert len(set(heights)) == 1, heights
 

@@ -214,17 +214,15 @@ class QtPresetBar(QWidget):
         self.reload()
 
     # Public API ------------------------------------------------------------------------------------------------------
-    @property
     def store(self) -> PresetStore:
         """Store with the presets."""
         return self._store
 
-    @property
     def preset(self) -> Preset | None:
         """Selected preset, or None."""
         return self._store.get(self._key) if self._key is not None and self._key in self._store else None
 
-    def set_preset(self, key: str | None) -> None:
+    def setPreset(self, key: str | None) -> None:
         """Select a preset and set its values, or clear the selection with None and leave the values alone.
 
         Raises ``KeyError`` when the store has no such preset. Selecting the current preset again sets its values again.
@@ -253,11 +251,10 @@ class QtPresetBar(QWidget):
 
     def revert(self) -> None:
         """Set the values of the selected preset again, dropping the changes made since."""
-        if self.is_modified:
-            self.set_preset(self._key)
+        if self.isModified():
+            self.setPreset(self._key)
 
-    @property
-    def is_modified(self) -> bool:
+    def isModified(self) -> bool:
         """Whether the current values differ from the selected preset."""
         return bool(self._changes)
 
@@ -265,12 +262,11 @@ class QtPresetBar(QWidget):
         """Return ``{key: (preset value, current value)}`` for the changed parameters."""
         return dict(self._changes)
 
-    @property
     def mode(self) -> PresetMode:
         """Current mode, "basic" or "advanced"."""
         return self._mode
 
-    def set_mode(self, mode: PresetMode) -> None:
+    def setMode(self, mode: PresetMode) -> None:
         """Change the mode and emit ``evt_mode_changed`` when it differs from the current one."""
         _check_mode(mode)
         if mode == self._mode:
@@ -304,13 +300,13 @@ class QtPresetBar(QWidget):
         """Compare the current values with the preset. Call this whenever a parameter changes."""
         if self._applying:
             return
-        was_modified = self.is_modified
-        preset = self.preset
+        was_modified = self.isModified()
+        preset = self.preset()
         expected = {**preset.values, **self._rounded} if preset is not None else {}
         self._changes = diff_values(expected, self._current_values())
         self._update_view()
-        if was_modified != self.is_modified:
-            self.evt_modified_changed.emit(self.is_modified)
+        if was_modified != self.isModified():
+            self.evt_modified_changed.emit(self.isModified())
 
     def reload(self) -> None:
         """List the presets again, e.g. after the store was changed elsewhere."""
@@ -322,14 +318,14 @@ class QtPresetBar(QWidget):
 
     def save(self) -> None:
         """Store the current values in the selected user preset. A partial preset keeps the parameters it has."""
-        preset = self.preset
+        preset = self.preset()
         if preset is None:
             raise PresetError("Select a preset first.")
         current = self._current_values()
         self._store.update(preset.key, {name: current.get(name, value) for name, value in preset.values.items()})
         self._select(preset.key)
 
-    def save_as(self, name: str, description: str = "") -> Preset:
+    def saveAs(self, name: str, description: str = "") -> Preset:
         """Store the current values as a new user preset and select it."""
         preset = self._store.add(name, self._current_values(), description)
         self._key, self._rounded = preset.key, {}
@@ -383,7 +379,7 @@ class QtPresetBar(QWidget):
         self.menu.popup(self.menu_btn.mapToGlobal(self.menu_btn.rect().bottomLeft()))
 
     def _update_view(self) -> None:
-        preset, modified = self.preset, self.is_modified
+        preset, modified = self.preset(), self.isModified()
         for index in range(self.preset_combo.count()):
             key = self.preset_combo.itemData(index, _KEY_ROLE)
             if key is not None:
@@ -422,12 +418,12 @@ class QtPresetBar(QWidget):
         return "<br>".join(lines)
 
     def _on_mode_clicked(self) -> None:
-        self.set_mode("advanced" if self.mode_toggle.currentValue() == _MODES["advanced"] else "basic")
+        self.setMode("advanced" if self.mode_toggle.currentValue() == _MODES["advanced"] else "basic")
 
     def _on_activated(self, index: int) -> None:
         key = self.preset_combo.itemData(index, _KEY_ROLE)
         if key is not None and key != self._key:
-            self.set_preset(key)
+            self.setPreset(key)
 
     def _attempt(self, func: Callable[..., ty.Any], *args: ty.Any) -> ty.Any:
         """Run a change of the store and tell the user when it fails."""
@@ -450,16 +446,16 @@ class QtPresetBar(QWidget):
     def _on_save_as(self) -> None:
         answer = self._ask_name("Save preset", "Save")
         if answer is not None:
-            self._attempt(self.save_as, *answer)
+            self._attempt(self.saveAs, *answer)
 
     def _on_rename(self) -> None:
-        preset = self.preset
+        preset = self.preset()
         answer = self._ask_name("Rename preset", "Rename", preset) if preset is not None else None
         if answer is not None and self._attempt(self._store.rename, preset.key, *answer) is not None:
             self._update_view()
 
     def _on_delete(self) -> None:
-        preset = self.preset
+        preset = self.preset()
         if preset is None or not hp.confirm(
             self, f"Delete the preset '{escape(preset.label)}'? The current values stay as they are.", "Delete preset"
         ):
@@ -477,8 +473,9 @@ class QtPresetBar(QWidget):
         self._set_description(f"Imported {names}." if added else "The file contains no presets.")
 
     def _on_export(self) -> None:
-        if self.preset is not None:
-            self._export(f"{self.preset.key}.json", [self.preset.key])
+        preset = self.preset()
+        if preset is not None:
+            self._export(f"{preset.key}.json", [preset.key])
 
     def _on_export_all(self) -> None:
         self._export("presets.json", None)

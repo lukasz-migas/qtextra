@@ -93,10 +93,10 @@ class QtRunBar(QWidget):
     """Run button, cancel button, progress bar and a one-line status.
 
     The widget runs nothing itself. Start the work when `evt_run` is emitted and report back with :meth:`start`,
-    :meth:`set_progress`, and one of :meth:`finish`, :meth:`fail` or :meth:`cancelled`. A call that makes no sense in
+    :meth:`setProgress`, and one of :meth:`finish`, :meth:`fail` or :meth:`cancelled`. A call that makes no sense in
     the current state (e.g. :meth:`finish` while idle) changes nothing, emits nothing and returns False.
 
-    Pass the current parameters to :meth:`set_settings` whenever they change. The bar compares them with those of the
+    Pass the current parameters to :meth:`setSettings` whenever they change. The bar compares them with those of the
     last successful run and says which ones differ.
 
     Parameters
@@ -173,7 +173,7 @@ class QtRunBar(QWidget):
             self,
             "Details",
             tooltip="Show the full error message",
-            func=self.show_details,
+            func=self.showDetails,
             object_name="run_bar_details",
         )
         self.details_btn.setAutoDefault(False)
@@ -203,22 +203,19 @@ class QtRunBar(QWidget):
         self._refresh()
 
     # Public API ------------------------------------------------------------------------------------------------------
-    @property
     def state(self) -> RunState:
         """Current state of the run."""
         return self._state
 
-    @property
-    def stale(self) -> bool:
+    def isStale(self) -> bool:
         """Whether the result of the last successful run is out of date. Always False before the first one."""
         return self._result_settings is not None and bool(self._changed or self._reasons)
 
-    @property
     def status(self) -> str:
         """Text of the status line."""
         return self.status_label.text()
 
-    def set_settings(self, settings: Mapping[str, ty.Any]) -> None:
+    def setSettings(self, settings: Mapping[str, ty.Any]) -> None:
         """Set the current settings, as a mapping of display name to value.
 
         Call it once before the first run and again after every change, also while a run is in progress. Containers
@@ -227,7 +224,7 @@ class QtRunBar(QWidget):
         self._settings = _snapshot(settings)
         self._update_stale()
 
-    def mark_stale(self, reason: str = "") -> None:
+    def markStale(self, reason: str = "") -> None:
         """Mark the result as out of date for a reason other than the settings, e.g. ``"new dataset"``.
 
         The mark stays until a run that was started afterwards succeeds. It has no effect before the first run.
@@ -254,7 +251,7 @@ class QtRunBar(QWidget):
         self._set_state(RunState.RUNNING)
         return True
 
-    def set_progress(self, value: int, maximum: int | None = None, message: str | None = None) -> bool:
+    def setProgress(self, value: int, maximum: int | None = None, message: str | None = None) -> bool:
         """Update the progress of the current run.
 
         Parameters
@@ -328,7 +325,7 @@ class QtRunBar(QWidget):
         self._set_state(RunState.IDLE)
         return True
 
-    def show_details(self) -> QDialog | None:
+    def showDetails(self) -> QDialog | None:
         """Show the full error of a failed run, with a button to copy it."""
         if self._state is not RunState.FAILED:
             return None
@@ -382,7 +379,7 @@ class QtRunBar(QWidget):
 
     def _emit_stale(self) -> None:
         # a slot of evt_state_changed may already have changed the state again, so compare with what was last sent
-        stale = self.stale
+        stale = self.isStale()
         if stale != self._emitted_stale:
             self._emitted_stale = stale
             self.evt_stale_changed.emit(stale)
@@ -402,7 +399,7 @@ class QtRunBar(QWidget):
             targets = {RunState.RUNNING: self.cancel_btn, RunState.CANCELLING: self}
             targets.get(self._state, self.run_btn).setFocus()
 
-        invite = self.stale and not active
+        invite = self.isStale() and not active
         self.run_btn.setText(self._rerun_text if invite else self._text)
         self.run_btn.setAccessibleName(self.run_btn.text())
         if self.run_btn.property("stale") != invite:
@@ -453,10 +450,10 @@ class QtRunBar(QWidget):
             return "error", "error", f"Failed: {self._error}"
         elapsed = _format_elapsed(self._elapsed)
         if self._state is RunState.CANCELLED:
-            suffix = ". The result shown is out of date." if self.stale else ""
+            suffix = ". The result shown is out of date." if self.isStale() else ""
             return "cancel", "icon", f"Cancelled after {elapsed}{suffix}"
         if self._state is RunState.DONE:
-            if self.stale:
+            if self.isStale():
                 return "retry", "info", self._get_stale_text()
             return "success", "success", f"{self._message} ({elapsed})" if self._message else f"Finished in {elapsed}"
         return "mdi6.circle-outline", "icon", "Not run yet"

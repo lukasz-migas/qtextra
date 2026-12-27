@@ -43,14 +43,14 @@ def test_values_and_ranges_emit_once_and_clamp(qtbot: QtBot) -> None:
     bar, _ = _bar(qtbot)
     events = _events(bar)
 
-    bar.set_value(4)
-    bar.set_value(4)
-    bar.set_range(6, 2)
-    bar.set_range(2, 6)
-    bar.set_value(9)
-    bar.set_value(-3)
-    bar.set_range(4, 8)
-    bar.reset_range()
+    bar.setValue(4)
+    bar.setValue(4)
+    bar.setRange(6, 2)
+    bar.setRange(2, 6)
+    bar.setValue(9)
+    bar.setValue(-3)
+    bar.setRange(4, 8)
+    bar.resetRange()
 
     assert events["frame"] == [4, 6, 2, 4]
     assert events["range"] == [(2, 6), (4, 8), (0, 9)]
@@ -58,19 +58,19 @@ def test_values_and_ranges_emit_once_and_clamp(qtbot: QtBot) -> None:
 
 def test_set_frames_resets_range_keeps_frame_and_updates_labels(qtbot: QtBot) -> None:
     bar, _ = _bar(qtbot)
-    bar.set_value(8)
-    bar.set_range(5, 9)
+    bar.setValue(8)
+    bar.setRange(5, 9)
     events = _events(bar)
 
-    bar.set_frames(6, labels=lambda i: f"section {i}")
+    bar.setFrames(6, labels=lambda i: f"section {i}")
 
-    assert bar.range == (0, 5)
-    assert bar.value == 5
+    assert bar.range() == (0, 5)
+    assert bar.value() == 5
     assert events == {"frame": [5], "playing": [], "range": [(0, 5)]}
     assert bar._label.text() == "section 5"
     with pytest.raises(ValueError, match="Expected 3 labels"):
-        bar.set_frames(3, labels=["a"])
-    bar.set_frames(3, labels=["a", "b", "c"])
+        bar.setFrames(3, labels=["a"])
+    bar.setFrames(3, labels=["a", "b", "c"])
     assert bar._label.text() == "c"
 
 
@@ -81,14 +81,14 @@ def test_too_few_frames_disable_the_controls(qtbot: QtBot, n_frames: int) -> Non
     assert not any(widget.isEnabled() for widget in bar._controls)
     bar.play()
     bar.step(1)
-    assert not bar.is_playing
-    assert bar.value == 0
+    assert not bar.isPlaying()
+    assert bar.value() == 0
 
-    bar.set_frames(5)
+    bar.setFrames(5)
     assert all(widget.isEnabled() for widget in bar._controls)
     bar.play()
-    bar.set_frames(n_frames)
-    assert not bar.is_playing
+    bar.setFrames(n_frames)
+    assert not bar.isPlaying()
 
 
 def test_playback_keeps_speed_and_skips_late_frames(qtbot: QtBot) -> None:
@@ -125,21 +125,21 @@ def test_slow_slot_does_not_queue_frames(qtbot: QtBot) -> None:
 
 def test_once_stops_at_the_end_and_restarts_from_the_range_start(qtbot: QtBot) -> None:
     bar, clock = _bar(qtbot)
-    bar.set_loop_mode("once")
-    bar.set_range(2, 5)
+    bar.setLoopMode("once")
+    bar.setRange(2, 5)
     events = _events(bar)
 
     bar.play()
     _tick(bar, clock, 1.0)
 
-    assert bar.value == 5
-    assert not bar.is_playing
+    assert bar.value() == 5
+    assert not bar.isPlaying()
     assert not bar._timer.isActive()
     assert events["playing"] == [True, False]
 
     bar.play()
-    assert bar.value == 2
-    assert bar.is_playing
+    assert bar.value() == 2
+    assert bar.isPlaying()
     assert events["frame"] == [5, 2]
 
 
@@ -149,8 +149,8 @@ def test_once_stops_at_the_end_and_restarts_from_the_range_start(qtbot: QtBot) -
 )
 def test_loop_and_bounce_stay_in_the_range(qtbot: QtBot, mode: str, expected: list[int]) -> None:
     bar, clock = _bar(qtbot)
-    bar.set_range(2, 4)
-    bar.set_loop_mode(mode)  # type: ignore[arg-type]
+    bar.setRange(2, 4)
+    bar.setLoopMode(mode)  # type: ignore[arg-type]
     bar.play()
     events = _events(bar)
 
@@ -162,24 +162,24 @@ def test_loop_and_bounce_stay_in_the_range(qtbot: QtBot, mode: str, expected: li
 
 def test_bounce_after_skipped_frames(qtbot: QtBot) -> None:
     bar, clock = _bar(qtbot, 5)
-    bar.set_loop_mode("bounce")
+    bar.setLoopMode("bounce")
     bar.play()
 
     _tick(bar, clock, 0.6)  # 0 1 2 3 4 3 [2]
-    assert bar.value == 2
+    assert bar.value() == 2
     _tick(bar, clock, 0.1)
-    assert bar.value == 1
+    assert bar.value() == 1
 
 
 def test_single_frame_range_does_not_play(qtbot: QtBot) -> None:
     bar, _ = _bar(qtbot)
     bar.play()
-    bar.set_range(3, 3)
+    bar.setRange(3, 3)
 
-    assert not bar.is_playing
+    assert not bar.isPlaying()
     assert not bar._play_btn.isEnabled()
     bar.play()
-    assert not bar.is_playing
+    assert not bar.isPlaying()
 
 
 def test_real_timer_advances(qtbot: QtBot) -> None:
@@ -198,34 +198,34 @@ def test_hiding_or_closing_pauses(qtbot: QtBot, method: str) -> None:
 
     getattr(bar, method)()
 
-    assert not bar.is_playing
+    assert not bar.isPlaying()
     assert not bar._timer.isActive()
 
 
 def test_buttons(qtbot: QtBot) -> None:
     bar, _ = _bar(qtbot)
-    bar.set_range(2, 7)
+    bar.setRange(2, 7)
     left = Qt.MouseButton.LeftButton
 
     qtbot.mouseClick(bar._end_btn, left)
-    assert bar.value == 7
+    assert bar.value() == 7
     qtbot.mouseClick(bar._back_btn, left)
-    assert bar.value == 6
+    assert bar.value() == 6
     qtbot.mouseClick(bar._forward_btn, left)
     qtbot.mouseClick(bar._forward_btn, left)
-    assert bar.value == 7
+    assert bar.value() == 7
     qtbot.mouseClick(bar._start_btn, left)
-    assert bar.value == 2
+    assert bar.value() == 2
     qtbot.mouseClick(bar._play_btn, left)
-    assert bar.is_playing
+    assert bar.isPlaying()
     assert bar._play_btn.toolTip() == "Pause (Space)"
     qtbot.mouseClick(bar._play_btn, left)
-    assert not bar.is_playing
+    assert not bar.isPlaying()
 
     modes = []
     for _ in range(3):
         qtbot.mouseClick(bar._loop_btn, left)
-        modes.append(bar.loop_mode)
+        modes.append(bar.loopMode())
     assert modes == ["bounce", "once", "loop"]
 
 
@@ -235,15 +235,15 @@ def test_speed(qtbot: QtBot) -> None:
     bar.play()
 
     bar._fps_combo.setCurrentIndex(bar._fps_combo.findText("2 fps"))
-    assert bar.fps == 2
+    assert bar.fps() == 2
     assert bar._timer.interval() == 500
-    bar.set_fps(15)
+    bar.setFps(15)
     assert bar._fps_combo.currentText() == "15 fps"
     assert [bar._fps_combo.itemData(i) for i in range(bar._fps_combo.count())] == [1, 2, 5, 10, 15, 20, 30]
     with pytest.raises(ValueError, match="positive"):
-        bar.set_fps(0)
+        bar.setFps(0)
     with pytest.raises(ValueError, match="Unknown loop mode"):
-        bar.set_loop_mode("forever")  # type: ignore[arg-type]
+        bar.setLoopMode("forever")  # type: ignore[arg-type]
 
 
 def test_keyboard(qtbot: QtBot) -> None:
@@ -257,30 +257,30 @@ def test_keyboard(qtbot: QtBot) -> None:
 
     qtbot.keyClick(track, Qt.Key.Key_Right)
     qtbot.keyClick(track, Qt.Key.Key_Right, shift)
-    assert bar.value == 11
+    assert bar.value() == 11
     qtbot.keyClick(track, Qt.Key.Key_BracketLeft)
     qtbot.keyClick(track, Qt.Key.Key_Right, shift)
     qtbot.keyClick(track, Qt.Key.Key_BracketRight)
-    assert bar.range == (11, 21)
+    assert bar.range() == (11, 21)
     qtbot.keyClick(track, Qt.Key.Key_Home)
-    assert bar.value == 11
+    assert bar.value() == 11
     qtbot.keyClick(track, Qt.Key.Key_Left)
-    assert bar.value == 11
+    assert bar.value() == 11
     qtbot.keyClick(track, Qt.Key.Key_End)
-    assert bar.value == 21
+    assert bar.value() == 21
     qtbot.keyClick(track, Qt.Key.Key_Backslash)
-    assert bar.range == (0, 39)
+    assert bar.range() == (0, 39)
     qtbot.keyClick(track, Qt.Key.Key_Space)
-    assert bar.is_playing
+    assert bar.isPlaying()
     qtbot.keyClick(track, Qt.Key.Key_Space)
-    assert not bar.is_playing
+    assert not bar.isPlaying()
 
     # arrows step from a focused button as well, Space presses it
     qtbot.keyClick(bar._end_btn, Qt.Key.Key_Left)
-    assert bar.value == 20
+    assert bar.value() == 20
     qtbot.keyClick(bar._end_btn, Qt.Key.Key_Space)
-    assert bar.value == 39
-    assert not bar.is_playing
+    assert bar.value() == 39
+    assert not bar.isPlaying()
 
 
 def test_mouse_scrubs_and_drags_the_range(qtbot: QtBot) -> None:
@@ -300,26 +300,26 @@ def test_mouse_scrubs_and_drags_the_range(qtbot: QtBot) -> None:
 
     grip = track.HEIGHT - 4
     _drag(_at(0, grip), _at(3, grip))
-    assert bar.range == (3, 10)
-    assert bar.value == 3
+    assert bar.range() == (3, 10)
+    assert bar.value() == 3
     _drag(_at(10, grip), _at(7, grip))
-    assert bar.range == (3, 7)
+    assert bar.range() == (3, 7)
 
     _drag(_at(4), _at(9))  # scrubbing past the range is clamped to it
-    assert bar.value == 7
+    assert bar.value() == 7
     _drag(_at(5), _at(0))
-    assert bar.value == 3
-    assert bar.range == (3, 7)
+    assert bar.value() == 3
+    assert bar.range() == (3, 7)
 
     qtbot.mouseDClick(track, left, pos=_at(5))
-    assert bar.range == (0, 10)
+    assert bar.range() == (0, 10)
 
 
 def test_coincident_markers_follow_the_drag_direction(qtbot: QtBot) -> None:
     bar, _ = _bar(qtbot, 11)
     bar.resize(700, bar.sizeHint().height())
     bar.show()
-    bar.set_range(10, 10)
+    bar.setRange(10, 10)
     track = bar._track
     grip = QPoint(round(track.x_at(10)), track.HEIGHT - 4)
 
@@ -327,7 +327,7 @@ def test_coincident_markers_follow_the_drag_direction(qtbot: QtBot) -> None:
     qtbot.mouseMove(track, QPoint(round(track.x_at(6)), grip.y()))
     qtbot.mouseRelease(track, Qt.MouseButton.LeftButton)
 
-    assert bar.range == (6, 10)
+    assert bar.range() == (6, 10)
 
 
 def test_fits_a_narrow_panel(qtbot: QtBot) -> None:

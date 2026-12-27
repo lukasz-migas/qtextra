@@ -27,7 +27,7 @@ store = PresetStore(builtins, path=config_dir / "peak_presets.json")
 
 bar = QtPresetBar(parent, store)
 bar.bind({"tolerance": tolerance_spin, "smooth": smooth_check})
-bar.set_preset("fast")
+bar.setPreset("fast")
 bar.evt_preset_applied.connect(lambda preset: recompute())
 ```
 

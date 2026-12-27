@@ -21,18 +21,18 @@ bar.evt_run.connect(start_worker)
 bar.evt_cancel.connect(stop_worker)
 
 # whenever a setting changes, and once at the start
-bar.set_settings({"method": "Centroid", "tolerance": 5.0})
+bar.setSettings({"method": "Centroid", "tolerance": 5.0})
 
 # from the worker's callbacks, in the GUI thread
 bar.start(maximum=100)
-bar.set_progress(40)
+bar.setProgress(40)
 bar.finish()  # or bar.fail(exception), or bar.cancelled()
 ```
 
 ## Notes
 
 - The bar runs nothing itself. It emits `evt_run` and `evt_cancel`, and shows what you report back.
-- `start()` remembers the settings. The result is out of date (`stale`) while the current settings
+- `start()` remembers the settings. The result is out of date (`isStale()`) while the current settings
   differ from those of the last successful run, and valid again when the user sets them back.
 - A change made during a run is reported once the run finishes.
 - A run that fails or is cancelled does not replace the result, so the bar keeps comparing with the
@@ -40,7 +40,7 @@ bar.finish()  # or bar.fail(exception), or bar.cancelled()
 - Settings are compared by value, including numpy arrays, NaN and float rounding. Values that cannot
   be compared count as changed. Only containers and arrays are copied, so pass a copy of any other
   object that you edit in place.
-- Use `mark_stale("new dataset")` for changes that are not settings. The mark stays until a run
+- Use `markStale("new dataset")` for changes that are not settings. The mark stays until a run
   started afterwards succeeds.
 - Cancel changes the state to "cancelling" and emits `evt_cancel` once. Call `cancelled()` when the
   work has stopped. `finish()` and `fail()` are also accepted, in case the work ended first.

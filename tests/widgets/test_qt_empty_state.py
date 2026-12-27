@@ -45,16 +45,16 @@ def _states(panel: QtEmptyState) -> list[str]:
 def test_states_emit_once_per_change(window):
     panel = QtEmptyState(window)
     states = _states(panel)
-    assert panel.state == "hidden"
+    assert panel.state() == "hidden"
     assert not panel.isVisible()
 
-    panel.set_empty("No results")
-    panel.set_empty("Still no results")
+    panel.setEmpty("No results")
+    panel.setEmpty("Still no results")
     assert panel._title.text() == "Still no results"
     assert panel.isVisible()
-    panel.set_loading()
-    panel.set_no_matches()
-    panel.set_error("Failed", "Try later.")
+    panel.setLoading()
+    panel.setNoMatches()
+    panel.setError("Failed", "Try later.")
     assert panel.accessibleName() == "Failed"
     assert panel.accessibleDescription() == "Try later."
     panel.clear()
@@ -66,7 +66,7 @@ def test_states_emit_once_per_change(window):
 
 def test_parentless_panel_opens_no_window_and_shows_in_layout(qtbot):
     panel = QtEmptyState()
-    panel.set_empty("No results")
+    panel.setEmpty("No results")
     assert not panel.isVisible()
 
     host = QWidget()
@@ -89,7 +89,7 @@ def test_actions_and_keyboard(window, qtbot):
     panel = QtEmptyState(window)
     panel.resize(400, 300)
     calls: list[str] = []
-    panel.set_error("Failed", action=("Try again", lambda: calls.append("retry")))
+    panel.setError("Failed", action=("Try again", lambda: calls.append("retry")))
     primary, secondary = panel._buttons
     assert primary.accessibleName() == "Try again"
     assert primary.focusPolicy() & Qt.FocusPolicy.TabFocus
@@ -99,7 +99,7 @@ def test_actions_and_keyboard(window, qtbot):
     qtbot.keyClick(primary, Qt.Key.Key_Space)
     assert calls == ["retry"]
 
-    panel.set_empty("Empty", action=("A", lambda: calls.append("a")), secondary_action=("B", lambda: calls.append("b")))
+    panel.setEmpty("Empty", action=("A", lambda: calls.append("a")), secondary_action=("B", lambda: calls.append("b")))
     primary.click()
     secondary.click()
     assert calls == ["retry", "a", "b"]
@@ -107,16 +107,16 @@ def test_actions_and_keyboard(window, qtbot):
 
 def test_action_may_change_the_state(window):
     panel = QtEmptyState(window)
-    panel.set_error("Failed", action=("Try again", panel.set_loading))
+    panel.setError("Failed", action=("Try again", panel.setLoading))
     panel._buttons[0].click()
-    assert panel.state == "loading"
+    assert panel.state() == "loading"
 
 
 def test_details_popup_copies_text(window):
     panel = QtEmptyState(window)
-    assert panel.show_details() is None
-    panel.set_error("Failed", details="Traceback <boom>")
-    popup = panel.show_details()
+    assert panel.showDetails() is None
+    panel.setError("Failed", details="Traceback <boom>")
+    popup = panel.showDetails()
     assert popup.text_edit.toPlainText() == "Traceback <boom>"
     assert popup.text_edit.isReadOnly()
     popup.copy_button.click()
@@ -129,19 +129,19 @@ def test_details_popup_copies_text(window):
 def test_spinner_runs_only_while_loading_and_visible(window):
     panel = QtEmptyState(window)
     panel.resize(300, 200)
-    panel.set_loading()
+    panel.setLoading()
     assert panel._spinner.timer_id is not None
     window.hide()
     assert panel._spinner.timer_id is None
     window.show()
     assert panel._spinner.timer_id is not None
-    panel.set_empty("Done")
+    panel.setEmpty("Done")
     assert panel._spinner.timer_id is None
 
 
 def test_content_is_dropped_when_too_small(window):
     panel = QtEmptyState(window)
-    panel.set_empty("No results", "Run the annotation to match features against the database.", action=("Run", print))
+    panel.setEmpty("No results", "Run the annotation to match features against the database.", action=("Run", print))
 
     panel.resize(1200, 800)
     assert panel._icon.isVisible()
@@ -161,7 +161,7 @@ def test_attach_covers_and_follows_target(window):
     view, _ = _table(window)
     panel = QtEmptyState.attach(view)
     assert not panel.isVisible()
-    panel.set_loading()
+    panel.setLoading()
     assert panel.isVisible()
     assert panel.geometry() == view.rect()
 
@@ -202,7 +202,7 @@ def test_attach_rejects_bad_targets(window):
 def test_auto_follows_row_count(window):
     view, model = _table(window)
     panel = QtEmptyState.attach(view, auto=True)
-    assert panel.state == "empty"
+    assert panel.state() == "empty"
     states = _states(panel)
 
     model.appendRow(QStandardItem("a"))
@@ -217,20 +217,20 @@ def test_auto_follows_row_count(window):
 def test_auto_owner_states_take_priority(window):
     view, model = _table(window)
     panel = QtEmptyState.attach(view, auto=True)
-    panel.set_empty("No results")
+    panel.setEmpty("No results")
 
-    panel.set_loading()
+    panel.setLoading()
     model.appendRow(QStandardItem("a"))
-    assert panel.state == "loading"
+    assert panel.state() == "loading"
     panel.clear()
-    assert panel.state == "hidden"
+    assert panel.state() == "hidden"
 
-    panel.set_error("Failed")
-    assert panel.state == "error"
+    panel.setError("Failed")
+    assert panel.state() == "error"
     model.removeRow(0)
-    assert panel.state == "error"
+    assert panel.state() == "error"
     panel.clear()
-    assert panel.state == "empty"
+    assert panel.state() == "empty"
     assert panel._title.text() == "No results"
 
 
@@ -243,13 +243,13 @@ def test_auto_no_matches_is_dropped_when_rows_return(window):
     panel = QtEmptyState.attach(view, auto=True)
 
     proxy.setFilterFixedString("brain")
-    assert panel.state == "empty"
-    panel.set_no_matches()
-    assert panel.state == "no_matches"
+    assert panel.state() == "empty"
+    panel.setNoMatches()
+    assert panel.state() == "no_matches"
     proxy.setFilterFixedString("")
-    assert panel.state == "hidden"
+    assert panel.state() == "hidden"
     proxy.setFilterFixedString("brain")
-    assert panel.state == "empty"
+    assert panel.state() == "empty"
 
 
 def test_refresh_follows_a_replaced_model(window):
@@ -258,7 +258,7 @@ def test_refresh_follows_a_replaced_model(window):
     new = QStandardItemModel(2, 1, view)
     view.setModel(new)
     panel.refresh()
-    assert panel.state == "hidden"
+    assert panel.state() == "hidden"
 
     states = _states(panel)
     old.appendRow(QStandardItem("ignored"))

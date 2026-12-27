@@ -23,12 +23,12 @@ window = QWidget()
 window.setWindowTitle("Ion filter")
 
 mz_edit = QtRangeEdit(window, decimals=3)
-mz_edit.set_data(mz)
-mz_edit.set_value(300, 900)
+mz_edit.setData(mz)
+mz_edit.setValue(300, 900)
 
 intensity_edit = QtRangeEdit(window, decimals=0, log=True)
-intensity_edit.set_data(intensity)
-intensity_edit.set_value(2_500, intensity_edit.bounds[1])
+intensity_edit.setData(intensity)
+intensity_edit.setValue(2_500, intensity_edit.bounds()[1])
 
 mobility_edit = QtRangeEdit(window, minimum=0.6, maximum=1.7, decimals=3)
 
@@ -40,8 +40,8 @@ def count_kept() -> int:
     """Return the number of ions inside all three ranges."""
     keep = np.ones(N_IONS, dtype=bool)
     for values, edit in ((mz, mz_edit), (intensity, intensity_edit), (mobility, mobility_edit)):
-        if not edit.is_full_range:
-            low, high = edit.value
+        if not edit.isFullRange():
+            low, high = edit.value()
             keep &= (values >= low) & (values <= high)
     return int(keep.sum())
 

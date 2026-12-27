@@ -72,21 +72,21 @@ class _PlaybackTrack(QWidget):
 
     def x_at(self, frame: int) -> float:
         """Horizontal position of a frame."""
-        span = max(1, self._bar.n_frames - 1)
+        span = max(1, self._bar.frameCount() - 1)
         return self.PAD + frame / span * (self.width() - 2 * self.PAD)
 
     def frame_at(self, x: float) -> int:
         """Frame closest to a horizontal position."""
-        span = max(1, self._bar.n_frames - 1)
+        span = max(1, self._bar.frameCount() - 1)
         fraction = (x - self.PAD) / max(1, self.width() - 2 * self.PAD)
         return max(0, min(span, round(fraction * span)))
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         """Grab a range marker or the current frame handle."""
-        if event.button() != Qt.MouseButton.LeftButton or self._bar.n_frames < 2:
+        if event.button() != Qt.MouseButton.LeftButton or self._bar.frameCount() < 2:
             return
         position = event.position()
-        start, end = self._bar.range
+        start, end = self._bar.range()
         to_start, to_end = abs(position.x() - self.x_at(start)), abs(position.x() - self.x_at(end))
         if position.y() > self.LINE_Y + self.HANDLE_RADIUS and min(to_start, to_end) <= self.PAD:
             if start == end:
@@ -97,22 +97,22 @@ class _PlaybackTrack(QWidget):
                 self._drag = "start" if to_start < to_end else "end"
         else:
             self._drag = "value"
-            self._bar.set_value(self.frame_at(position.x()))
+            self._bar.setValue(self.frame_at(position.x()))
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         """Move whatever was grabbed."""
         if self._drag is None:
             return
         frame = self.frame_at(event.position().x())
-        start, end = self._bar.range
+        start, end = self._bar.range()
         if self._drag == "either" and frame != start:
             self._drag = "start" if frame < start else "end"
         if self._drag == "value":
-            self._bar.set_value(frame)
+            self._bar.setValue(frame)
         elif self._drag == "start":
-            self._bar.set_range(min(frame, end), end)
+            self._bar.setRange(min(frame, end), end)
         elif self._drag == "end":
-            self._bar.set_range(start, max(frame, start))
+            self._bar.setRange(start, max(frame, start))
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         """Let go."""
@@ -122,7 +122,7 @@ class _PlaybackTrack(QWidget):
         """Use all frames again."""
         if event.button() == Qt.MouseButton.LeftButton:
             self._drag = None
-            self._bar.reset_range()
+            self._bar.resetRange()
 
     def paintEvent(self, event: QPaintEvent) -> None:
         """Paint the line, the range, its markers and the current frame."""
@@ -139,10 +139,10 @@ class _PlaybackTrack(QWidget):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(muted)
         painter.drawRoundedRect(QRectF(left, y - 2, right - left, 4), 2, 2)
-        if self._bar.n_frames < 2:
+        if self._bar.frameCount() < 2:
             return
 
-        start, end = self._bar.range
+        start, end = self._bar.range()
         x_start, x_end = self.x_at(start), self.x_at(end)
         painter.setBrush(accent)
         painter.drawRoundedRect(QRectF(x_start, y - 2, x_end - x_start, 4), 2, 2)
@@ -152,7 +152,7 @@ class _PlaybackTrack(QWidget):
             painter.drawRect(QRectF(x - 1, y - 6, 2, 16))
             painter.drawPolygon(QPolygonF([QPointF(x, y + 8), QPointF(x - 5, y + 15), QPointF(x + 5, y + 15)]))
 
-        centre = QPointF(self.x_at(self._bar.value), y)
+        centre = QPointF(self.x_at(self._bar.value()), y)
         painter.setPen(QPen(THEMES.get_qt_color("background"), 1.5))
         painter.setBrush(accent)
         painter.drawEllipse(centre, self.HANDLE_RADIUS, self.HANDLE_RADIUS)
@@ -249,41 +249,35 @@ class QtPlaybackBar(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         THEMES.evt_theme_changed.connect(self._track.update)
 
-        self.set_fps(fps)
-        self.set_frames(n_frames, labels)
+        self.setFps(fps)
+        self.setFrames(n_frames, labels)
 
     # Public API ------------------------------------------------------------------------------------------------------
-    @property
-    def n_frames(self) -> int:
+    def frameCount(self) -> int:
         """Number of frames."""
         return self._n_frames
 
-    @property
     def value(self) -> int:
         """Index of the current frame."""
         return self._value
 
-    @property
     def range(self) -> tuple[int, int]:
         """First and last frame that are played, both included."""
         return self._range
 
-    @property
     def fps(self) -> float:
         """Frames per second during playback."""
         return self._fps
 
-    @property
-    def loop_mode(self) -> LoopMode:
+    def loopMode(self) -> LoopMode:
         """One of "once", "loop" or "bounce"."""
         return self._loop_mode
 
-    @property
-    def is_playing(self) -> bool:
+    def isPlaying(self) -> bool:
         """Whether playback is running."""
         return self._playing
 
-    def set_frames(self, n: int, labels: Labels = None) -> None:
+    def setFrames(self, n: int, labels: Labels = None) -> None:
         """Replace the frames. The range is reset to all of them and the current frame is kept if it exists."""
         n = max(0, int(n))
         if labels is not None and not callable(labels) and len(labels) != n:
@@ -303,7 +297,7 @@ class QtPlaybackBar(QWidget):
         if self._value != old_value:
             self.evt_frame_changed.emit(self._value)
 
-    def set_value(self, value: int) -> None:
+    def setValue(self, value: int) -> None:
         """Show a frame. Values outside the range are clamped to it."""
         start, end = self._range
         value = max(start, min(end, int(value)))
@@ -313,7 +307,7 @@ class QtPlaybackBar(QWidget):
         self._refresh()
         self.evt_frame_changed.emit(value)
 
-    def set_range(self, start: int, end: int) -> None:
+    def setRange(self, start: int, end: int) -> None:
         """Play only the frames from `start` to `end` (both included)."""
         last = max(0, self._n_frames - 1)
         start, end = sorted(max(0, min(last, int(x))) for x in (start, end))
@@ -329,11 +323,11 @@ class QtPlaybackBar(QWidget):
         if self._value != old_value:
             self.evt_frame_changed.emit(self._value)
 
-    def reset_range(self) -> None:
+    def resetRange(self) -> None:
         """Play all frames."""
-        self.set_range(0, self._n_frames - 1)
+        self.setRange(0, self._n_frames - 1)
 
-    def set_fps(self, fps: float) -> None:
+    def setFps(self, fps: float) -> None:
         """Set the playback speed in frames per second."""
         if not fps > 0:
             raise ValueError(f"fps must be positive, got {fps}.")
@@ -348,7 +342,7 @@ class QtPlaybackBar(QWidget):
             self._anchor = self._clock()
             self._arm()
 
-    def set_loop_mode(self, mode: LoopMode) -> None:
+    def setLoopMode(self, mode: LoopMode) -> None:
         """Set what happens at the end of the range: "once", "loop" or "bounce"."""
         if mode not in _LOOP_MODES:
             raise ValueError(f"Unknown loop mode '{mode}'. Use one of: {', '.join(_LOOP_MODES)}.")
@@ -365,7 +359,7 @@ class QtPlaybackBar(QWidget):
         if self._playing or start == end:
             return
         if self._loop_mode == "once" and self._value == end:
-            self.set_value(start)
+            self.setValue(start)
         if self._value in (start, end):
             self._direction = 1 if self._value == start else -1
         self._playing = True
@@ -392,7 +386,7 @@ class QtPlaybackBar(QWidget):
 
     def step(self, n: int = 1) -> None:
         """Move `n` frames forwards (negative: backwards), stopping at the ends of the range."""
-        self.set_value(self._value + n)
+        self.setValue(self._value + n)
 
     # Playback --------------------------------------------------------------------------------------------------------
     def _arm(self) -> None:
@@ -407,7 +401,7 @@ class QtPlaybackBar(QWidget):
         if steps >= 1:
             self._anchor += steps / self._fps
             value, finished = self._advance(steps)
-            self.set_value(value)
+            self.setValue(value)
             if finished:
                 self.pause()
         # armed only now, so a slow slot delays the next frame instead of queueing more
@@ -430,17 +424,17 @@ class QtPlaybackBar(QWidget):
 
     # Internals -------------------------------------------------------------------------------------------------------
     def _go_to_start(self) -> None:
-        self.set_value(self._range[0])
+        self.setValue(self._range[0])
 
     def _go_to_end(self) -> None:
-        self.set_value(self._range[1])
+        self.setValue(self._range[1])
 
     def _next_loop_mode(self) -> None:
         modes = list(_LOOP_MODES)
-        self.set_loop_mode(ty.cast(LoopMode, modes[(modes.index(self._loop_mode) + 1) % len(modes)]))
+        self.setLoopMode(ty.cast(LoopMode, modes[(modes.index(self._loop_mode) + 1) % len(modes)]))
 
     def _on_fps_chosen(self, index: int) -> None:
-        self.set_fps(self._fps_combo.itemData(index))
+        self.setFps(self._fps_combo.itemData(index))
 
     def _text_for(self, frame: int) -> str:
         if self._n_frames == 0:
@@ -488,9 +482,9 @@ class QtPlaybackBar(QWidget):
             Qt.Key.Key_Right: lambda: self.step(stride),
             Qt.Key.Key_Home: self._go_to_start,
             Qt.Key.Key_End: self._go_to_end,
-            Qt.Key.Key_BracketLeft: lambda: self.set_range(self._value, self._range[1]),
-            Qt.Key.Key_BracketRight: lambda: self.set_range(self._range[0], self._value),
-            Qt.Key.Key_Backslash: self.reset_range,
+            Qt.Key.Key_BracketLeft: lambda: self.setRange(self._value, self._range[1]),
+            Qt.Key.Key_BracketRight: lambda: self.setRange(self._range[0], self._value),
+            Qt.Key.Key_Backslash: self.resetRange,
             Qt.Key.Key_Space: self.toggle,
         }
         action = actions.get(key)

@@ -47,7 +47,7 @@ def on_step() -> None:
     """Process one spectrum."""
     global progress
     progress += 1
-    bar.set_progress(progress)
+    bar.setProgress(progress)
     if progress == N_SPECTRA // 2 and fail_next.isChecked():
         timer.stop()
         bar.fail(ValueError(f"Spectrum {progress} has no data points\nCheck that the file was converted fully."))
@@ -65,7 +65,7 @@ def on_cancel() -> None:
 
 def on_settings_changed() -> None:
     """Let the bar compare the parameters with those of the last run."""
-    bar.set_settings(get_settings())
+    bar.setSettings(get_settings())
 
 
 method = hp.make_combobox(window, ["Centroid", "Local maxima", "Wavelet"], func=on_settings_changed)
@@ -87,7 +87,7 @@ form.addRow("", fail_next)
 hp.make_v_layout(form, bar, hp.make_h_line(window), result, spacing=12, margin=14, stretch_after=True, parent=window)
 
 # the panel was used before: a run has finished, then the user changed two parameters
-bar.set_settings(get_settings())
+bar.setSettings(get_settings())
 bar.start(N_SPECTRA)
 bar.finish()
 show_result(get_settings())

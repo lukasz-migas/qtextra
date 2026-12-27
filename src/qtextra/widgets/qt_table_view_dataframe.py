@@ -297,7 +297,7 @@ class DataFrameProxyModel(BaseTabularTableModel, QtNamesMixin):
             self._column_filters.pop(column, None)
         self._refresh_mappings()
 
-    def set_row_mask(self, mask: ty.Sequence[bool] | np.ndarray | None) -> bool:
+    def setRowMask(self, mask: ty.Sequence[bool] | np.ndarray | None) -> bool:
         """Limit the visible source rows to a boolean mask, on top of every other filter. Return whether it changed."""
         if mask is not None:
             mask = np.array(mask, dtype=bool)
@@ -1161,12 +1161,12 @@ class QtDataFrameWidget(Qw.QWidget, QtNamesMixin):
             self.proxyModel().clear_filter_for_column(column)
             self._refresh_after_proxy_change()
 
-    def set_row_mask(self, mask: ty.Sequence[bool] | np.ndarray | None) -> None:
+    def setRowMask(self, mask: ty.Sequence[bool] | np.ndarray | None) -> None:
         """Show only the source rows where `mask` is True, or drop the mask with `None`.
 
         The mask combines with column filters, hidden rows and sorting, and is dropped when the data is replaced.
         """
-        if self.proxyModel().set_row_mask(mask):
+        if self.proxyModel().setRowMask(mask):
             self._refresh_after_proxy_change()
 
     # ------------------------------------------------------------------

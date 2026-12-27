@@ -57,7 +57,7 @@ def test_collects_menus_toolbars_window_actions_and_shortcuts(qtbot: QtBot) -> N
     dialog = QMainWindow(window)
     dialog.addToolBar("Other window").addAction("Elsewhere").setShortcut("Ctrl+J")
 
-    text = QtShortcutSheet(window).as_markdown()
+    text = QtShortcutSheet(window).asMarkdown()
 
     assert text.count("## File") == 1
     assert "| `Ctrl+O` | Open |" in text
@@ -75,9 +75,9 @@ def test_collects_menus_toolbars_window_actions_and_shortcuts(qtbot: QtBot) -> N
 def test_manual_entries_and_markdown_escaping(qtbot: QtBot) -> None:
     window = _window(qtbot)
     controller = QtShortcutSheet.install(window, shortcut=None)
-    controller.add_entries("Canvas", [("Shift+drag", "Zoom | box"), ("`", "Console")])
+    controller.addEntries("Canvas", [("Shift+drag", "Zoom | box"), ("`", "Console")])
 
-    text = controller.as_markdown()
+    text = controller.asMarkdown()
 
     assert "## Canvas\n\n| Shortcut | Action |\n| --- | --- |\n| `Shift+drag` | Zoom \\| box |" in text
     assert "| `` ` `` | Console |" in text
@@ -88,7 +88,7 @@ def test_show_recollects_and_disabled_rows_are_muted(qtbot: QtBot) -> None:
     window = _window(qtbot)
     controller = QtShortcutSheet.install(window)
     window.show()
-    controller.show_sheet()
+    controller.showSheet()
     sheet = window.findChild(QtShortcutSheet)
     rows = {row.accessibleName(): row for row in sheet.findChildren(QWidget, "shortcut_sheet_row")}
     muted = rows["Disabled: Ctrl+D (not available now)"]
@@ -97,7 +97,7 @@ def test_show_recollects_and_disabled_rows_are_muted(qtbot: QtBot) -> None:
     sheet.hide()
 
     window.menuBar().addMenu("View").addAction("Zoom").setShortcut("Z")
-    controller.show_sheet()
+    controller.showSheet()
 
     assert window.findChild(QtShortcutSheet) is sheet
     assert "Zoom: Z" in _rows(sheet)
@@ -106,9 +106,9 @@ def test_show_recollects_and_disabled_rows_are_muted(qtbot: QtBot) -> None:
 def test_search_matches_description_group_and_keys(qtbot: QtBot) -> None:
     window = _window(qtbot)
     sheet = QtShortcutSheet(window)
-    sheet.add_entries("Canvas", [("Space", "Pan while held")])
+    sheet.addEntries("Canvas", [("Space", "Pan while held")])
     window.show()
-    sheet.show_sheet()
+    sheet.showSheet()
 
     _search(sheet).setText("pan")
     assert _rows(sheet) == ["Pan while held: Space"]
@@ -124,7 +124,7 @@ def test_search_matches_description_group_and_keys(qtbot: QtBot) -> None:
     assert not _rows(sheet)
     assert sheet.findChild(QLabel, "shortcut_sheet_empty").text() == "No matches"
 
-    sheet.show_sheet()
+    sheet.showSheet()
     assert _search(sheet).text() == ""
     assert len(_rows(sheet)) == 4
 
@@ -140,7 +140,7 @@ def test_closes_on_escape_and_on_the_opening_shortcut(qtbot: QtBot) -> None:
 
     qtbot.keyClick(_search(sheet), Qt.Key.Key_Escape)
     assert not sheet.isVisible()
-    controller.show_sheet()
+    controller.showSheet()
     qtbot.keyClick(_search(sheet), Qt.Key.Key_F1)
     assert not sheet.isVisible()
 
@@ -149,7 +149,7 @@ def test_question_mark_shortcut_can_still_be_typed_in_a_query(qtbot: QtBot) -> N
     window = _window(qtbot)
     controller = QtShortcutSheet.install(window, shortcut="?")
     window.show()
-    controller.show_sheet()
+    controller.showSheet()
     sheet = window.findChild(QtShortcutSheet)
     _search(sheet).setText("a")
 
@@ -176,7 +176,7 @@ def test_chords_show_both_parts(qtbot: QtBot) -> None:
     window.menuBar().addMenu("View").addAction("Console").setShortcut("Ctrl+K, Ctrl+S")
     window.show()
     sheet = QtShortcutSheet(window)
-    sheet.show_sheet()
+    sheet.showSheet()
 
     caps = [label.text() for label in sheet.findChildren(QLabel, "shortcut_sheet_key")]
     assert caps[-1] == "S"

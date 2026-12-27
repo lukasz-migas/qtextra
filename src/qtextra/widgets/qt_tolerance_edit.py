@@ -145,23 +145,20 @@ class QtToleranceEdit(QWidget):
         self._sync()
 
     # Public API ------------------------------------------------------------------------------------------------------
-    @property
     def value(self) -> float:
         """Half-window in the current unit, in full precision. Accepts a number that is still being typed."""
         self._spin.accept_typed()
         return self._values[self._unit]
 
-    @property
     def unit(self) -> ToleranceUnit:
         """Current unit."""
         return self._unit
 
-    @property
     def reference(self) -> Reference:
         """The m/z, or (low, high) m/z range, at which the units are compared."""
         return self._reference
 
-    def set_value(self, value: float, unit: ToleranceUnit | None = None) -> None:
+    def setValue(self, value: float, unit: ToleranceUnit | None = None) -> None:
         """Set the tolerance, and optionally its unit, without any conversion."""
         self._check_value(value)
         unit = unit or self._unit
@@ -175,7 +172,7 @@ class QtToleranceEdit(QWidget):
         self._sync()
         self._emit()
 
-    def set_unit(self, unit: ToleranceUnit, convert: bool = True) -> None:
+    def setUnit(self, unit: ToleranceUnit, convert: bool = True) -> None:
         """Switch the unit.
 
         Parameters
@@ -201,7 +198,7 @@ class QtToleranceEdit(QWidget):
         self._sync()
         self._emit()
 
-    def set_reference(self, reference: Reference) -> None:
+    def setReference(self, reference: Reference) -> None:
         """Set the m/z, or (low, high) m/z range, at which the units are compared. The tolerance does not change."""
         reference = self._parse_reference(reference)
         if reference != self._reference:
@@ -209,19 +206,19 @@ class QtToleranceEdit(QWidget):
             self._in_step = False
             self._update_hint()
 
-    def as_da(self, mz: ty.Any) -> ty.Any:
+    def asDa(self, mz: ty.Any) -> ty.Any:
         """Return the half-window in Da at ``mz`` (number or array)."""
         mz = _as_mz(mz)
-        return ppm_to_da(self.value, mz) if self._unit == "ppm" else mz * 0 + self.value
+        return ppm_to_da(self.value(), mz) if self._unit == "ppm" else mz * 0 + self.value()
 
-    def as_ppm(self, mz: ty.Any) -> ty.Any:
+    def asPpm(self, mz: ty.Any) -> ty.Any:
         """Return the half-window in ppm at ``mz`` (number or array)."""
         mz = _as_mz(mz)
-        return da_to_ppm(self.value, mz) if self._unit == "Da" else mz * 0 + self.value
+        return da_to_ppm(self.value(), mz) if self._unit == "Da" else mz * 0 + self.value()
 
-    def window(self, mz: ty.Any) -> tuple[ty.Any, ty.Any]:
+    def mzWindow(self, mz: ty.Any) -> tuple[ty.Any, ty.Any]:
         """Return the (low, high) m/z limits around ``mz``: two floats, or two arrays for an array."""
-        return tolerance_window(self.value, self._unit, mz)
+        return tolerance_window(self.value(), self._unit, mz)
 
     # Internals -------------------------------------------------------------------------------------------------------
     def _check_unit(self, unit: str) -> None:
@@ -300,7 +297,7 @@ class QtToleranceEdit(QWidget):
         unit = ty.cast(ToleranceUnit, self._toggle.currentValue())
         # a click does not always take the focus, so a typed number may not have been accepted yet
         self._spin.accept_typed()
-        self.set_unit(unit)
+        self.setUnit(unit)
 
 
 if __name__ == "__main__":  # pragma: no cover

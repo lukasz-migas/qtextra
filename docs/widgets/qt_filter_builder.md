@@ -14,9 +14,9 @@ from qtextra.utils.filters import FilterGroup, FilterRule
 from qtextra.widgets.qt_filter_builder import QtFilterBuilder
 
 builder = QtFilterBuilder(parent, filters_path=config_dir / "filters.json")
-builder.set_table(table)  # a QtDataFrameWidget, its rows are filtered from now on
+builder.setTable(table)  # a QtDataFrameWidget, its rows are filtered from now on
 
-builder.set_filter(FilterGroup("all", [FilterRule("fdr", "<=", 0.05), FilterRule("class", "is one of", ["PC", "PE"])]))
+builder.setFilter(FilterGroup("all", [FilterRule("fdr", "<=", 0.05), FilterRule("class", "is one of", ["PC", "PE"])]))
 builder.evt_filter_changed.connect(lambda group: print(group.describe()))
 ```
 
@@ -24,7 +24,7 @@ Without a table widget, pass the dataframe and use the mask:
 
 ```python
 builder = QtFilterBuilder(parent, df)
-selected = df[builder.mask()]
+selected = df[builder.rowMask()]
 ```
 
 The rules also work without any widget: `FilterGroup.from_dict(settings["filter"]).mask(df)`.
@@ -50,7 +50,7 @@ Source: `examples/qt_filter_builder.py`
   2024-01-31" starts on the first of February. "between" includes both limits, in either order.
 - "is one of" lists the 200 most common values of a column, with a search field.
 - The conditions work on top of the column filters, hidden rows and sorting of the table. They are applied again when
-  the table gets new data or a cell is edited. `set_table(None)` lets go of the table and shows all its rows.
+  the table gets new data or a cell is edited. `setTable(None)` lets go of the table and shows all its rows.
 - Repeated column labels are told apart as `name (2)`, `name (3)`. Labels that are not text are used as text.
 - pandas and polars dataframes are supported. Polars data is converted to pandas once.
 - Saved filters are kept in the JSON file given as `filters_path`, or in memory without one. A file that cannot be read

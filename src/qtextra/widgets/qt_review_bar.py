@@ -139,7 +139,7 @@ class QtReviewBar(QFrame):
     The bar keeps the position in the list, the labels and the history; the owner shows the item that
     ``evt_item_changed`` gives. Besides the key of each label: Enter or A accepts the suggestion, Left or K goes to the
     previous item, Right or J to the next one, Backspace clears the label and Ctrl+Z undoes the last change. The keys
-    work while the focus is inside the bar, or inside the widget given to :meth:`set_shortcut_scope`, and never while
+    work while the focus is inside the bar, or inside the widget given to :meth:`setShortcutScope`, and never while
     the user types in a text field or a spin box.
 
     Parameters
@@ -150,7 +150,7 @@ class QtReviewBar(QFrame):
         Labels to choose from. Raises ``ValueError`` when two of them share a value or a key, or when a key is one of
         the keys above.
     items : Iterable[ReviewItem or Hashable] or None
-        Items to review, see :meth:`set_items`.
+        Items to review, see :meth:`setItems`.
     auto_advance : bool
         Whether to go to the next item after an item gets a label. The user can change it.
     skip_reviewed : bool
@@ -191,13 +191,13 @@ class QtReviewBar(QFrame):
         self._make_controls(auto_advance, skip_reviewed)
         self._make_layout(compact)
         self._apply_theme()
-        self.set_shortcut_scope(self)
+        self.setShortcutScope(self)
         QApplication.instance().focusChanged.connect(self._on_focus_changed)
         THEMES.evt_theme_changed.connect(self._apply_theme)
-        self.set_items(items or ())
+        self.setItems(items or ())
 
     # Public API ------------------------------------------------------------------------------------------------------
-    def set_items(self, items: Iterable[ReviewItem | Hashable]) -> None:
+    def setItems(self, items: Iterable[ReviewItem | Hashable]) -> None:
         """Replace the items, drop all labels and go to the first item.
 
         Give plain identifiers, or :class:`ReviewItem` to add a text and a suggestion. Identifiers must differ.
@@ -209,18 +209,18 @@ class QtReviewBar(QFrame):
         for item in new:
             if item.suggestion is not None:
                 self._check_label(item.suggestion)
-        previous = self.current_item
+        previous = self.currentItem()
         self._items, self._positions = new, positions
         self._index = 0 if new else -1
-        self.set_labels({})
-        if self.current_item != previous:
-            self.evt_item_changed.emit(self.current_item)
+        self.setLabels({})
+        if self.currentItem() != previous:
+            self.evt_item_changed.emit(self.currentItem())
 
     def labels(self) -> dict[ty.Any, ty.Any]:
         """Return ``{item: label}`` for the reviewed items, in the order of the items."""
         return {item.item: self._labels[item.item] for item in self._items if item.item in self._labels}
 
-    def set_labels(self, labels: Mapping[ty.Any, ty.Any]) -> None:
+    def setLabels(self, labels: Mapping[ty.Any, ty.Any]) -> None:
         """Replace all labels, e.g. with saved ones, without emitting signals. This also clears the undo history.
 
         Labels of items that are not in the list are ignored.
@@ -238,16 +238,15 @@ class QtReviewBar(QFrame):
         """Return the number of items with each label."""
         return dict(self._counts)
 
-    @property
-    def current_item(self) -> ty.Any:
+    def currentItem(self) -> ty.Any:
         """Identifier of the current item, or None when there are no items."""
         return self._items[self._index].item if self._index >= 0 else None
 
-    def go_to(self, item: Hashable) -> None:
+    def goTo(self, item: Hashable) -> None:
         """Make an item current. Raises ``KeyError`` when it is not in the list."""
         self._move(self._positions[item])
 
-    def go_to_unreviewed(self) -> bool:
+    def goToUnreviewed(self) -> bool:
         """Go to the first item without a label. Returns False when every item has one."""
         for index, item in enumerate(self._items):
             if item.item not in self._labels:
@@ -255,15 +254,15 @@ class QtReviewBar(QFrame):
                 return True
         return False
 
-    def next_item(self) -> None:
+    def nextItem(self) -> None:
         """Go to the next item, or to the next one without a label when reviewed items are skipped."""
         self._step(1)
 
-    def previous_item(self) -> None:
+    def previousItem(self) -> None:
         """Go to the previous item, or to the previous one without a label when reviewed items are skipped."""
         self._step(-1)
 
-    def set_label(self, label: Hashable | None) -> None:
+    def setLabel(self, label: Hashable | None) -> None:
         """Label the current item as if its button was clicked, or clear the label with None."""
         if label is not None:
             self._check_label(label)
@@ -281,10 +280,10 @@ class QtReviewBar(QFrame):
         if label is not None and self.auto_advance_check.isChecked() and not finished and not moved:
             self._step(1)
 
-    def accept_suggestion(self) -> None:
+    def acceptSuggestion(self) -> None:
         """Label the current item with its suggestion, if it has one."""
         if self._index >= 0 and self._items[self._index].suggestion is not None:
-            self.set_label(self._items[self._index].suggestion)
+            self.setLabel(self._items[self._index].suggestion)
 
     def undo(self) -> None:
         """Take back the last label change and return to that item."""
@@ -294,7 +293,7 @@ class QtReviewBar(QFrame):
             self._store_label(index, label)
             self._refresh()
 
-    def set_shortcut_scope(self, widget: QWidget) -> None:
+    def setShortcutScope(self, widget: QWidget) -> None:
         """Make the keys work while the focus is anywhere inside ``widget``, e.g. the window with the image."""
         for shortcut in self._live_shortcuts():
             shortcut.setEnabled(False)
@@ -320,7 +319,7 @@ class QtReviewBar(QFrame):
         self.suggestion_label.setTextFormat(Qt.TextFormat.PlainText)
         self.accept_btn = QPushButton("Accept (Enter)", self)
         self.accept_btn.setToolTip(f"Use the suggested label. {_describe_keys('Accept')}")
-        self.accept_btn.clicked.connect(self.accept_suggestion)
+        self.accept_btn.clicked.connect(self.acceptSuggestion)
         self.accept_btn.setAccessibleName("Accept suggestion")
 
         self.label_buttons: dict[Hashable, QPushButton] = {}
@@ -338,8 +337,8 @@ class QtReviewBar(QFrame):
         self.next_btn = self._make_action("Next", "mdi6.chevron-right", "Go to the next item.")
         self.clear_btn = self._make_action("Clear", "mdi6.eraser", "Remove the label of this item.")
         self.undo_btn = self._make_action("Undo", "mdi6.undo-variant", "Take back the last change and return to it.")
-        self.previous_btn.clicked.connect(self.previous_item)
-        self.next_btn.clicked.connect(self.next_item)
+        self.previous_btn.clicked.connect(self.previousItem)
+        self.next_btn.clicked.connect(self.nextItem)
         self.clear_btn.clicked.connect(self._on_clear_clicked)
         self.undo_btn.clicked.connect(self.undo)
 
@@ -360,7 +359,7 @@ class QtReviewBar(QFrame):
         )
         self.unreviewed_btn = QPushButton(self)
         self.unreviewed_btn.setToolTip("Some earlier items have no label. Go to the first one.")
-        self.unreviewed_btn.clicked.connect(self.go_to_unreviewed)
+        self.unreviewed_btn.clicked.connect(self.goToUnreviewed)
 
     def _make_action(self, name: str, icon: str, tooltip: str) -> QAbstractButton:
         button = hp.make_qta_btn(self, icon, tooltip=f"{tooltip} {_describe_keys(name)}", size_preset="normal")
@@ -427,7 +426,7 @@ class QtReviewBar(QFrame):
         if index != self._index:
             self._index = index
             self._refresh()
-            self.evt_item_changed.emit(self.current_item)
+            self.evt_item_changed.emit(self.currentItem())
 
     def _store_label(self, index: int, label: Hashable | None) -> None:
         item = self._items[index].item
@@ -505,10 +504,10 @@ class QtReviewBar(QFrame):
 
     def _on_label_clicked(self) -> None:
         button = self.sender()
-        self.set_label(next(value for value, other in self.label_buttons.items() if other is button))
+        self.setLabel(next(value for value, other in self.label_buttons.items() if other is button))
 
     def _on_clear_clicked(self) -> None:
-        self.set_label(None)
+        self.setLabel(None)
 
     def _on_focus_changed(self, _old: QWidget | None, new: QWidget | None) -> None:
         """Turn the keys off while the user types, so that Enter also keeps its meaning in a text field."""

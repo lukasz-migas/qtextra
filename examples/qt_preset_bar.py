@@ -91,7 +91,7 @@ bar.bind({**basic, **advanced})
 for widget in (basic["tolerance"], basic["snr"], advanced["iterations"], advanced["min_width"]):
     widget.valueChanged.connect(show_status)
 
-bar.set_preset(lipids.key)
+bar.setPreset(lipids.key)
 basic["tolerance"].setValue(8.0)
 advanced["iterations"].setValue(10)
 

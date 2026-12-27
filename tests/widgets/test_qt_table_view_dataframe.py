@@ -547,13 +547,13 @@ def test_qt_dataframe_widget_row_mask_combines_with_filters_and_sorting(qtbot):
     widget.set_row_visible(4, False)
     assert widget.visible_rows() == [0, 2]
 
-    widget.set_row_mask([False, True, True, True, True])
+    widget.setRowMask([False, True, True, True, True])
     assert widget.visible_rows() == [2]
     widget.clear_filters()
     assert widget.visible_rows() == [1, 3, 2]
-    widget.set_row_mask(np.zeros(5, dtype=bool))
+    widget.setRowMask(np.zeros(5, dtype=bool))
     assert widget.visible_rows() == []
-    widget.set_row_mask(None)
+    widget.setRowMask(None)
     assert widget.visible_rows() == [1, 0, 3, 2]
 
 
@@ -562,13 +562,13 @@ def test_qt_dataframe_widget_row_mask_is_checked_copied_and_dropped_with_the_dat
     widget = QtDataFrameWidget(None, df)
     qtbot.addWidget(widget)
     with pytest.raises(ValueError, match="Row mask"):
-        widget.set_row_mask([True])
+        widget.setRowMask([True])
 
     mask = np.array([True, False, True])
-    widget.set_row_mask(mask)
+    widget.setRowMask(mask)
     mask[:] = False
     with qtbot.assertNotEmitted(widget.proxy_model.modelReset):
-        widget.set_row_mask([True, False, True])
+        widget.setRowMask([True, False, True])
     assert widget.visible_rows() == [0, 2]
 
     with qtbot.waitSignal(widget.evt_data_changed):

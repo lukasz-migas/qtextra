@@ -81,21 +81,21 @@ def add_layer(row: int, name: str, color: str, opacity: float, size: int) -> Non
 
         popup = QtInputPopup.text(window, "Region name", value=name_chip.text(), validator=validate)
         popup.evt_accepted.connect(lambda value: name_chip.setText(value.strip()))
-        popup.show_near(name_chip)
+        popup.showNear(name_chip)
 
     def change_opacity() -> None:
         popup = QtInputPopup.floating(window, "Opacity", value=swatch.opacity, minimum=0, maximum=1, step_size=0.05)
         popup.evt_preview.connect(swatch.set_opacity)
         popup.evt_accepted.connect(swatch.set_opacity)
         popup.evt_accepted.connect(lambda value: opacity_chip.setText(f"{value:.0%}"))
-        popup.show_near(opacity_chip)
+        popup.showNear(opacity_chip)
 
     def change_size() -> None:
         popup = QtInputPopup.integer(window, "Size in pixels", value=swatch.size_px, minimum=4, maximum=36)
         popup.evt_preview.connect(swatch.set_size_px)
         popup.evt_accepted.connect(swatch.set_size_px)
         popup.evt_accepted.connect(lambda value: size_chip.setText(f"{value} px"))
-        popup.show_near(size_chip)
+        popup.showNear(size_chip)
 
     name_chip.clicked.connect(rename)
     opacity_chip.clicked.connect(change_opacity)

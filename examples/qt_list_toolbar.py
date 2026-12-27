@@ -100,16 +100,16 @@ for mask in (
     mask_list.append_item(mask)
 
 toolbar = QtListToolbar(window, mask_list, placeholder="Search masks...")
-toolbar.add_action(
+toolbar.addListAction(
     "Show", "visible", lambda masks: status.setText(f"Showing {describe(masks)}"), "Show the mask", "single"
 )
-toolbar.add_action("Merge", "mdi6.call-merge", on_merge, "Merge the selected masks into one")
-toolbar.add_action(
+toolbar.addListAction("Merge", "mdi6.call-merge", on_merge, "Merge the selected masks into one")
+toolbar.addListAction(
     "Export", "export", lambda masks: status.setText(f"Exported {describe(masks)}"), "Export the selected masks"
 )
-toolbar.add_action("Remove", "delete", on_remove, "Remove the selected masks")
-toolbar.set_sort_options({"Name": lambda mask: mask.name.lower(), "Size": lambda mask: mask.n_pixels})
-toolbar.sort_by("Size", descending=True)
+toolbar.addListAction("Remove", "delete", on_remove, "Remove the selected masks")
+toolbar.setSortOptions({"Name": lambda mask: mask.name.lower(), "Size": lambda mask: mask.n_pixels})
+toolbar.sortBy("Size", descending=True)
 
 status = hp.make_label(window, "Select masks, then use the buttons above the list.", wrap=True)
 hp.make_v_layout(toolbar, mask_list, status, stretch_id=1, spacing=6, margin=10, parent=window)

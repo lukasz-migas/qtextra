@@ -14,11 +14,11 @@ from qtextra.widgets.qt_input_popup import QtInputPopup
 popup = QtInputPopup.floating(window, "Opacity", value=layer.opacity, minimum=0, maximum=1, step_size=0.05)
 popup.evt_preview.connect(layer.set_opacity)  # also restores the original value on cancel
 popup.evt_accepted.connect(layer.set_opacity)
-popup.show_near(button)
+popup.showNear(button)
 
 popup = QtInputPopup.text(window, "Name", value=name, validator=lambda v: None if v.strip() else "Enter a name.")
 popup.evt_accepted.connect(rename)
-popup.show_near(name_button, "right")
+popup.showNear(name_button, "right")
 ```
 
 ## Example
@@ -35,7 +35,7 @@ Source: `examples/qt_input_popup.py`
   preview is emitted.
 - `evt_preview` is emitted about 100 ms after the last edit. If the popup is cancelled after a preview, it is emitted
   once more with the original value.
-- `show_near(widget, position)` takes `below`, `above`, `right` or `left` and keeps the popup on screen.
+- `showNear(widget, position)` takes `below`, `above`, `right` or `left` and keeps the popup on screen.
 
 ## API
 

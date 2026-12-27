@@ -43,13 +43,13 @@ table = QtDataFrameWidget(widget, annotations, column_formatters={"intensity": "
 layout.addWidget(builder)
 layout.addWidget(table, stretch=1)
 
-builder.set_table(table)
-builder.save_filter("Confident hits", FilterGroup("all", [FilterRule("fdr", "<=", 0.05)]))
-builder.save_filter(
+builder.setTable(table)
+builder.saveFilter("Confident hits", FilterGroup("all", [FilterRule("fdr", "<=", 0.05)]))
+builder.saveFilter(
     "Needs a second look",
     FilterGroup("any", [FilterRule("flagged", "is true"), FilterRule("intensity", "is empty")]),
 )
-builder.set_filter(
+builder.setFilter(
     FilterGroup(
         "all",
         [

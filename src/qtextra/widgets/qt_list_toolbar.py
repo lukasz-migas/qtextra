@@ -75,7 +75,7 @@ class QtListToolbar(QWidget):
     """Toolbar that acts on the rows of a :class:`QtListWidget` or :class:`QtListScrollWidget`.
 
     From left to right: a checkbox that selects all shown rows, the number of selected rows, the bulk actions added
-    with :meth:`add_action`, a search box, and a sort button (see :meth:`set_sort_options`).
+    with :meth:`addListAction`, a search box, and a sort button (see :meth:`setSortOptions`).
 
     "Selected" means that the checkbox of the row is checked. Rows that are selected and then hidden by the search stay
     selected: they are counted, they are passed to the actions, and the count says how many are hidden.
@@ -85,7 +85,7 @@ class QtListToolbar(QWidget):
     parent : QWidget, optional
         Parent widget.
     list_widget : QtListWidget | QtListScrollWidget, optional
-        List to control. It can also be set later with :meth:`set_list`.
+        List to control. It can also be set later with :meth:`setListWidget`.
     search : bool
         Whether to show the search box.
     placeholder : str
@@ -154,29 +154,26 @@ class QtListToolbar(QWidget):
         self._search_timer.timeout.connect(self._commit_search)
 
         self._update_sort_button()
-        self.set_list(list_widget)
+        self.setListWidget(list_widget)
 
     # Public API ------------------------------------------------------------------------------------------------------
-    @property
-    def list_widget(self) -> QtListWidget | QtListScrollWidget | None:
+    def listWidget(self) -> QtListWidget | QtListScrollWidget | None:
         """List controlled by the toolbar."""
         if self._list is not None and not isalive(self._list):  # type: ignore[no-untyped-call]
             self._list = None
         return self._list
 
-    @property
-    def n_checked(self) -> int:
+    def checkedCount(self) -> int:
         """Number of selected rows, including those hidden by the search."""
         return len(self._get_checked())
 
-    @property
-    def filter_text(self) -> str:
+    def filterText(self) -> str:
         """Search text currently applied to the list."""
         return self._filter_text
 
-    def set_list(self, list_widget: QtListWidget | QtListScrollWidget | None) -> None:
+    def setListWidget(self, list_widget: QtListWidget | QtListScrollWidget | None) -> None:
         """Control another list. The search text and the sort order are applied to it; the old list shows all rows."""
-        if self.list_widget is not None:
+        if self.listWidget() is not None:
             if self._filter_text:
                 self._apply_filter("")
             self._connect_list(False)
@@ -186,7 +183,7 @@ class QtListToolbar(QWidget):
             self._connect_list(True)
         self.refresh()
 
-    def add_action(
+    def addListAction(
         self,
         name: str,
         icon: IconType,
@@ -223,7 +220,7 @@ class QtListToolbar(QWidget):
         self._update_actions()
         return button
 
-    def set_sort_options(self, options: Mapping[str, SortKey]) -> None:
+    def setSortOptions(self, options: Mapping[str, SortKey]) -> None:
         """Set the entries of the sort menu, as label to a function that returns the sort key of an item model.
 
         Rows whose key is None come last. The sort button is hidden when there are no options.
@@ -234,7 +231,7 @@ class QtListToolbar(QWidget):
         self.sort_btn.setVisible(bool(self._sort_options))
         self._update_sort_button()
 
-    def sort_by(self, label: str | None, descending: bool = False) -> None:
+    def sortBy(self, label: str | None, descending: bool = False) -> None:
         """Sort the list by one of the sort options and keep it sorted when rows are added. None stops sorting."""
         if label is not None and label not in self._sort_options:
             raise ValueError(f"Unknown sort option: {label!r}. Expected one of {tuple(self._sort_options)}.")
@@ -243,18 +240,18 @@ class QtListToolbar(QWidget):
         self._update_sort_button()
         self._apply_sort()
 
-    def set_filter_text(self, text: str) -> None:
+    def setFilterText(self, text: str) -> None:
         """Set the search text and apply it immediately."""
         with hp.qt_signals_blocked(self.search_edit):
             self.search_edit.setText(text)
         self._commit_search()
 
-    def set_all_checked(self, state: bool) -> None:
+    def setAllChecked(self, state: bool) -> None:
         """Select or deselect all shown rows. Rows hidden by the search are left alone.
 
         Uses `set_checked` of the row if it has one, and `set_state` otherwise.
         """
-        if self.list_widget is None:
+        if self.listWidget() is None:
             return
         with self._frozen_rows():
             for row in list(self._list.widget_iter()):
@@ -262,7 +259,7 @@ class QtListToolbar(QWidget):
                     getattr(row, "set_checked", row.set_state)(state)
         self._sync()
 
-    def checked_models(self) -> list[ty.Any]:
+    def checkedModels(self) -> list[ty.Any]:
         """Return the item models of the selected rows in list order, including those hidden by the search."""
         return [row.itemModel() for row in self._get_checked()]
 
@@ -298,7 +295,7 @@ class QtListToolbar(QWidget):
                 hp.connect(getattr(row, name), self._schedule_sync, state=state)
 
     def _get_rows(self) -> list[QtListItem]:
-        return [] if self.list_widget is None else list(self._list.all_widget_iter())
+        return [] if self.listWidget() is None else list(self._list.all_widget_iter())
 
     def _get_checked(self) -> list[QtListItem]:
         return [row for row in self._get_rows() if row.isChecked()]
@@ -373,12 +370,12 @@ class QtListToolbar(QWidget):
 
     def _on_check_all(self) -> None:
         # the click already moved the box to its next state, which may differ from what the user should get
-        self.set_all_checked(not all(row.isChecked() for row in self._list.widget_iter()))
+        self.setAllChecked(not all(row.isChecked() for row in self._list.widget_iter()))
 
     # Actions ---------------------------------------------------------------------------------------------------------
     def _update_actions(self, n_checked: int | None = None, n_rows: int | None = None) -> None:
         if n_checked is None or n_rows is None:
-            n_checked, n_rows = self.n_checked, len(self._get_rows())
+            n_checked, n_rows = self.checkedCount(), len(self._get_rows())
         for action in self._actions:
             available = action.is_available(n_checked, n_rows)
             hp.disable_widgets(action.button, disabled=not available)
@@ -400,7 +397,7 @@ class QtListToolbar(QWidget):
                 # also claimed as a shortcut, otherwise a dialog or window would act on the key instead
                 event.accept()
                 if is_press:
-                    self.set_filter_text("")
+                    self.setFilterText("")
                 return True
             if is_press and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
                 self._commit_search()
@@ -421,7 +418,7 @@ class QtListToolbar(QWidget):
         self.evt_filter_changed.emit(text)
 
     def _apply_filter(self, text: str) -> None:
-        if self.list_widget is None:
+        if self.listWidget() is None:
             return
         cls = type(self._list)
         # without search terms the default filter of the list hides every row, so match the name of the row instead
@@ -447,7 +444,7 @@ class QtListToolbar(QWidget):
                 menu=menu,
                 checkable=True,
                 checked=label == self._sort_label,
-                func=lambda _=False, label=label: self.sort_by(label, self._sort_descending),
+                func=lambda _=False, label=label: self.sortBy(label, self._sort_descending),
             )
             for label in self._sort_options
         ]
@@ -459,7 +456,7 @@ class QtListToolbar(QWidget):
                 menu=menu,
                 checkable=True,
                 checked=descending == self._sort_descending,
-                func=lambda _=False, descending=descending: self.sort_by(self._sort_label, descending),
+                func=lambda _=False, descending=descending: self.sortBy(self._sort_label, descending),
             )
             for descending in (False, True)
         ]
@@ -520,7 +517,7 @@ if __name__ == "__main__":  # pragma: no cover
 
         app, frame, ha = qframe(False)
         toolbar = QtListToolbar(frame)
-        toolbar.add_action("Export", "export", print, "Export the selected rows")
+        toolbar.addListAction("Export", "export", print, "Export the selected rows")
         ha.addWidget(toolbar)
         frame.show()
         sys.exit(app.exec_())

@@ -293,17 +293,16 @@ class QtRecentList(QWidget):
         self.refresh()
 
     # Public API ------------------------------------------------------------------------------------------------------
-    @property
     def store(self) -> RecentPaths:
         """Entries shown by the list."""
         return self._store
 
-    def set_store(self, store: RecentPaths) -> None:
+    def setStore(self, store: RecentPaths) -> None:
         """Show the entries of another store."""
         self._store = store
         self.refresh()
 
-    def set_filter(self, text: str) -> None:
+    def setFilter(self, text: str) -> None:
         """Only show entries whose label, name or folder contains every word of `text`."""
         self.search_edit.setText(text)
 

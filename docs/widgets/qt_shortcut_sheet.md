@@ -12,10 +12,10 @@ A searchable overview of a window's keyboard shortcuts, read from the window its
 from qtextra.widgets.qt_shortcut_sheet import QtShortcutSheet
 
 sheet = QtShortcutSheet.install(window, shortcut="F1")  # or "?"
-sheet.add_entries("Canvas", [("Space", "Pan while held"), ("Shift+drag", "Zoom to box")])
+sheet.addEntries("Canvas", [("Space", "Pan while held"), ("Shift+drag", "Zoom to box")])
 
-sheet.show_sheet()  # e.g. from a Help menu item
-text = sheet.as_markdown()  # the same content as tables, for documentation
+sheet.showSheet()  # e.g. from a Help menu item
+text = sheet.asMarkdown()  # the same content as tables, for documentation
 ```
 
 ## Example
@@ -34,7 +34,7 @@ Source: `examples/qt_shortcut_sheet.py`
 - Close with Escape, a click outside or the opening shortcut. A shortcut that types a character, such as `?`, only
   closes the sheet while the search box is empty.
 - Manual entries are shown as written; keys are split into caps at `+`.
-- `as_markdown()` uses portable key names (`Ctrl+S`), so the result does not depend on the platform.
+- `asMarkdown()` uses portable key names (`Ctrl+S`), so the result does not depend on the platform.
 
 ## API
 

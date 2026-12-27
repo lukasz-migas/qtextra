@@ -51,9 +51,9 @@ def show_frame(index: int) -> None:
 
 bar.evt_frame_changed.connect(show_frame)
 hp.make_v_layout(image, bar, margin=8, spacing=6, parent=window)
-bar.set_range(14, 48)
-bar.set_value(27)
-show_frame(bar.value)
+bar.setRange(14, 48)
+bar.setValue(27)
+show_frame(bar.value())
 
 THEMES.apply(window)
 window.resize(680, 410)

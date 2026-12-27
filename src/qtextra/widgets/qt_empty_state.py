@@ -94,7 +94,7 @@ class _DetailsPopup(QtFramelessPopup):
 class QtEmptyState(QWidget):
     """Panel shown in place of an empty table, list or plot.
 
-    The ``state`` is one of ``"hidden"``, ``"empty"``, ``"loading"``, ``"no_matches"`` or ``"error"``. The widget
+    :meth:`state` is one of ``"hidden"``, ``"empty"``, ``"loading"``, ``"no_matches"`` or ``"error"``. The widget
     hides itself in the ``"hidden"`` state. Use it as a normal widget, or cover another widget with :meth:`attach`.
 
     Parameters
@@ -136,7 +136,7 @@ class QtEmptyState(QWidget):
             for i, name in enumerate(("empty_state_primary", "empty_state_secondary"))
         ]
         self._details_button = hp.make_btn(
-            self._column, "Details", func=self.show_details, object_name="empty_state_secondary"
+            self._column, "Details", func=self.showDetails, object_name="empty_state_secondary"
         )
         self._details_button.setAccessibleName("Details")
 
@@ -195,12 +195,11 @@ class QtEmptyState(QWidget):
         self.refresh()
         return self
 
-    @property
     def state(self) -> str:
         """Current state."""
         return self._state
 
-    def set_empty(
+    def setEmpty(
         self,
         title: str,
         hint: str = "",
@@ -211,11 +210,11 @@ class QtEmptyState(QWidget):
         """Show that there is no content yet. In auto mode this configures what an empty view shows."""
         self._set("empty", _Content(title, hint, icon, _actions(action, secondary_action)))
 
-    def set_loading(self, title: str = "Loading...", hint: str = "") -> None:
+    def setLoading(self, title: str = "Loading...", hint: str = "") -> None:
         """Show an animated indicator while content is being produced."""
         self._set("loading", _Content(title, hint))
 
-    def set_no_matches(
+    def setNoMatches(
         self,
         title: str = "No matches",
         hint: str = "Try a different search or clear the filters.",
@@ -229,7 +228,7 @@ class QtEmptyState(QWidget):
         """
         self._set("no_matches", _Content(title, hint, icon, _actions(action, secondary_action)))
 
-    def set_error(
+    def setError(
         self,
         title: str,
         hint: str = "",
@@ -256,7 +255,7 @@ class QtEmptyState(QWidget):
                 self._connect_model(True)
         self._update_state()
 
-    def show_details(self) -> QWidget | None:
+    def showDetails(self) -> QWidget | None:
         """Open the error details popup and return it, or ``None`` when there are no details."""
         content = self._contents.get(self._state)
         if content is None or not content.details:

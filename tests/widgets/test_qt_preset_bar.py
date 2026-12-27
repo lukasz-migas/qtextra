@@ -47,8 +47,8 @@ def setup(qtbot):
 
 def test_starts_without_preset(setup):
     bar = setup.bar
-    assert bar.preset is None
-    assert not bar.is_modified
+    assert bar.preset() is None
+    assert not bar.isModified()
     assert bar.preset_combo.currentIndex() == -1
     assert not bar.revert_btn.isEnabled()
     assert not bar.export_action.isEnabled()
@@ -57,7 +57,7 @@ def test_starts_without_preset(setup):
 
 def test_apply_modify_and_revert(setup):
     bar, values = setup.bar, setup.values
-    bar.set_preset("balanced")
+    bar.setPreset("balanced")
     assert values == {"tolerance": 5.0, "snr": 5, "bins": [1, 2]}
     assert setup.events == [("applied", "balanced")]
     assert bar.description_label.full_text() == "Good start."
@@ -66,7 +66,7 @@ def test_apply_modify_and_revert(setup):
     bar.refresh()
     bar.refresh()
     assert setup.events[1:] == [("modified", True)]
-    assert bar.is_modified
+    assert bar.isModified()
     assert bar.changes() == {"tolerance": (5.0, 8.0)}
     assert bar.preset_combo.currentText() == "Balanced (modified)"
     assert "tolerance: 5 to 8" in bar.preset_combo.toolTip()
@@ -81,30 +81,30 @@ def test_apply_modify_and_revert(setup):
 
 
 def test_applied_values_are_copies(setup):
-    setup.bar.set_preset("fast")
+    setup.bar.setPreset("fast")
     setup.values["bins"].append(3)
     setup.bar.refresh()
-    assert setup.bar.is_modified
-    assert setup.bar.preset.values["bins"] == [1, 2]
+    assert setup.bar.isModified()
+    assert setup.bar.preset().values["bins"] == [1, 2]
 
 
 def test_partial_preset_and_unknown_keys(setup):
-    setup.bar.set_preset("partial")
+    setup.bar.setPreset("partial")
     assert setup.received == [{"tolerance": 1.0}]
     assert setup.values["snr"] == 1
-    assert not setup.bar.is_modified
+    assert not setup.bar.isModified()
     setup.values["snr"] = 99
     setup.bar.refresh()
-    assert not setup.bar.is_modified
+    assert not setup.bar.isModified()
 
 
 def test_unknown_preset(setup, qtbot):
     with pytest.raises(KeyError):
-        setup.bar.set_preset("missing")
+        setup.bar.setPreset("missing")
     assert setup.events == []
     bar = QtPresetBar(None, PresetStore(BUILTINS), preset="missing")
     qtbot.addWidget(bar)
-    assert bar.preset is None
+    assert bar.preset() is None
 
 
 def test_initial_preset_is_not_applied(qtbot):
@@ -122,8 +122,8 @@ def test_failing_setter_does_not_block_refresh(qtbot):
     bar = QtPresetBar(None, PresetStore(BUILTINS), lambda: {"tolerance": 2.0}, _set)
     qtbot.addWidget(bar)
     with pytest.raises(RuntimeError):
-        bar.set_preset("fast")
-    assert bar.is_modified
+        bar.setPreset("fast")
+    assert bar.isModified()
 
 
 def test_choose_in_combobox(setup):
@@ -137,13 +137,13 @@ def test_choose_in_combobox(setup):
     setup.values["snr"] = 1
     bar.refresh()
     combo.activated.emit(1)  # choosing the modified preset again keeps the changes
-    assert bar.is_modified
+    assert bar.isModified()
 
 
 def test_wheel_does_not_change_the_preset(setup):
     bar = setup.bar
     bar.show()
-    bar.set_preset("fast")
+    bar.setPreset("fast")
     event = QWheelEvent(
         QPointF(5, 5),
         QPointF(5, 5),
@@ -155,7 +155,7 @@ def test_wheel_does_not_change_the_preset(setup):
         False,
     )
     QApplication.sendEvent(bar.preset_combo, event)
-    assert bar.preset.key == "fast"
+    assert bar.preset().key == "fast"
 
 
 def test_mode(qtbot):
@@ -166,19 +166,19 @@ def test_mode(qtbot):
     basic, advanced = bar.mode_toggle.buttonList()
     advanced.click()
     advanced.click()
-    assert bar.mode == "advanced"
-    bar.set_mode("advanced")
-    bar.set_mode("basic")
+    assert bar.mode() == "advanced"
+    bar.setMode("advanced")
+    bar.setMode("basic")
     assert basic.isChecked()
     advanced.click()  # also after a programmatic change
     assert events == [("mode", "advanced"), ("mode", "basic"), ("mode", "advanced")]
     with pytest.raises(ValueError, match="expert"):
-        bar.set_mode("expert")
+        bar.setMode("expert")
 
 
 def test_save_as_save_rename_delete(setup, monkeypatch):
     bar, values = setup.bar, setup.values
-    bar.set_preset("fast")
+    bar.setPreset("fast")
     values["snr"] = 3
     bar.refresh()
     assert not bar.save_action.isEnabled()
@@ -186,8 +186,8 @@ def test_save_as_save_rename_delete(setup, monkeypatch):
 
     monkeypatch.setattr(bar, "_ask_name", lambda *_args: ("Mine", "For me."))
     bar.save_as_action.trigger()
-    assert (bar.preset.label, bar.preset.description, bar.preset.values["snr"]) == ("Mine", "For me.", 3)
-    assert not bar.is_modified
+    assert (bar.preset().label, bar.preset().description, bar.preset().values["snr"]) == ("Mine", "For me.", 3)
+    assert not bar.isModified()
     assert bar.preset_combo.currentText() == "Mine"
     assert bar.preset_combo.itemText(bar.preset_combo.count() - 2) == "My presets"
     assert not bar.save_action.isEnabled()
@@ -195,33 +195,33 @@ def test_save_as_save_rename_delete(setup, monkeypatch):
     values["snr"] = 4
     bar.refresh()
     bar.save_action.trigger()
-    assert not bar.is_modified
-    assert bar.preset.values["snr"] == 4
+    assert not bar.isModified()
+    assert bar.preset().values["snr"] == 4
 
     monkeypatch.setattr(bar, "_ask_name", lambda *_args: ("Ours", ""))
     bar.rename_action.trigger()
     assert bar.preset_combo.currentText() == "Ours"
-    assert bar.preset.key == "mine"
+    assert bar.preset().key == "mine"
 
     monkeypatch.setattr(hp, "confirm", lambda *_args: False)
     bar.delete_action.trigger()
-    assert bar.preset is not None
+    assert bar.preset() is not None
     monkeypatch.setattr(hp, "confirm", lambda *_args: True)
     bar.delete_action.trigger()
-    assert bar.preset is None
-    assert bar.store.user_presets == []
+    assert bar.preset() is None
+    assert bar.store().user_presets == []
     assert values["snr"] == 4
 
 
 def test_save_keeps_the_parameters_of_a_partial_preset(setup):
     bar = setup.bar
-    mine = bar.store.add("Mine", {"tolerance": 1.0, "removed": 3})
+    mine = bar.store().add("Mine", {"tolerance": 1.0, "removed": 3})
     bar.reload()
-    bar.set_preset(mine.key)
+    bar.setPreset(mine.key)
     setup.values["tolerance"] = 7.0
     bar.save()
-    assert bar.preset.values == {"tolerance": 7.0, "removed": 3}
-    bar.set_preset(None)
+    assert bar.preset().values == {"tolerance": 7.0, "removed": 3}
+    bar.setPreset(None)
     with pytest.raises(PresetError):
         bar.save()
 
@@ -240,14 +240,14 @@ def test_errors_are_shown(setup, monkeypatch):
 
 def test_import_and_export(setup, monkeypatch, tmp_path):
     bar = setup.bar
-    bar.set_preset("fast")
+    bar.setPreset("fast")
     path = str(tmp_path / "fast.json")
     monkeypatch.setattr(hp, "get_save_filename", lambda *_args, **_kwargs: path)
     monkeypatch.setattr(hp, "get_filename", lambda *_args, **_kwargs: path)
     bar.export_action.trigger()
     bar.import_action.trigger()
-    assert [preset.label for preset in bar.store.user_presets] == ["Fast (2)"]
-    assert bar.preset.key == "fast"
+    assert [preset.label for preset in bar.store().user_presets] == ["Fast (2)"]
+    assert bar.preset().key == "fast"
     assert bar.description_label.full_text() == "Imported Fast (2)."
     assert bar.export_all_action.isEnabled()
 
@@ -299,14 +299,14 @@ def test_bind_ordinary_widgets(qtbot):
     events = _record(bar)
     changed = []
     widgets["method"].currentTextChanged.connect(changed.append)
-    bar.set_preset("a")
+    bar.setPreset("a")
     assert changed == ["Wavelet"]  # dependent controls can follow
     assert widgets["iterations"].value() == 5
     assert widgets["suffix"].text() == "_a"
     # the spin box shows 0.13 (or 0.12), which is not a change made by the user
     assert events == [("applied", "a")]
     bar.reload()
-    assert not bar.is_modified
+    assert not bar.isModified()
 
     changes = (
         lambda: widgets["method"].setCurrentIndex(0),
@@ -318,15 +318,15 @@ def test_bind_ordinary_widgets(qtbot):
     )
     for change in changes:
         change()
-        assert bar.is_modified
+        assert bar.isModified()
         bar.revert()
-        assert not bar.is_modified
+        assert not bar.isModified()
 
 
 def test_bind_shows_values_that_do_not_fit(qtbot):
     values = {"method": "Unknown", "tolerance": 500.0, "iterations": "many", "smooth": True}
     bar, widgets = _make_form(qtbot, [Preset("a", values=values)])
-    bar.set_preset("a")
+    bar.setPreset("a")
     assert widgets["smooth"].isChecked()
     assert set(bar.changes()) == {"method", "tolerance", "iterations"}
 
@@ -336,7 +336,7 @@ def test_bind_rejects_unsupported_widget(qtbot):
     qtbot.addWidget(bar)
     with pytest.raises(ValueError, match="Unknown widget"):
         bar.bind({"tolerance": QDial(bar)})
-    assert not bar.is_modified
+    assert not bar.isModified()
 
 
 def test_long_name_keeps_the_marker(qtbot):

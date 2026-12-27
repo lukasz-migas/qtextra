@@ -57,16 +57,16 @@ def _row(builder: QtFilterBuilder, index: int = 0) -> _RuleRow:
 
 
 def _show(builder: QtFilterBuilder, *rules: FilterRule | FilterGroup) -> None:
-    builder.set_filter(FilterGroup("all", list(rules)))
+    builder.setFilter(FilterGroup("all", list(rules)))
 
 
 def test_starts_empty_with_a_hint(builder: QtFilterBuilder) -> None:
-    assert builder.filter == FilterGroup()
+    assert builder.filter() == FilterGroup()
     assert builder._root.hint_label.isVisible()
     assert "No conditions yet" in builder._root.hint_label.text()
     assert builder.count_label.text() == "4 of 4 rows match"
     assert not builder.reset_btn.isEnabled()
-    assert builder.mask().all()
+    assert builder.rowMask().all()
 
 
 def test_without_a_table_nothing_can_be_added(qtbot: QtBot) -> None:
@@ -74,7 +74,11 @@ def test_without_a_table_nothing_can_be_added(qtbot: QtBot) -> None:
     qtbot.addWidget(widget)
     assert not widget._root.add_rule_btn.isEnabled()
     assert "no table" in widget._root.hint_label.text()
-    assert widget.mask().size == 0
+    assert widget.rowMask().size == 0
+
+
+def test_qt_mask_is_not_hidden(builder: QtFilterBuilder) -> None:
+    assert builder.mask().isEmpty()
 
 
 def test_set_filter_round_trips_and_emits_once(builder: QtFilterBuilder, emitted: list[FilterGroup]) -> None:
@@ -87,9 +91,9 @@ def test_set_filter_round_trips_and_emits_once(builder: QtFilterBuilder, emitted
             FilterGroup("all", [FilterRule("class", "is one of", ["PC", "SM"]), FilterRule("class", "contains", " a")]),
         ],
     )
-    builder.set_filter(group)
-    builder.set_filter(group)
-    assert builder.filter == group
+    builder.setFilter(group)
+    builder.setFilter(group)
+    assert builder.filter() == group
     assert emitted == [group]
     builder.clear()
     builder.clear()
@@ -99,7 +103,7 @@ def test_set_filter_round_trips_and_emits_once(builder: QtFilterBuilder, emitted
 def test_the_count_and_mask_follow_the_filter(builder: QtFilterBuilder) -> None:
     _show(builder, FilterRule("mz", ">", 700), FilterRule("class", "is one of", ["PC"]))
     assert builder.count_label.text() == "1 of 4 rows match"
-    assert builder.mask().tolist() == [False, False, True, False]
+    assert builder.rowMask().tolist() == [False, False, True, False]
 
 
 def test_typed_values_apply_after_a_pause(qtbot: QtBot, builder: QtFilterBuilder, emitted: list[FilterGroup]) -> None:
@@ -157,14 +161,14 @@ def test_unusable_conditions_are_outlined_and_explained(builder: QtFilterBuilder
 
 def test_add_duplicate_and_remove(qtbot: QtBot, builder: QtFilterBuilder, emitted: list[FilterGroup]) -> None:
     qtbot.mouseClick(builder._root.add_rule_btn, Qt.MouseButton.LeftButton)
-    assert builder.filter.rules == [FilterRule("mz", ">=")]
+    assert builder.filter().rules == [FilterRule("mz", ">=")]
     assert not builder._root.hint_label.isVisible()
     _row(builder)._editors[0].setText("750")
     _row(builder)._duplicate()
-    assert builder.filter.rules == [FilterRule("mz", ">=", 750)] * 2
+    assert builder.filter().rules == [FilterRule("mz", ">=", 750)] * 2
     _row(builder)._remove()
     _row(builder)._remove()
-    assert builder.filter == FilterGroup()
+    assert builder.filter() == FilterGroup()
     assert len(emitted) == 4
     assert builder._root.hint_label.isVisible()
 
@@ -172,13 +176,13 @@ def test_add_duplicate_and_remove(qtbot: QtBot, builder: QtFilterBuilder, emitte
 def test_add_group_uses_the_other_mode(builder: QtFilterBuilder) -> None:
     builder._root._on_add_group()
     nested = builder._root.items[0]
-    assert builder.filter == FilterGroup("all", [FilterGroup("any", [FilterRule("mz", ">=")])])
+    assert builder.filter() == FilterGroup("all", [FilterGroup("any", [FilterRule("mz", ">=")])])
     assert nested.add_group_btn is None
     nested.items[0]._remove()
     assert "no effect" in nested.hint_label.text()
-    assert builder.mask().all()
+    assert builder.rowMask().all()
     nested._on_remove_clicked()
-    assert builder.filter == FilterGroup()
+    assert builder.filter() == FilterGroup()
 
 
 def test_match_any(qtbot: QtBot, builder: QtFilterBuilder, emitted: list[FilterGroup]) -> None:
@@ -189,7 +193,7 @@ def test_match_any(qtbot: QtBot, builder: QtFilterBuilder, emitted: list[FilterG
     assert emitted == []
     qtbot.mouseClick(any_button, Qt.MouseButton.LeftButton)
     assert [group.mode for group in emitted] == ["any"]
-    assert builder.mask().tolist() == [True, False, False, True]
+    assert builder.rowMask().tolist() == [True, False, False, True]
 
 
 def test_match_any_again_after_reset(qtbot: QtBot, builder: QtFilterBuilder) -> None:
@@ -205,8 +209,8 @@ def test_match_any_again_after_reset(qtbot: QtBot, builder: QtFilterBuilder) -> 
 def test_disabled_condition(builder: QtFilterBuilder, emitted: list[FilterGroup]) -> None:
     _show(builder, FilterRule("mz", "<", 750))
     _row(builder).enabled_check.click()
-    assert builder.filter.rules[0].enabled is False
-    assert builder.mask().all()
+    assert builder.filter().rules[0].enabled is False
+    assert builder.rowMask().all()
     assert not _row(builder)._editor.isEnabled()
     assert len(emitted) == 2
 
@@ -251,7 +255,7 @@ def test_pick_list_with_the_keyboard(qtbot: QtBot, builder: QtFilterBuilder, emi
         qtbot.keyClicks(search, text)
         qtbot.keyClick(search, Qt.Key.Key_Return)
     picker._panel.hide()
-    assert builder.filter.rules[0].value == ["PC", "SM"]
+    assert builder.filter().rules[0].value == ["PC", "SM"]
     assert len(emitted) == 2
 
 
@@ -279,19 +283,19 @@ def test_many_columns_can_be_searched(qtbot: QtBot) -> None:
     combo.lineEdit().editingFinished.emit()
     assert combo.currentText() == "feature 3"
     combo.setCurrentIndex(combo.findText("feature 12"))
-    assert widget.filter.rules == [FilterRule("feature 12", ">", 4)]
+    assert widget.filter().rules == [FilterRule("feature 12", ">", 4)]
 
 
 def test_new_data_keeps_the_conditions(builder: QtFilterBuilder, emitted: list[FilterGroup]) -> None:
     _show(builder, FilterRule("mz", ">", 700), FilterRule("class", "is one of", ["PC"]))
     emitted.clear()
-    builder.set_data(pd.DataFrame({"mz": [1, 1000]}))
-    assert builder.filter.rules == [FilterRule("mz", ">", 700), FilterRule("class", "is one of", ["PC"])]
+    builder.setData(pd.DataFrame({"mz": [1, 1000]}))
+    assert builder.filter().rules == [FilterRule("mz", ">", 700), FilterRule("class", "is one of", ["PC"])]
     assert builder.count_label.text() == "1 of 2 rows match. 1 outlined condition is ignored."
     assert emitted == []
-    builder.set_data(None)
+    builder.setData(None)
     assert builder.count_label.text() == ""
-    assert len(builder.filter.rules) == 2
+    assert len(builder.filter().rules) == 2
 
 
 def test_unusual_tables(qtbot: QtBot) -> None:
@@ -303,7 +307,7 @@ def test_unusual_tables(qtbot: QtBot) -> None:
         _row(widget, -1).column_combo.setCurrentText(name)
         for index in range(_row(widget, -1).operator_combo.count()):
             _row(widget, -1).operator_combo.setCurrentIndex(index)
-    widget.set_data(table.iloc[:0])
+    widget.setData(table.iloc[:0])
     assert widget.count_label.text().startswith("0 of 0 rows match")
 
 
@@ -312,14 +316,14 @@ def test_polars_data(qtbot: QtBot, df: pd.DataFrame) -> None:
     widget = QtFilterBuilder(None, pl.from_pandas(df))
     qtbot.addWidget(widget)
     _show(widget, FilterRule("class", "equals", "pc"))
-    assert widget.mask().tolist() == [True, False, True, False]
+    assert widget.rowMask().tolist() == [True, False, True, False]
 
 
 def test_filters_a_table_and_follows_its_data(qtbot: QtBot, df: pd.DataFrame, builder: QtFilterBuilder) -> None:
     table = QtDataFrameWidget(None, df, editable=True)
     qtbot.addWidget(table)
     _show(builder, FilterRule("mz", ">", 700))
-    builder.set_table(table)
+    builder.setTable(table)
     assert table.visible_rows() == [1, 2, 3]
     table.set_value_filter(2, ["PC"])
     assert table.visible_rows() == [2]
@@ -334,10 +338,10 @@ def test_filters_a_table_and_follows_its_data(qtbot: QtBot, df: pd.DataFrame, bu
     qtbot.waitUntil(lambda: table.visible_rows() == [2])
     assert builder.count_label.text() == "1 of 3 rows match"
 
-    builder.set_table(None)
+    builder.setTable(None)
     assert table.visible_rows() == [0, 1, 2]
     table.set_data(df)
-    assert builder.mask().size == 0
+    assert builder.rowMask().size == 0
 
 
 def test_a_replaced_table_is_let_go(qtbot: QtBot, df: pd.DataFrame, builder: QtFilterBuilder) -> None:
@@ -345,14 +349,14 @@ def test_a_replaced_table_is_let_go(qtbot: QtBot, df: pd.DataFrame, builder: QtF
     qtbot.addWidget(first)
     qtbot.addWidget(second)
     _show(builder, FilterRule("mz", ">", 800))
-    builder.set_table(first)
-    builder.set_table(second)
+    builder.setTable(first)
+    builder.setTable(second)
     assert first.visible_rows() == [0, 1, 2, 3]
     assert second.visible_rows() == [3]
     second.deleteLater()
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     builder.clear()
-    builder.set_data(df)
+    builder.setData(df)
     assert builder.count_label.text() == "4 of 4 rows match"
 
 
@@ -362,23 +366,23 @@ def test_saved_filters_are_shared_through_the_file(qtbot: QtBot, df: pd.DataFram
     qtbot.addWidget(first)
     qtbot.addWidget(second)
     _show(first, FilterRule("mz", ">", 750))
-    first.save_filter("heavy")
-    second.save_filter("light", FilterGroup("all", [FilterRule("mz", "<", 750)]))
+    first.saveFilter("heavy")
+    second.saveFilter("light", FilterGroup("all", [FilterRule("mz", "<", 750)]))
     assert list(json.loads(path.read_text())) == ["heavy", "light"]
-    second.load_filter("heavy")
-    assert second.filter == first.filter
-    second.rename_filter("heavy", "over 750")
-    second.delete_filter("light")
-    second.delete_filter("light")
-    assert list(second.saved_filters) == ["over 750"]
-    assert list(QtFilterBuilder(second, df, path).saved_filters) == ["over 750"]
+    second.loadFilter("heavy")
+    assert second.filter() == first.filter()
+    second.renameFilter("heavy", "over 750")
+    second.deleteFilter("light")
+    second.deleteFilter("light")
+    assert list(second.savedFilters()) == ["over 750"]
+    assert list(QtFilterBuilder(second, df, path).savedFilters()) == ["over 750"]
 
 
 def test_a_saved_filter_does_not_follow_later_edits(builder: QtFilterBuilder) -> None:
     group = FilterGroup("all", [FilterRule("mz", ">", 1)])
-    builder.save_filter("a", group)
+    builder.saveFilter("a", group)
     group.rules.clear()
-    assert len(builder.saved_filters["a"].rules) == 1
+    assert len(builder.savedFilters()["a"].rules) == 1
 
 
 def test_a_corrupt_or_unwritable_file_never_raises(qtbot: QtBot, df: pd.DataFrame, tmp_path: Path) -> None:
@@ -386,14 +390,14 @@ def test_a_corrupt_or_unwritable_file_never_raises(qtbot: QtBot, df: pd.DataFram
     path.write_text("{oops")
     widget = QtFilterBuilder(None, df, path)
     qtbot.addWidget(widget)
-    assert widget.saved_filters == {}
+    assert widget.savedFilters() == {}
 
     (tmp_path / "file").write_text("")
     blocked = QtFilterBuilder(None, df, tmp_path / "file" / "filters.json")
     qtbot.addWidget(blocked)
-    blocked.save_filter("a")
+    blocked.saveFilter("a")
     assert "Could not write" in blocked.count_label.text()
-    assert list(blocked.saved_filters) == ["a"]
+    assert list(blocked.savedFilters()) == ["a"]
     blocked._root._on_add_rule()
     assert "rows match" in blocked.count_label.text()
 
@@ -415,24 +419,24 @@ def test_saved_filter_menu(qtbot: QtBot, builder: QtFilterBuilder, monkeypatch: 
     assert _labels() == ["Save as...", "R&&D", "Rename", "Delete"]
     builder._on_save_as()
     builder._on_save_as()
-    assert list(builder.saved_filters) == ["R&D"]
+    assert list(builder.savedFilters()) == ["R&D"]
     builder.clear()
     builder._on_save_as()  # the name exists and replacing it is declined
     assert confirmed == ["Replace the saved filter 'R&D'?"]
-    assert builder.saved_filters["R&D"].rules
+    assert builder.savedFilters()["R&D"].rules
 
     menu = builder._make_saved_menu()
     next(action for action in menu.actions() if action.text() == "R&&D").trigger()
     hp.delete_menu(menu)
-    assert builder.filter.rules == [FilterRule("mz", ">", 750)]
+    assert builder.filter().rules == [FilterRule("mz", ">", 750)]
 
     builder._on_rename("R&D")
-    assert list(builder.saved_filters) == ["renamed"]
+    assert list(builder.savedFilters()) == ["renamed"]
     builder._on_delete("renamed")
-    assert list(builder.saved_filters) == ["renamed"]
+    assert list(builder.savedFilters()) == ["renamed"]
     monkeypatch.setattr(hp, "confirm", lambda *_args: True)
     builder._on_delete("renamed")
-    assert builder.saved_filters == {}
+    assert builder.savedFilters() == {}
 
 
 def test_menu_opens_and_is_deleted_once_hidden(qtbot: QtBot, builder: QtFilterBuilder) -> None:
@@ -479,7 +483,7 @@ def test_can_be_garbage_collected_while_its_table_lives(qtbot: QtBot, df: pd.Dat
     table = QtDataFrameWidget(None, df)
     qtbot.addWidget(table)
     widget = QtFilterBuilder(None)
-    widget.set_table(table)
+    widget.setTable(table)
     widget._root._on_add_rule()
     widget._timer.start()
     reference = weakref.ref(widget)

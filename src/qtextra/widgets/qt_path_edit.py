@@ -189,39 +189,35 @@ class QtPathEdit(QWidget):
         self._show_status()
 
     # Public API ------------------------------------------------------------------------------------------------------
-    @property
     def path(self) -> Path | None:
         """Chosen path, or the first one when there are several."""
-        return next(iter(self.paths), None)
+        return next(iter(self.paths()), None)
 
-    @property
     def paths(self) -> list[Path]:
         """All chosen paths. They are not necessarily valid."""
         self._flush()
         return list(self._paths)
 
-    @property
     def status(self) -> PathStatus:
         """Result of the last check: "empty", "valid", "warning" or "error". A warning is still valid."""
         self._flush()
         return self._status
 
-    @property
     def message(self) -> str:
         """Explanation of the status, empty when there is nothing to say."""
         self._flush()
         return self._message
 
-    def is_valid(self) -> bool:
+    def isValid(self) -> bool:
         """Return whether the current path can be used."""
         self._flush()
         return self._is_valid()
 
-    def set_path(self, path: PathLike | None) -> None:
+    def setPath(self, path: PathLike | None) -> None:
         """Set the path and check it at once. None or an empty text clears the field."""
-        self.set_paths([] if path is None or not str(path) else [path])
+        self.setPaths([] if path is None or not str(path) else [path])
 
-    def set_paths(self, paths: Sequence[PathLike]) -> None:
+    def setPaths(self, paths: Sequence[PathLike]) -> None:
         """Set all paths and check them at once.
 
         Raises
@@ -235,7 +231,7 @@ class QtPathEdit(QWidget):
 
     def clear(self) -> None:
         """Remove the path."""
-        self.set_paths([])
+        self.setPaths([])
 
     def validate(self) -> bool:
         """Check the current path again, in case the disk changed, and return whether it is valid."""
@@ -334,7 +330,7 @@ class QtPathEdit(QWidget):
 
     def _choose(self, paths: Sequence[Path]) -> None:
         """Use paths that the user picked in one go."""
-        self.set_paths(paths)
+        self.setPaths(paths)
         self._remember()
 
     def _remember(self) -> None:

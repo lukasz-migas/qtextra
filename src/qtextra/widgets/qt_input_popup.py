@@ -156,7 +156,6 @@ class QtInputPopup(QtFramelessPopup, ty.Generic[Editor]):
             editor.setCurrentText(value)
         return QtInputPopup(parent, label, editor, accept_text=accept_text, validator=validator)
 
-    @property
     def value(self) -> ty.Any:
         """Value in the editor; after closing, the accepted value or the original one if cancelled."""
         return self._finished[0] if self._finished else self._read()
@@ -183,7 +182,7 @@ class QtInputPopup(QtFramelessPopup, ty.Generic[Editor]):
         layout.addWidget(self.error_label)
         return layout
 
-    def show_near(self, widget: QWidget, position: str = "below") -> None:
+    def showNear(self, widget: QWidget, position: str = "below") -> None:
         """Show the popup beside ``widget``, kept on screen.
 
         Parameters

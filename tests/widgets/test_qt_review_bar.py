@@ -46,7 +46,7 @@ def _show(qtbot: QtBot, widget: QWidget) -> None:
 
 
 def test_shows_current_item_and_progress(bar):
-    assert bar.current_item == "a"
+    assert bar.currentItem() == "a"
     assert bar.item_label.full_text() == "Item A"
     assert bar.suggestion_label.full_text() == "Suggested: good - low noise"
     assert bar.progress_label.full_text() == "0 of 4 reviewed (good 0, unclear 0, bad 0)"
@@ -54,10 +54,10 @@ def test_shows_current_item_and_progress(bar):
     assert not bar.previous_btn.isEnabled()
     assert not bar.clear_btn.isEnabled()
     assert not bar.undo_btn.isEnabled()
-    bar.next_item()
+    bar.nextItem()
     assert bar.item_label.full_text() == "b"
     assert not bar.accept_btn.isEnabled()
-    bar.next_item()
+    bar.nextItem()
     assert bar.suggestion_label.full_text() == "Suggested: bad"
 
 
@@ -67,23 +67,23 @@ def test_label_and_advance(bar):
     assert events == [("label", "a", "good"), ("item", "b")]
     assert bar.labels() == {"a": "good"}
     assert bar.counts() == {"good": 1, "unclear": 0, "bad": 0}
-    bar.previous_item()
+    bar.previousItem()
     assert bar.label_buttons["good"].isChecked()
 
     # labelling again with the same label confirms it: nothing changes, but the bar moves on
     events.clear()
     bar.label_buttons["good"].click()
     assert events == [("item", "b")]
-    bar.previous_item()
+    bar.previousItem()
     bar.label_buttons["bad"].click()
     assert bar.counts() == {"good": 0, "unclear": 0, "bad": 1}
 
 
 def test_without_auto_advance(bar):
     bar.auto_advance_check.setChecked(False)
-    bar.set_label("good")
-    bar.set_label("good")
-    assert bar.current_item == "a"
+    bar.setLabel("good")
+    bar.setLabel("good")
+    assert bar.currentItem() == "a"
     assert bar.label_buttons["good"].isChecked()
     bar.label_buttons["good"].click()  # a checked button stays checked
     assert bar.label_buttons["good"].isChecked()
@@ -91,21 +91,21 @@ def test_without_auto_advance(bar):
 
 def test_clear_does_not_advance(bar):
     events = _record(bar)
-    bar.set_label("good")
-    bar.go_to("a")
+    bar.setLabel("good")
+    bar.goTo("a")
     events.clear()
     bar.clear_btn.click()
-    bar.set_label(None)
+    bar.setLabel(None)
     assert events == [("label", "a", None)]
     assert bar.labels() == {}
     assert bar.counts()["good"] == 0
 
 
 def test_undo_restores_label_and_item(bar):
-    bar.set_label("good")
-    bar.go_to("a")
-    bar.set_label("bad")
-    bar.go_to("d")
+    bar.setLabel("good")
+    bar.goTo("a")
+    bar.setLabel("bad")
+    bar.goTo("d")
     events = _record(bar)
     bar.undo_btn.click()
     assert events == [("item", "a"), ("label", "a", "good")]
@@ -121,102 +121,102 @@ def test_undo_restores_label_and_item(bar):
 def test_finish_does_not_wrap(bar):
     events = _record(bar)
     for _ in range(4):
-        bar.set_label("good")
-    assert bar.current_item == "d"
+        bar.setLabel("good")
+    assert bar.currentItem() == "d"
     assert events[-2:] == [("label", "d", "good"), ("finished",)]
     assert bar.progress_label.full_text() == "All 4 reviewed (good 4, unclear 0, bad 0)"
     assert not bar.next_btn.isEnabled()
-    bar.next_item()
-    assert bar.current_item == "d"
+    bar.nextItem()
+    assert bar.currentItem() == "d"
     # changing a label later does not finish again
-    bar.set_label("bad")
+    bar.setLabel("bad")
     assert events.count(("finished",)) == 1
 
 
 def test_finish_in_the_middle_stays_on_the_item(bar):
-    bar.set_labels({"a": "good", "c": "good", "d": "good"})
-    bar.go_to_unreviewed()
+    bar.setLabels({"a": "good", "c": "good", "d": "good"})
+    bar.goToUnreviewed()
     events = _record(bar)
-    bar.set_label("bad")
+    bar.setLabel("bad")
     assert events == [("label", "b", "bad"), ("finished",)]
-    assert bar.current_item == "b"
+    assert bar.currentItem() == "b"
 
 
 def test_end_of_list_with_items_left(bar):
-    bar.go_to("d")
+    bar.goTo("d")
     assert not bar.unreviewed_btn.isHidden()
     assert "(3)" in bar.unreviewed_btn.text()
-    bar.set_label("good")
-    assert bar.current_item == "d"
+    bar.setLabel("good")
+    assert bar.currentItem() == "d"
     bar.unreviewed_btn.click()
-    assert bar.current_item == "a"
+    assert bar.currentItem() == "a"
     assert bar.unreviewed_btn.isHidden()
 
 
 def test_skip_reviewed(bar):
-    bar.set_labels({"b": "good", "c": "bad"})
+    bar.setLabels({"b": "good", "c": "bad"})
     bar.skip_reviewed_check.setChecked(True)
-    bar.next_item()
-    assert bar.current_item == "d"
+    bar.nextItem()
+    assert bar.currentItem() == "d"
     assert not bar.next_btn.isEnabled()
-    bar.previous_item()
-    assert bar.current_item == "a"
+    bar.previousItem()
+    assert bar.currentItem() == "a"
     assert not bar.previous_btn.isEnabled()
     # with nothing left to skip to, every item can be reached again
-    bar.set_labels(dict.fromkeys("abcd", "good"))
-    assert not bar.go_to_unreviewed()
-    bar.next_item()
-    assert bar.current_item == "b"
+    bar.setLabels(dict.fromkeys("abcd", "good"))
+    assert not bar.goToUnreviewed()
+    bar.nextItem()
+    assert bar.currentItem() == "b"
 
 
 def test_accept_suggestion(bar):
     bar.accept_btn.click()
     assert bar.labels() == {"a": "good"}
-    bar.accept_suggestion()  # "b" has no suggestion
-    assert bar.current_item == "b"
+    bar.acceptSuggestion()  # "b" has no suggestion
+    assert bar.currentItem() == "b"
     assert bar.labels() == {"a": "good"}
 
 
 def test_set_labels_is_silent_and_ignores_unknown_items(bar):
     events = _record(bar)
-    bar.set_label("good")
+    bar.setLabel("good")
     events.clear()
-    bar.set_labels({"d": "bad", "a": "unclear", "other": "good"})
+    bar.setLabels({"d": "bad", "a": "unclear", "other": "good"})
     assert events == []
     assert list(bar.labels().items()) == [("a", "unclear"), ("d", "bad")]
     assert bar.counts() == {"good": 0, "unclear": 1, "bad": 1}
     assert not bar.undo_btn.isEnabled()
     with pytest.raises(ValueError, match="great"):
-        bar.set_labels({"a": "great"})
+        bar.setLabels({"a": "great"})
 
 
 def test_set_items(bar):
-    bar.set_label("good")
+    bar.setLabel("good")
     events = _record(bar)
-    bar.set_items([1, 2])
-    assert (bar.current_item, bar.labels()) == (1, {})
-    bar.set_items([1, 2, 3])
-    bar.set_items([])
-    assert bar.current_item is None
+    bar.setItems([1, 2])
+    assert (bar.currentItem(), bar.labels()) == (1, {})
+    bar.setItems([1, 2, 3])
+    bar.setItems([])
+    assert bar.currentItem() is None
     assert events == [("item", 1), ("item", None)]
     assert bar.item_label.full_text() == "No items to review."
     # nothing to act on
-    for action in (bar.next_item, bar.previous_item, bar.accept_suggestion, bar.undo, lambda: bar.set_label("good")):
+    for action in (bar.nextItem, bar.previousItem, bar.acceptSuggestion, bar.undo, lambda: bar.setLabel("good")):
         action()
-    assert not bar.go_to_unreviewed()
+    assert not bar.goToUnreviewed()
     assert len(events) == 2
     with pytest.raises(ValueError, match="different identifiers"):
-        bar.set_items([1, 1])
+        bar.setItems([1, 1])
     with pytest.raises(ValueError, match="great"):
-        bar.set_items([ReviewItem(1, suggestion="great")])
+        bar.setItems([ReviewItem(1, suggestion="great")])
     with pytest.raises(KeyError):
-        bar.go_to("a")
+        bar.goTo("a")
 
 
 def test_slot_may_replace_the_items(bar):
-    bar.evt_labelled.connect(lambda *_args: bar.set_items([10, 11]))
-    bar.set_label("good")
-    assert bar.current_item == 10
+    bar.evt_labelled.connect(lambda *_args: bar.setItems([10, 11]))
+    bar.setLabel("good")
+    assert bar.currentItem() == 10
     assert bar.labels() == {}
 
 
@@ -253,12 +253,12 @@ def test_keys(qtbot, bar):
         (KEY.Key_3, "d", {"a": "good", "b": "unclear", "d": "bad"}),
     ):
         qtbot.keyClick(bar, key)
-        assert bar.current_item == item
+        assert bar.currentItem() == item
         if labels is not None:
             assert bar.labels() == labels
     qtbot.keyClick(bar, KEY.Key_Z, Qt.KeyboardModifier.ControlModifier)
     qtbot.keyClick(bar, KEY.Key_Z, Qt.KeyboardModifier.ControlModifier)
-    assert bar.current_item == "c"
+    assert bar.currentItem() == "c"
     assert bar.labels() == {"a": "good", "b": "unclear", "c": "bad"}
 
 
@@ -267,10 +267,10 @@ def test_keys_keep_working_when_the_focused_button_is_disabled(qtbot, bar):
     bar.next_btn.setFocus()
     for _ in range(3):
         qtbot.keyClick(bar.next_btn, KEY.Key_Space)
-    assert bar.current_item == "d"
+    assert bar.currentItem() == "d"
     assert bar.hasFocus()
     qtbot.keyClick(bar, KEY.Key_Left)
-    assert bar.current_item == "c"
+    assert bar.currentItem() == "c"
 
 
 def _window(qtbot: QtBot) -> tuple[QWidget, QtReviewBar, QLineEdit, QSpinBox, QWidget]:
@@ -290,20 +290,20 @@ def test_shortcut_scope(qtbot):
     view.setFocus()
     qtbot.keyClick(view, KEY.Key_G)
     assert bar.labels() == {}
-    bar.set_shortcut_scope(window)
-    bar.set_shortcut_scope(window)
+    bar.setShortcutScope(window)
+    bar.setShortcutScope(window)
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     qtbot.keyClick(view, KEY.Key_G)
     assert bar.labels() == {0: "good"}
-    bar.set_shortcut_scope(bar)
+    bar.setShortcutScope(bar)
     qtbot.keyClick(view, KEY.Key_G)
     assert bar.labels() == {0: "good"}
 
 
 def test_keys_are_off_while_typing(qtbot):
     window, bar, edit, spin, view = _window(qtbot)
-    bar.set_items([ReviewItem(i, suggestion="good") for i in range(5)])
-    bar.set_shortcut_scope(window)
+    bar.setItems([ReviewItem(i, suggestion="good") for i in range(5)])
+    bar.setShortcutScope(window)
     entered = []
     edit.returnPressed.connect(lambda: entered.append(edit.text()))
     edit.setFocus()
@@ -316,7 +316,7 @@ def test_keys_are_off_while_typing(qtbot):
     spin.selectAll()
     qtbot.keyClicks(spin, "3")
     assert spin.value() == 3
-    assert (bar.current_item, bar.labels()) == (0, {})
+    assert (bar.currentItem(), bar.labels()) == (0, {})
     view.setFocus()
     qtbot.keyClick(view, KEY.Key_Return)
     assert bar.labels() == {0: "good"}
@@ -328,7 +328,7 @@ def test_keys_are_off_while_typing(qtbot):
 
 def test_deleted_bar_removes_its_shortcuts_from_the_scope(qtbot):
     window, bar, *_ = _window(qtbot)
-    bar.set_shortcut_scope(window)
+    bar.setShortcutScope(window)
     ref = weakref.ref(bar)
     bar.deleteLater()
     del bar
@@ -342,11 +342,11 @@ def test_deleted_bar_removes_its_shortcuts_from_the_scope(qtbot):
 def test_scope_can_be_deleted_before_the_bar(qtbot):
     scope, bar = QWidget(), QtReviewBar(None, LABELS, [1, 2])
     qtbot.addWidget(bar)
-    bar.set_shortcut_scope(scope)
+    bar.setShortcutScope(scope)
     scope.deleteLater()
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     bar._on_focus_changed(None, None)
-    bar.set_shortcut_scope(bar)
+    bar.setShortcutScope(bar)
     assert bar.findChildren(QShortcut)
 
 
@@ -362,7 +362,7 @@ def test_compact_bar_wraps(qtbot):
 
 
 def test_colors_follow_the_theme(qtbot, bar):
-    bar.set_labels({"a": "good", "b": "bad"})
+    bar.setLabels({"a": "good", "b": "bad"})
     bar.show()
     theme = THEMES.theme
     try:
@@ -380,12 +380,12 @@ def test_many_items_are_quick(qtbot):
     bar = QtReviewBar(None, LABELS, range(50_000), skip_reviewed=True)
     qtbot.addWidget(bar)
     bar.show()
-    bar.set_labels(dict.fromkeys(range(49_000), "good"))
-    bar.go_to_unreviewed()
+    bar.setLabels(dict.fromkeys(range(49_000), "good"))
+    bar.goToUnreviewed()
     start = time.perf_counter()
     for _ in range(100):
-        bar.set_label("bad")
+        bar.setLabel("bad")
     # about 1.4 s on a laptop; the limit only catches work that grows with every item, such as repainting them all
     assert time.perf_counter() - start < 10
     assert bar.counts() == {"good": 49_000, "unclear": 0, "bad": 100}
-    assert bar.current_item == 49_100
+    assert bar.currentItem() == 49_100

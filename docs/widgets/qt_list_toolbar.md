@@ -17,15 +17,15 @@ Source: `examples/qt_list_toolbar.py`
 
 ```python
 toolbar = QtListToolbar(parent, mask_list, placeholder="Search masks...")
-toolbar.add_action("Export", "export", export_masks, "Export the selected masks")
-toolbar.add_action("Rename", "edit", rename_mask, "Rename the mask", requires="single")
-toolbar.set_sort_options(
+toolbar.addListAction("Export", "export", export_masks, "Export the selected masks")
+toolbar.addListAction("Rename", "edit", rename_mask, "Rename the mask", requires="single")
+toolbar.setSortOptions(
     {
         "Name": lambda mask: mask.name.lower(),
         "Size": lambda mask: mask.n_pixels,
     }
 )
-toolbar.sort_by("Name")
+toolbar.sortBy("Name")
 toolbar.evt_selection_changed.connect(lambda n: print(n, "selected"))
 ```
 

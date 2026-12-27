@@ -53,10 +53,10 @@ next_ion.activated.connect(partial(log.appendPlainText, "Next ion image"))
 
 THEMES.apply(window)
 sheet = QtShortcutSheet.install(window, shortcut="F1")
-sheet.add_entries("Canvas", [("Space", "Pan while held"), ("Shift+drag", "Zoom to box"), ("Wheel", "Zoom")])
-sheet.add_entries("Regions", [("Click", "Add a polygon point"), ("Right-click", "Close the polygon")])
+sheet.addEntries("Canvas", [("Space", "Pan while held"), ("Shift+drag", "Zoom to box"), ("Wheel", "Zoom")])
+sheet.addEntries("Regions", [("Click", "Add a polygon point"), ("Right-click", "Close the polygon")])
 
 window.resize(1000, 640)
 window.show()
-sheet.show_sheet()
+sheet.showSheet()
 app.exec()

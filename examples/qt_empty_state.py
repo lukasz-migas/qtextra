@@ -87,7 +87,7 @@ results_state = QtEmptyState.attach(results_view, auto=True)
 
 def run_annotation() -> None:
     """Pretend to annotate, then fill the table."""
-    results_state.set_loading("Annotating 3 features", "This takes a few seconds.")
+    results_state.setLoading("Annotating 3 features", "This takes a few seconds.")
 
     def done() -> None:
         for row in (("m/z 760.585", "PC 34:1", "0.94"), ("m/z 798.541", "PC 34:1 + K", "0.88")):
@@ -97,7 +97,7 @@ def run_annotation() -> None:
     later(1500, results_state, done)
 
 
-results_state.set_empty(
+results_state.setEmpty(
     "No results yet",
     "Run the annotation to match features against the database.",
     icon="mdi6.table-search",
@@ -109,7 +109,7 @@ spectrum = hp.make_label(window, "", alignment=Qt.AlignmentFlag.AlignCenter)
 spectrum.setPixmap(make_spectrum())
 add_panel(0, 1, "Mean spectrum", spectrum)
 spectrum_state = QtEmptyState.attach(spectrum)
-spectrum_state.set_loading("Loading spectrum", "Reading 12 480 pixels.")
+spectrum_state.setLoading("Loading spectrum", "Reading 12 480 pixels.")
 later(5000, spectrum_state, spectrum_state.clear)
 
 # 3. filtered list
@@ -132,7 +132,7 @@ def apply_filter(text: str) -> None:
     """Filter the samples and explain an empty result."""
     proxy.setFilterFixedString(text)
     if proxy.rowCount() == 0:
-        samples_state.set_no_matches(
+        samples_state.setNoMatches(
             hint=f'No sample contains "{text}".',
             action=("Clear filters", search.clear),
         )
@@ -150,11 +150,11 @@ image_state = QtEmptyState.attach(image)
 
 def reload_image() -> None:
     """Pretend to read the image again, successfully this time."""
-    image_state.set_loading("Loading image")
+    image_state.setLoading("Loading image")
     later(1000, image_state, image_state.clear)
 
 
-image_state.set_error(
+image_state.setError(
     "Could not read the image",
     "The dataset file may be on a disconnected drive. Reconnect it and try again.",
     details="OSError: [Errno 5] Input/output error: '/data/liver_01.zarr/images/760.585'",

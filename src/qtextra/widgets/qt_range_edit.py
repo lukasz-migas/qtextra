@@ -472,9 +472,9 @@ class QtRangeEdit(QWidget):
             if first and second:
                 QWidget.setTabOrder(first, second)
 
-        self.set_bounds(minimum, maximum)
+        self.setBounds(minimum, maximum)
         if value is not None:
-            self.set_value(*value)
+            self.setValue(*value)
 
     def _make_spin_box(self, name: str, suffix: str) -> _SpinBox:
         spin = _SpinBox(self, name)
@@ -487,26 +487,24 @@ class QtRangeEdit(QWidget):
         return spin
 
     # Public API ------------------------------------------------------------------------------------------------------
-    @property
     def value(self) -> tuple[float, float]:
         """Selected (low, high) range. Accepts a number that is still being typed."""
         self._low_spin.accept_typed()
         self._high_spin.accept_typed()
         return self._as_value(self._low, self._high)
 
-    def set_value(self, low: float, high: float) -> None:
+    def setValue(self, low: float, high: float) -> None:
         """Select a range. Values are ordered, limited to the bounds and rounded to the number of decimals."""
         if math.isnan(low) or math.isnan(high):
             raise ValueError("The range limits must be numbers, not NaN.")
         low, high = sorted((low, high))
         self._change(low, high, by_user=False)
 
-    @property
     def bounds(self) -> tuple[float, float]:
         """Lowest and highest value that can be selected."""
         return self._as_value(self._minimum, self._maximum)
 
-    def set_bounds(self, minimum: float, maximum: float) -> None:
+    def setBounds(self, minimum: float, maximum: float) -> None:
         """Set the lowest and highest value that can be selected.
 
         A full range stays full. Any other range is limited to the new bounds, or reset when nothing of it is left.
@@ -520,7 +518,7 @@ class QtRangeEdit(QWidget):
             minimum = minimum if minimum > 0 else min(self._resolution, maximum)
 
         low, high = self._low, self._high
-        if self.is_full_range or low > maximum or high < minimum:
+        if self.isFullRange() or low > maximum or high < minimum:
             low, high = minimum, maximum
         self._minimum, self._maximum = minimum, maximum
 
@@ -535,12 +533,12 @@ class QtRangeEdit(QWidget):
         if not self._change(low, high, by_user=False):
             self._sync()
 
-    def set_data(self, values: npt.ArrayLike | None) -> None:
+    def setData(self, values: npt.ArrayLike | None) -> None:
         """Take the bounds and the histogram from data. ``None`` removes the histogram.
 
         NaN and infinite values are ignored. With ``log=True``, values at or below zero have no place on the track:
         they get no bar, and the readout counts them as outside the range. The current range is kept as described in
-        :meth:`set_bounds`. Bounds do not change when there is nothing to show.
+        :meth:`setBounds`. Bounds do not change when there is nothing to show.
 
         The values are copied and sorted once, so moving the handles never goes through the data again.
         """
@@ -556,7 +554,7 @@ class QtRangeEdit(QWidget):
             if self._log:
                 shown = shown[np.searchsorted(shown, 0, side="right") :]
             if shown.size:
-                self.set_bounds(float(shown[0]), float(shown[-1]))
+                self.setBounds(float(shown[0]), float(shown[-1]))
                 return
         self._update_histogram()
         self._update_readout()
@@ -565,8 +563,7 @@ class QtRangeEdit(QWidget):
         """Select the full range."""
         self._change(self._minimum, self._maximum, by_user=False)
 
-    @property
-    def is_full_range(self) -> bool:
+    def isFullRange(self) -> bool:
         """Whether nothing is cut off."""
         return self._low <= self._minimum and self._high >= self._maximum
 
@@ -687,7 +684,7 @@ if __name__ == "__main__":  # pragma: no cover
 
         app, frame, ha = qframe(False)
         widget = QtRangeEdit(frame, suffix=" Da")
-        widget.set_data(np.random.default_rng(0).normal(500, 100, 10_000))
+        widget.setData(np.random.default_rng(0).normal(500, 100, 10_000))
         widget.evt_value_changed.connect(print)
         ha.addWidget(widget)
         frame.show()

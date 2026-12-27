@@ -108,13 +108,13 @@ def record(signal):
 def test_without_list(qtbot):
     toolbar = QtListToolbar()
     qtbot.addWidget(toolbar)
-    toolbar.set_all_checked(True)
-    toolbar.set_filter_text("a")
-    toolbar.set_sort_options({"Name": lambda m: m.name})
-    toolbar.sort_by("Name")
+    toolbar.setAllChecked(True)
+    toolbar.setFilterText("a")
+    toolbar.setSortOptions({"Name": lambda m: m.name})
+    toolbar.sortBy("Name")
     assert toolbar.count_label.text() == "No rows"
     assert not toolbar.check_all.isEnabled()
-    assert toolbar.checked_models() == []
+    assert toolbar.checkedModels() == []
 
 
 def test_user_toggle_updates_count(toolbar, rows, qtbot):
@@ -137,7 +137,7 @@ def test_added_row_is_followed(toolbar, rows, qtbot):
 
 
 def test_remove_and_clear(toolbar, rows, qtbot):
-    toolbar.set_all_checked(True)
+    toolbar.setAllChecked(True)
     seen = record(toolbar.evt_selection_changed)
     rows.remove_by_item_model(row(rows, "alpha").itemModel())
     qtbot.waitUntil(lambda: toolbar.count_label.text() == "3 of 3 selected")
@@ -161,42 +161,42 @@ def test_plain_qt_clear_is_noticed(qtbot):
 def test_check_all_click_cycle(toolbar, rows):
     seen = record(toolbar.evt_selection_changed)
     toolbar.check_all.click()
-    assert toolbar.n_checked == 4
+    assert toolbar.checkedCount() == 4
     assert toolbar.check_all.checkState() == Checked
     toolbar.check_all.click()
-    assert toolbar.n_checked == 0
+    assert toolbar.checkedCount() == 0
     assert toolbar.check_all.checkState() == Unchecked
     # a partial selection is completed first
     row(rows, "beta").set_state(True)
     toolbar.refresh()
     assert toolbar.check_all.checkState() == Partial
     toolbar.check_all.click()
-    assert toolbar.n_checked == 4
+    assert toolbar.checkedCount() == 4
     assert seen == [4, 0, 1, 4]
 
 
 def test_check_all_emits_once_after_events(toolbar, qtbot):
     seen = record(toolbar.evt_selection_changed)
-    toolbar.set_all_checked(True)
-    toolbar.set_all_checked(True)
+    toolbar.setAllChecked(True)
+    toolbar.setAllChecked(True)
     qtbot.wait(20)
     assert seen == [4]
 
 
 def test_check_all_only_touches_shown_rows(toolbar, rows):
-    toolbar.set_filter_text("AL")
+    toolbar.setFilterText("AL")
     assert shown(rows) == {"alpha", "alto"}
     assert toolbar.count_label.text() == "0 selected, 2 of 4 shown"
     toolbar.check_all.click()
-    assert {m.name for m in toolbar.checked_models()} == {"alpha", "alto"}
+    assert {m.name for m in toolbar.checkedModels()} == {"alpha", "alto"}
     assert toolbar.check_all.checkState() == Checked
 
-    toolbar.set_filter_text("alto")
+    toolbar.setFilterText("alto")
     assert toolbar.count_label.text() == "2 selected (1 hidden), 1 of 4 shown"
     assert "hidden by the search" in toolbar.count_label.toolTip()
     toolbar.check_all.click()
-    assert [m.name for m in toolbar.checked_models()] == ["alpha"]
-    toolbar.set_filter_text("")
+    assert [m.name for m in toolbar.checkedModels()] == ["alpha"]
+    toolbar.setFilterText("")
     assert toolbar.count_label.text() == "1 of 4 selected"
 
 
@@ -207,7 +207,7 @@ def test_search_is_debounced(toolbar, rows, qtbot):
     assert len(shown(rows)) == 4
     qtbot.waitUntil(lambda: seen == ["alp"])
     assert shown(rows) == {"alpha"}
-    assert toolbar.filter_text == "alp"
+    assert toolbar.filterText() == "alp"
 
 
 def test_escape_clears_and_enter_applies(qtbot):
@@ -232,7 +232,7 @@ def test_escape_clears_and_enter_applies(qtbot):
 
 
 def test_filter_applies_to_new_rows(toolbar, rows, qtbot):
-    toolbar.set_filter_text("al")
+    toolbar.setFilterText("al")
     rows.append_item(Model("zeta"))
     rows.append_item(Model("algae"))
     qtbot.waitUntil(lambda: toolbar.count_label.text() == "0 selected, 3 of 6 shown")
@@ -244,7 +244,7 @@ def test_search_by_name_without_search_terms(qtbot):
     qtbot.addWidget(rows)
     toolbar = QtListToolbar(None, fill(rows))
     qtbot.addWidget(toolbar)
-    toolbar.set_filter_text("gam")
+    toolbar.setFilterText("gam")
     assert shown(rows) == {"gamma"}
 
 
@@ -256,11 +256,11 @@ def test_scroll_list_layout_after_filter(qtbot):
     rows.resize(200, 200)
     rows.show()
     full = rows.widget().height()
-    toolbar.set_filter_text("r5")
+    toolbar.setFilterText("r5")
     qtbot.waitUntil(lambda: rows.widget().height() < full / 2)
     tops = [widget.y() for widget in rows.widget_iter()]
     assert tops == sorted(set(tops))
-    toolbar.set_filter_text("")
+    toolbar.setFilterText("")
     qtbot.waitUntil(lambda: rows.widget().height() == full)
 
 
@@ -273,7 +273,7 @@ def test_no_search_box(rows, qtbot):
 def test_actions_follow_selection(toolbar, rows):
     calls = {}
     buttons = {
-        requires: toolbar.add_action(
+        requires: toolbar.addListAction(
             requires.title(), "delete", lambda models, r=requires: calls.__setitem__(r, models), "Do it", requires
         )
         for requires in ("any", "checked", "single", "items")
@@ -295,7 +295,7 @@ def test_actions_follow_selection(toolbar, rows):
     assert [m.name for m in calls["checked"]] == [m.name for m in calls["single"]] == ["beta"]
     assert [m.name for m in calls["any"]] == [m.name for m in calls["items"]] == names(rows)
 
-    toolbar.set_all_checked(True)
+    toolbar.setAllChecked(True)
     assert enabled() == {"any", "checked", "items"}
     rows.reset_data()
     toolbar.refresh()
@@ -305,9 +305,9 @@ def test_actions_follow_selection(toolbar, rows):
 
 def test_action_checks_requirement_at_click(toolbar, rows):
     calls = []
-    button = toolbar.add_action("Remove", "delete", calls.append)
+    button = toolbar.addListAction("Remove", "delete", calls.append)
     assert button.toolTip().startswith("Remove")
-    toolbar.set_all_checked(True)
+    toolbar.setAllChecked(True)
     rows.reset_data()  # the toolbar has not caught up yet
     assert button.isEnabled()
     button.click()
@@ -319,7 +319,7 @@ def test_action_can_remove_rows(toolbar, rows, qtbot):
         for model in models:
             rows.remove_by_item_model(model)
 
-    button = toolbar.add_action("Remove", "delete", remove)
+    button = toolbar.addListAction("Remove", "delete", remove)
     row(rows, "alpha").set_state(True)
     row(rows, "beta").set_state(True)
     toolbar.refresh()
@@ -330,22 +330,22 @@ def test_action_can_remove_rows(toolbar, rows, qtbot):
 
 def test_action_invalid_requires(toolbar):
     with pytest.raises(ValueError, match="requires"):
-        toolbar.add_action("X", "delete", print, requires="two")
+        toolbar.addListAction("X", "delete", print, requires="two")
 
 
 def test_sort(toolbar, rows, qtbot):
     assert toolbar.sort_btn.isHidden()
-    toolbar.set_sort_options({"Name": lambda m: m.name, "Size": lambda m: m.size})
+    toolbar.setSortOptions({"Name": lambda m: m.name, "Size": lambda m: m.size})
     assert not toolbar.sort_btn.isHidden()
     row(rows, "gamma").set_state(True)
     widgets = {widget.itemModel().name: widget for widget in rows.all_widget_iter()}
 
-    toolbar.sort_by("Name")
+    toolbar.sortBy("Name")
     assert names(rows) == ["alpha", "alto", "beta", "gamma"]
-    toolbar.sort_by("Size", descending=True)
+    toolbar.sortBy("Size", descending=True)
     assert names(rows) == ["alto", "beta", "gamma", "alpha"]
     assert toolbar.sort_btn.toolTip() == "Sorted by Size, descending"
-    assert [m.name for m in toolbar.checked_models()] == ["gamma"]
+    assert [m.name for m in toolbar.checkedModels()] == ["gamma"]
 
     # the row widgets survive, also after the event loop has run
     qtbot.wait(20)
@@ -355,18 +355,18 @@ def test_sort(toolbar, rows, qtbot):
     rows.append_item(Model("mid", 4))
     rows.append_item(Model("none", None))
     qtbot.waitUntil(lambda: names(rows) == ["alto", "mid", "beta", "gamma", "alpha", "none"])
-    toolbar.sort_by("Size")
+    toolbar.sortBy("Size")
     assert names(rows) == ["alpha", "gamma", "beta", "mid", "alto", "none"]
 
     with pytest.raises(ValueError, match="sort option"):
-        toolbar.sort_by("Color")
+        toolbar.sortBy("Color")
 
 
 def test_sort_is_visible_on_screen(toolbar, rows):
     rows.resize(200, 400)
     rows.show()
-    toolbar.set_sort_options({"Name": lambda m: m.name})
-    toolbar.sort_by("Name")
+    toolbar.setSortOptions({"Name": lambda m: m.name})
+    toolbar.sortBy("Name")
     if isinstance(rows, QtListScrollWidget):
         tops = [widget.y() for widget in rows.all_widget_iter()]
     else:
@@ -381,10 +381,10 @@ def test_sort_keeps_filter_selection_and_text(qtbot):
     qtbot.addWidget(toolbar)
     rows.item(0).setText("text")
     rows.select_by_index(0)
-    toolbar.set_filter_text("a")
-    toolbar.set_filter_text("al")
-    toolbar.set_sort_options({"Name": lambda m: m.name})
-    toolbar.sort_by("Name", descending=True)
+    toolbar.setFilterText("a")
+    toolbar.setFilterText("al")
+    toolbar.setSortOptions({"Name": lambda m: m.name})
+    toolbar.sortBy("Name", descending=True)
     assert names(rows) == ["gamma", "beta", "alto", "alpha"]
     assert shown(rows) == {"alpha", "alto"}
     assert rows.currentItem().item_model.name == "beta"
@@ -393,8 +393,8 @@ def test_sort_keeps_filter_selection_and_text(qtbot):
 
 
 def test_sort_menu(toolbar, rows):
-    toolbar.set_sort_options({"Name": lambda m: m.name, "Size": lambda m: m.size})
-    toolbar.sort_by("Name")
+    toolbar.setSortOptions({"Name": lambda m: m.name, "Size": lambda m: m.size})
+    toolbar.sortBy("Name")
     menu = toolbar._make_sort_menu()
     actions = {action.text(): action for action in menu.actions() if action.text()}
     assert list(actions) == ["Name", "Size", "Ascending", "Descending"]
@@ -407,14 +407,14 @@ def test_sort_menu(toolbar, rows):
 
 
 def test_set_list(toolbar, rows, qtbot):
-    toolbar.set_filter_text("al")
+    toolbar.setFilterText("al")
     other = RowList()
     qtbot.addWidget(other)
     fill(other, [("alone", 1), ("other", 2)])
     row(other, "alone").set_state(True)
     seen = record(toolbar.evt_selection_changed)
-    toolbar.set_list(other)
-    assert toolbar.list_widget is other
+    toolbar.setListWidget(other)
+    assert toolbar.listWidget() is other
     assert len(shown(rows)) == 4
     assert shown(other) == {"alone"}
     assert toolbar.count_label.text() == "1 selected, 1 of 2 shown"
@@ -426,7 +426,7 @@ def test_set_list(toolbar, rows, qtbot):
     assert seen == [1]
     assert len(shown(rows)) == 5
 
-    toolbar.set_list(None)
+    toolbar.setListWidget(None)
     assert toolbar.count_label.text() == "No rows"
     assert seen == [1, 0]
 
@@ -438,8 +438,8 @@ def test_deleted_list(qtbot):
     with qtbot.waitSignal(rows.destroyed):
         rows.deleteLater()
     toolbar.refresh()
-    toolbar.set_all_checked(True)
-    assert toolbar.list_widget is None
+    toolbar.setAllChecked(True)
+    assert toolbar.listWidget() is None
     assert toolbar.count_label.text() == "No rows"
 
 
@@ -459,18 +459,18 @@ def test_updates_are_coalesced(qtbot, monkeypatch):
 
 
 def test_buttons_stay_in_place(toolbar, rows, qtbot):
-    button = toolbar.add_action("Remove", "delete", print)
+    button = toolbar.addListAction("Remove", "delete", print)
     toolbar.resize(600, 40)
     toolbar.show()
     x = button.x()
-    toolbar.set_all_checked(True)
+    toolbar.setAllChecked(True)
     qtbot.wait(1)
     assert button.x() == x
 
 
 def test_keyboard_access(toolbar):
-    button = toolbar.add_action("Remove", "delete", print)
-    toolbar.set_sort_options({"Name": lambda m: m.name})
+    button = toolbar.addListAction("Remove", "delete", print)
+    toolbar.setSortOptions({"Name": lambda m: m.name})
     for widget in (toolbar.check_all, button, toolbar.search_edit, toolbar.sort_btn):
         assert widget.focusPolicy() & Qt.FocusPolicy.TabFocus
         assert widget.accessibleName()

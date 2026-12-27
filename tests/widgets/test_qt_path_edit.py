@@ -75,11 +75,11 @@ def type_text(qtbot, widget: QtPathEdit, text: str) -> None:
 )
 def test_validation(make, root, kwargs, name, status, message):
     widget = make(**kwargs)
-    widget.set_path(root / name)
-    assert widget.status == status
-    assert widget.is_valid() == (status != "error")
+    widget.setPath(root / name)
+    assert widget.status() == status
+    assert widget.isValid() == (status != "error")
     if message is not None:
-        assert widget.message == message
+        assert widget.message() == message
         assert widget.message_label.text() == message
 
 
@@ -90,29 +90,29 @@ def test_save_into_read_only_folder(make, root):
     folder.chmod(0o500)
     try:
         widget = make(mode="save_file")
-        widget.set_path(folder / "new.csv")
-        assert widget.status == "error"
-        assert "cannot write" in widget.message
+        widget.setPath(folder / "new.csv")
+        assert widget.status() == "error"
+        assert "cannot write" in widget.message()
     finally:
         folder.chmod(0o700)
 
 
 def test_empty(make):
     optional, required = make(), make(required=True)
-    assert (optional.status, optional.is_valid(), optional.message) == ("empty", True, "")
-    assert (required.status, required.is_valid(), required.message) == ("empty", False, "Required")
-    assert optional.path is None
-    assert optional.paths == []
+    assert (optional.status(), optional.isValid(), optional.message()) == ("empty", True, "")
+    assert (required.status(), required.isValid(), required.message()) == ("empty", False, "Required")
+    assert optional.path() is None
+    assert optional.paths() == []
 
 
 def test_signals_are_emitted_once_per_change(make, root):
     widget = make(required=True)
-    widget.set_path(root / "a.csv")
+    widget.setPath(root / "a.csv")
     assert widget.log == [root / "a.csv", True]
-    widget.set_path(str(root / "a.csv"))
+    widget.setPath(str(root / "a.csv"))
     widget.validate()
     assert widget.log == [root / "a.csv", True]
-    widget.set_path(root / "b.csv")
+    widget.setPath(root / "b.csv")
     assert widget.log[2:] == [root / "b.csv"]
     widget.clear()
     widget.clear()
@@ -138,8 +138,8 @@ def test_reading_the_path_while_typing_is_up_to_date(qtbot, make, root):
     widget = make()
     type_text(qtbot, widget, str(root / "missing"))
     assert widget.log == []
-    assert not widget.is_valid()
-    assert widget.path == root / "missing"
+    assert not widget.isValid()
+    assert widget.path() == root / "missing"
     assert widget.log == [root / "missing", False]
     assert not widget._validate_timer.isActive()
 
@@ -165,19 +165,19 @@ def test_file_url_with_spaces(qtbot, make, root):
         widget,
         QUrl.fromLocalFile(str(root / "my file.csv")).toString(QUrl.ComponentFormattingOption.FullyEncoded),
     )
-    assert widget.path == root / "my file.csv"
+    assert widget.path() == root / "my file.csv"
 
 
 def test_relative_text_is_refused(qtbot, make):
     widget = make(mode="save_file")
     type_text(qtbot, widget, "results.csv")
-    assert not widget.is_valid()
-    assert "full path" in widget.message
+    assert not widget.isValid()
+    assert "full path" in widget.message()
 
 
 def test_validate_notices_disk_changes(make, root):
     widget = make()
-    widget.set_path(root / "a.csv")
+    widget.setPath(root / "a.csv")
     (root / "a.csv").unlink()
     widget.log.clear()
     assert not widget.validate()
@@ -186,23 +186,23 @@ def test_validate_notices_disk_changes(make, root):
 
 def test_several_files(qtbot, make, root):
     widget = make(multiple=True)
-    widget.set_paths([root / "a.csv", root / "b.csv", root / "c.json"])
-    assert widget.path == root / "a.csv"
-    assert widget.paths == [root / "a.csv", root / "b.csv", root / "c.json"]
+    widget.setPaths([root / "a.csv", root / "b.csv", root / "c.json"])
+    assert widget.path() == root / "a.csv"
+    assert widget.paths() == [root / "a.csv", root / "b.csv", root / "c.json"]
     assert widget.line_edit.text() == "3 files"
     assert widget.line_edit.isReadOnly()
     assert "c.json" in widget.line_edit.toolTip()
-    widget.set_paths([root / "a.csv", root / "missing"])
-    assert widget.message == "missing: This file does not exist."
+    widget.setPaths([root / "a.csv", root / "missing"])
+    assert widget.message() == "missing: This file does not exist."
     assert widget.log == [root / "a.csv", root / "a.csv", False]
     qtbot.keyClick(widget.line_edit, Qt.Key.Key_Backspace)
-    assert widget.paths == []
+    assert widget.paths() == []
     assert not widget.line_edit.isReadOnly()
 
 
 def test_several_files_need_multiple(make, root):
     with pytest.raises(ValueError, match="Only one"):
-        make().set_paths([root / "a.csv", root / "b.csv"])
+        make().setPaths([root / "a.csv", root / "b.csv"])
     with pytest.raises(ValueError, match="opening files"):
         QtPathEdit(mode="directory", multiple=True)
     with pytest.raises(ValueError, match="Unknown mode"):
@@ -220,9 +220,9 @@ def test_browse_starts_in_the_best_folder(make, root, monkeypatch):
     widget.browse()
     recent.add(root / "used" / "x.csv")
     widget.browse()
-    widget.set_path(root / "a.csv")
+    widget.setPath(root / "a.csv")
     widget.browse()
-    widget.set_path("/not/here/a.csv")
+    widget.setPath("/not/here/a.csv")
     widget.browse()
     assert starts == [str(root / "start"), str(root / "used"), str(root), str(root / "used")]
 
@@ -250,10 +250,10 @@ def test_browse_sets_path_and_recent(make, root, monkeypatch, mode, function, na
 def test_only_finished_valid_paths_are_recorded(qtbot, make, root):
     recent = RecentPaths()
     widget = make(mode="directory", recent=recent)
-    widget.set_path(root)
+    widget.setPath(root)
     assert recent.entries() == []
     type_text(qtbot, widget, str(root / "folder.csv"))
-    assert widget.is_valid()
+    assert widget.isValid()
     assert recent.entries() == []
     qtbot.keyClick(widget.line_edit, Qt.Key.Key_Return)
     assert [entry.path for entry in recent.entries()] == [root / "folder.csv"]
@@ -274,17 +274,17 @@ def test_recent_menu(qtbot, make, root):
     assert action.text().startswith("a.csv")
     action.trigger()
     menu.close()
-    assert widget.path == root / "a.csv"
+    assert widget.path() == root / "a.csv"
 
 
 def test_message_line_can_be_hidden_and_never_moves(make, root):
     widget = make()
     height = widget.sizeHint().height()
-    widget.set_path(root / "missing")
+    widget.setPath(root / "missing")
     assert widget.sizeHint().height() == height
     compact = make(show_message=False)
     assert compact.sizeHint().height() < height
-    compact.set_path(root / "missing")
+    compact.setPath(root / "missing")
     assert not compact.message_label.isVisible()
     assert "does not exist" in compact.line_edit.toolTip()
 
@@ -358,7 +358,7 @@ def test_unsuitable_drop_is_refused_with_a_reason(qtbot, make, root, kwargs, nam
 def test_drop_several(make, root):
     widget = make(multiple=True)
     assert Drag(widget, root / "a.csv", root / "b.csv").drop()
-    assert len(widget.paths) == 2
+    assert len(widget.paths()) == 2
 
 
 def test_text_drag_is_ignored(make):

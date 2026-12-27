@@ -17,7 +17,7 @@ output = QtPathEdit(parent, mode="directory", required=True)
 
 
 def update_export(*_):
-    export_btn.setEnabled(peaklist.is_valid() and output.is_valid())
+    export_btn.setEnabled(peaklist.isValid() and output.isValid())
 
 
 peaklist.evt_valid_changed.connect(update_export)
@@ -33,12 +33,12 @@ Source: `examples/qt_path_edit.py`
 
 ## Notes
 
-- `status` is "empty", "valid", "warning" or "error". A warning, such as a file that will be replaced, is still
+- `status()` is "empty", "valid", "warning" or "error". A warning, such as a file that will be replaced, is still
   valid. An empty field is valid unless `required` is set.
 - Typed text is checked 400 ms after the last keystroke, and at once when you press Enter, leave the field, browse,
-  drop or call a setter. Reading `path` or `is_valid()` checks pending text first, so the answer is never out of date.
+  drop or call a setter. Calling `path()` or `isValid()` checks pending text first, so the answer is never out of date.
 - `evt_path_changed` is emitted once per change of the path, and `evt_valid_changed` only when validity flips. Both
-  fire for changes made in code too. Neither fires at start-up, so read `is_valid()` once yourself.
+  fire for changes made in code too. Neither fires at start-up, so read `isValid()` once yourself.
 - Call `validate()` right before using the path to notice files that were deleted or created in the meantime.
 - Quotes and `file://` are removed from pasted text, and `~` and environment variables are expanded. Relative paths
   are refused, because the working directory of a desktop application means little to its user.

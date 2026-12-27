@@ -201,14 +201,14 @@ def test_enter_on_a_button_does_not_open_the_row(qtbot, widget):
 
 
 def test_filter(qtbot, widget, tmp_path):
-    widget.set_filter("CSV b")
+    widget.setFilter("CSV b")
     assert names(widget) == ["b.csv"]
     assert widget.search_edit.isVisible()
     assert not widget._pinned_label.isVisible()
     with qtbot.waitSignal(widget.evt_open) as blocker:
         qtbot.keyClick(widget.search_edit, Qt.Key.Key_Return)
     assert blocker.args == [tmp_path / "b.csv"]
-    widget.set_filter("nothing like this")
+    widget.setFilter("nothing like this")
     assert names(widget) == []
     assert widget._empty_label.isVisible()
     assert widget._empty_label.text() == "No matches"
@@ -236,8 +236,8 @@ def test_empty_and_set_store(qtbot, store):
     assert widget._empty_label.text() == "Nothing opened yet"
     assert widget._empty_label.isVisible()
     with qtbot.assertNotEmitted(widget.evt_changed):
-        widget.set_store(store)
-    assert widget.store is store
+        widget.setStore(store)
+    assert widget.store() is store
     assert len(names(widget)) == 4
     assert not widget._empty_label.isVisible()
 

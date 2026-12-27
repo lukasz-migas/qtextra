@@ -33,7 +33,7 @@ def test_text_is_selected_and_empty_string_accepted_with_enter(parent, qtbot):
     qtbot.keyClick(popup.editor, Qt.Key.Key_Backspace)
     qtbot.keyClick(popup.editor, Qt.Key.Key_Return)
     assert events == [("accepted", "")]
-    assert popup.value == ""
+    assert popup.value() == ""
 
 
 def test_escape_cancels_and_restores(parent, qtbot):
@@ -41,10 +41,10 @@ def test_escape_cancels_and_restores(parent, qtbot):
     events = _record(popup)
     popup.show()
     popup.editor.setValue(9)
-    assert popup.value == 9
+    assert popup.value() == 9
     qtbot.keyClick(popup.editor, Qt.Key.Key_Escape)
     assert events == [("cancelled",)]
-    assert popup.value == 5
+    assert popup.value() == 5
 
 
 def test_preview_is_debounced_and_restored_on_cancel(parent, qtbot):
@@ -157,7 +157,7 @@ def test_show_near_stays_on_screen(parent, position):
     parent.resize(40, 20)
     parent.move(screen.right() - 40, screen.bottom() - 20)
     popup = QtInputPopup.text(parent, "Name")
-    popup.show_near(parent, position)
+    popup.showNear(parent, position)
     assert popup.isVisible()
     assert screen.contains(popup.geometry())
 

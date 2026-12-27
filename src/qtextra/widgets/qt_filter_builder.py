@@ -543,7 +543,7 @@ class QtFilterBuilder(QWidget):
     parent : QWidget | None
         Parent widget.
     df : pandas.DataFrame | polars.DataFrame | None
-        Table to filter. Use :meth:`set_table` instead to filter a ``QtDataFrameWidget`` directly.
+        Table to filter. Use :meth:`setTable` instead to filter a ``QtDataFrameWidget`` directly.
     filters_path : str | Path | None
         JSON file for saved filters. Without it, saved filters last as long as the widget.
     """
@@ -588,18 +588,18 @@ class QtFilterBuilder(QWidget):
             margin=0,
         ).setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-        self.set_data(df)
+        self.setData(df)
 
     # ------------------------------------------------------------------
     # Table
     # ------------------------------------------------------------------
 
-    def set_data(self, df: ty.Any) -> None:
+    def setData(self, df: ty.Any) -> None:
         """Set the table to filter, or None. The conditions stay, and a table bound before is let go."""
         self._release_table()
         self._load(None if df is None else as_dataframe(df))
 
-    def set_table(self, table: QtDataFrameWidget | None) -> None:
+    def setTable(self, table: QtDataFrameWidget | None) -> None:
         """Filter the rows of a table widget and follow its data. ``None`` lets go of the table and shows all its rows.
 
         Column filters, hidden rows and sorting of the table keep working on top of the conditions.
@@ -613,10 +613,10 @@ class QtFilterBuilder(QWidget):
         table.destroyed.connect(self._on_table_destroyed)
         self._on_table_data()
 
-    def mask(self) -> np.ndarray:
+    def rowMask(self) -> np.ndarray:
         """Return a boolean array with True for every row that matches the conditions as shown."""
         df = self._info.df
-        return np.empty(0, dtype=bool) if df is None else self.filter.mask(df)
+        return np.empty(0, dtype=bool) if df is None else self.filter().mask(df)
 
     def _on_table_data(self) -> None:
         """Take over the data of the bound table, and watch its cells for edits."""
@@ -647,11 +647,11 @@ class QtFilterBuilder(QWidget):
             with suppress(RuntimeError, TypeError):  # the table is already deleted
                 self._table.evt_data_changed.disconnect(self._on_table_data)
                 self._table.destroyed.disconnect(self._on_table_destroyed)
-                self._table.set_row_mask(None)
+                self._table.setRowMask(None)
         self._table = None
 
     def _load(self, df: pd.DataFrame | None) -> None:
-        group = self.filter
+        group = self.filter()
         self._info.set_data(df)
         self._show(group)
 
@@ -659,19 +659,18 @@ class QtFilterBuilder(QWidget):
     # Filter
     # ------------------------------------------------------------------
 
-    @property
     def filter(self) -> FilterGroup:
         """Conditions as shown, including unfinished and disabled ones. Changing the result changes nothing here."""
         return self._root.group()
 
-    def set_filter(self, group: FilterGroup) -> None:
+    def setFilter(self, group: FilterGroup) -> None:
         """Replace the conditions. Emits ``evt_filter_changed`` when they differ."""
-        if group != self.filter:
+        if group != self.filter():
             self._show(group)
 
     def clear(self, *_args: ty.Any) -> None:
         """Remove all conditions."""
-        self.set_filter(FilterGroup())
+        self.setFilter(FilterGroup())
 
     def _show(self, group: FilterGroup) -> None:
         self.setUpdatesEnabled(False)
@@ -698,12 +697,12 @@ class QtFilterBuilder(QWidget):
     def _apply(self) -> None:
         """Filter the bound table, update the count and tell listeners when the conditions changed."""
         self._timer.stop()
-        group = self.filter
+        group = self.filter()
         ignored = self._root.show_problems()
         mask = None if self._info.df is None else group.mask(self._info.df)
         self._update_footer(group, mask, ignored)
         if self._table is not None and mask is not None:
-            self._table.set_row_mask(None if mask.all() else mask)
+            self._table.setRowMask(None if mask.all() else mask)
         if group != self._applied:
             self._applied = group
             self.evt_filter_changed.emit(group)
@@ -721,22 +720,21 @@ class QtFilterBuilder(QWidget):
     # Saved filters
     # ------------------------------------------------------------------
 
-    @property
-    def saved_filters(self) -> dict[str, FilterGroup]:
+    def savedFilters(self) -> dict[str, FilterGroup]:
         """Saved filters by name."""
         return dict(self._saved)
 
-    def save_filter(self, name: str, group: FilterGroup | None = None) -> None:
+    def saveFilter(self, name: str, group: FilterGroup | None = None) -> None:
         """Save the conditions as shown, or `group`, under a name. An existing filter of that name is replaced."""
         self._reload_saved()
-        self._saved[name] = FilterGroup.from_dict((group or self.filter).to_dict())
+        self._saved[name] = FilterGroup.from_dict((group or self.filter()).to_dict())
         self._write_saved()
 
-    def load_filter(self, name: str) -> None:
+    def loadFilter(self, name: str) -> None:
         """Replace the conditions with a saved filter. Raises KeyError when there is no such filter."""
-        self.set_filter(self._saved[name])
+        self.setFilter(self._saved[name])
 
-    def rename_filter(self, name: str, new_name: str) -> None:
+    def renameFilter(self, name: str, new_name: str) -> None:
         """Rename a saved filter. An existing filter with the new name is replaced."""
         self._reload_saved()
         if name in self._saved and name != new_name:
@@ -744,7 +742,7 @@ class QtFilterBuilder(QWidget):
             self._saved = {new_name if key == name else key: group for key, group in self._saved.items()}
             self._write_saved()
 
-    def delete_filter(self, name: str) -> None:
+    def deleteFilter(self, name: str) -> None:
         """Delete a saved filter."""
         self._reload_saved()
         if self._saved.pop(name, None) is not None:
@@ -780,7 +778,7 @@ class QtFilterBuilder(QWidget):
             hp.make_menu_item(menu, "No saved filters yet", menu=menu, disabled=True)
             return menu
         for name, group in self._saved.items():
-            self._add_name(menu, name, self.load_filter, group.describe())
+            self._add_name(menu, name, self.loadFilter, group.describe())
         menu.addSeparator()
         rename_menu, delete_menu = hp.make_menu(menu, "Rename", menu), hp.make_menu(menu, "Delete", menu)
         for name in self._saved:
@@ -808,13 +806,13 @@ class QtFilterBuilder(QWidget):
     def _on_save_as(self, *_args: ty.Any) -> None:
         name = self._ask_name("Save filter")
         if name is not None:
-            self.save_filter(name)
+            self.saveFilter(name)
 
     def _on_rename(self, name: str) -> None:
         new_name = self._ask_name("Rename filter", name)
         if new_name is not None:
-            self.rename_filter(name, new_name)
+            self.renameFilter(name, new_name)
 
     def _on_delete(self, name: str) -> None:
         if hp.confirm(self, f"Delete the saved filter '{name}'?", "Delete filter"):
-            self.delete_filter(name)
+            self.deleteFilter(name)

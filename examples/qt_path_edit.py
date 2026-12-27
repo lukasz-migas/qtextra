@@ -39,7 +39,7 @@ status = hp.make_label(window)
 
 def update_export(*_args: object) -> None:
     """Enable the button once all paths can be used."""
-    ready = all(field.is_valid() for field in fields)
+    ready = all(field.isValid() for field in fields)
     export_btn.setEnabled(ready)
     status.setText("Ready to export." if ready else "Fix the marked paths to export.")
 
@@ -48,16 +48,16 @@ def export() -> None:
     """Check the disk one last time, then pretend to export."""
     checks = [field.validate() for field in fields]  # check every field, not only up to the first problem
     if all(checks):
-        status.setText(f"Exported {dataset.path.name} to {output.path.name}")
+        status.setText(f"Exported {dataset.path().name} to {output.path().name}")
 
 
 export_btn = hp.make_btn(window, "Export", func=export)
 for field in fields:
     field.evt_valid_changed.connect(update_export)
 
-dataset.set_path(root / "raw" / "slide_07_pos.imzML")
-peaklist.set_path(root / "peaklists" / "lipids_v1.csv")
-output.set_path(root / "exports")
+dataset.setPath(root / "raw" / "slide_07_pos.imzML")
+peaklist.setPath(root / "peaklists" / "lipids_v1.csv")
+output.setPath(root / "exports")
 update_export()
 
 rows = []

@@ -183,10 +183,10 @@ def test_factory_accepts_several_callbacks(qtbot: QtBot) -> None:
 def test_make_list_toolbar_sets_the_list(qtbot: QtBot) -> None:
     list_widget = QtListWidget()
     qtbot.addWidget(list_widget)
-    with mock.patch("qtextra.widgets.qt_list_toolbar.QtListToolbar.set_list") as set_list:
+    with mock.patch("qtextra.widgets.qt_list_toolbar.QtListToolbar.setListWidget") as set_list_widget:
         widget = hp.make_list_toolbar(None, list_widget)
     qtbot.addWidget(widget)
-    set_list.assert_called_once_with(list_widget)
+    set_list_widget.assert_called_once_with(list_widget)
 
 
 def test_make_empty_state(qtbot: QtBot) -> None:
@@ -214,7 +214,7 @@ def test_make_shortcut_sheet(qtbot: QtBot) -> None:
     qtbot.addWidget(window)
     controller = hp.make_shortcut_sheet(window, "Ctrl+H", entries={"Mouse": [("Wheel", "Zoom in and out")]})
     assert [s.key() for s in window.findChildren(QShortcut)] == [QKeySequence("Ctrl+H")]
-    markdown = controller.as_markdown()
+    markdown = controller.asMarkdown()
     assert "Mouse" in markdown
     assert markdown.index("Wheel") < markdown.index("Zoom in and out")
 
@@ -235,7 +235,7 @@ def test_make_input_popup(qtbot: QtBot, value: ty.Any, kwargs: dict, editor: typ
     qtbot.addWidget(popup)
 
     assert isinstance(popup.editor, editor)
-    assert popup.value == expected
+    assert popup.value() == expected
     popup.evt_preview.emit(1)
     func_preview.assert_called_once_with(1)
     func.assert_not_called()

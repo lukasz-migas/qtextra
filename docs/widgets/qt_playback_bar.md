@@ -14,9 +14,9 @@ from qtextra.widgets.qt_playback_bar import QtPlaybackBar
 bar = QtPlaybackBar(parent, fps=10)
 bar.evt_frame_changed.connect(show_frame)  # called with the frame index
 
-bar.set_frames(len(stack), labels=lambda i: f"m/z {mz[i]:.2f}")
-show_frame(bar.value)
-bar.set_range(10, 40)  # optional: play only a part
+bar.setFrames(len(stack), labels=lambda i: f"m/z {mz[i]:.2f}")
+show_frame(bar.value())
+bar.setRange(10, 40)  # optional: play only a part
 bar.play()
 ```
 
@@ -29,7 +29,7 @@ Source: `examples/qt_playback_bar.py`
 ## Notes
 
 - `evt_frame_changed` is emitted once per change and not when the frame stays the same. It is not emitted for the
-  frame that is already current, so show `bar.value` yourself after loading.
+  frame that is already current, so show `bar.value()` yourself after loading.
 - The current frame is always inside the range; scrubbing outside it is clamped.
 - Playback is paced by elapsed time. When drawing a frame takes too long, frames are skipped and none are queued.
 - Playback pauses when the bar is hidden or closed, including when its window is minimised or its tab is switched.

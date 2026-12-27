@@ -3496,7 +3496,7 @@ def make_shortcut_sheet(
 
     controller = QtShortcutSheet.install(window, shortcut)
     for group, group_entries in (entries or {}).items():
-        controller.add_entries(group, group_entries)
+        controller.addEntries(group, group_entries)
     return controller
 
 
@@ -3508,7 +3508,7 @@ def make_input_popup(
     func_preview: Callback | None = None,
     **kwargs: ty.Any,
 ) -> QtInputPopup:
-    """Make a popup to edit one value. Show it with `show_near`.
+    """Make a popup to edit one value. Show it with `showNear`.
 
     With `items` in `kwargs` the popup is a choice, otherwise the type of `value` picks an integer, floating-point or
     text input. The other `kwargs` go to that constructor of `QtInputPopup`, e.g. `minimum` and `maximum`, which

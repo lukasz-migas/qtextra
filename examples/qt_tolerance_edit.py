@@ -41,7 +41,7 @@ table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
 
 def update_table() -> None:
     """Show the extraction window of each ion."""
-    low, high = tolerance.window(mzs)
+    low, high = tolerance.mzWindow(mzs)
     for row, (name, *numbers) in enumerate(zip(names, mzs, low, high)):
         table.setItem(row, 0, QTableWidgetItem(name))
         for column, number in enumerate(numbers, start=1):

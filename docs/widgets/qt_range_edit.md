@@ -12,13 +12,13 @@ Edit a (low, high) pair with two spin boxes, a two-handle slider and an optional
 from qtextra.widgets.qt_range_edit import QtRangeEdit
 
 edit = QtRangeEdit(parent, decimals=3, suffix=" Da")
-edit.set_data(mz_values)  # bounds, histogram and the "62% of values" readout
-edit.set_value(300, 900)
+edit.setData(mz_values)  # bounds, histogram and the "62% of values" readout
+edit.setValue(300, 900)
 
 edit.evt_value_changed.connect(update_label)  # follows every drag
 edit.evt_value_committed.connect(run_filter)  # once the user has finished
 
-low, high = edit.value
+low, high = edit.value()
 keep = (mz_values >= low) & (mz_values <= high)
 ```
 
@@ -42,12 +42,12 @@ Source: `examples/qt_range_edit.py`
   form.
 - `evt_value_committed` is emitted on mouse release, on Enter and when a field loses focus, and 0.3 seconds after the
   last key press, wheel turn or click on a spin box button. Changes made from code emit `evt_value_changed` only.
-- `set_data` copies and sorts the values once, so the readout is exact and dragging never touches the data again. Ten
+- `setData` copies and sorts the values once, so the readout is exact and dragging never touches the data again. Ten
   million values take around half a second. NaN and infinite values are ignored.
-- `set_data` and `set_bounds` keep the current range where possible: a full range stays full, any other range is limited
+- `setData` and `setBounds` keep the current range where possible: a full range stays full, any other range is limited
   to the new bounds, and it is reset when nothing of it is left.
 - With `log=True`, values at or below zero have no place on the track. They get no bar and count as outside the range.
-  Check `is_full_range` to skip a filter that should keep them. The lowest bound is the smallest number that can be
+  Check `isFullRange()` to skip a filter that should keep them. The lowest bound is the smallest number that can be
   shown with `decimals`.
 - With `decimals=0` the value is a pair of `int`.
 
