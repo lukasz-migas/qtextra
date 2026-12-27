@@ -1,0 +1,10 @@
+/* ----------------- QtListToolbar ----------------- */
+
+/* the transparent border keeps the size of the buttons the same when it gets a color */
+QtListToolbar QtImagePushButton {
+  border: 1px solid transparent;
+}
+
+QtListToolbar QtImagePushButton:focus {
+  border-color: {{ text }};
+}

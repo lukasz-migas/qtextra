@@ -1,0 +1,60 @@
+/* ----------------- QtFilterBuilder ----------------- */
+
+QtFilterBuilder QFrame#filter_group {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+QtFilterBuilder QFrame#filter_group[nested="true"] {
+  border-left: 2px solid {{ highlight }};
+  margin-left: 12px;
+}
+
+QtFilterBuilder QFrame#filter_rule {
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0;
+}
+
+QtFilterBuilder QFrame#filter_rule[invalid="true"] {
+  border-color: {{ error }};
+}
+
+QtFilterBuilder QtPushButton QLabel {
+  padding: 1px 10px;
+}
+
+/* same frame, font and height as the comboboxes next to it */
+QtFilterBuilder QFrame#filter_rule QLineEdit {
+  background: {{ background }};
+  border: 1px solid {{ foreground }};
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: {{ increase(font_size, 1) }};
+}
+
+QtFilterBuilder QFrame#filter_rule QComboBox QLineEdit {
+  border: 0;
+  padding: 0;
+  min-height: 0;
+}
+
+QtFilterBuilder QFrame#filter_rule QLineEdit:focus,
+QtFilterBuilder QFrame#filter_rule QComboBox:focus,
+QtFilterBuilder QPushButton:focus {
+  border: 1px solid {{ icon }};
+}
+
+QtFilterBuilder QFrame#filter_rule QComboBox QLineEdit:focus {
+  border: 0;
+}
+
+QtFilterBuilder QtImagePushButton#filter_enabled:checked {
+  background-color: transparent;
+}
+
+QtFilterBuilder QLabel#filter_hint {
+  color: {{ icon }};
+  padding: 4px;
+}

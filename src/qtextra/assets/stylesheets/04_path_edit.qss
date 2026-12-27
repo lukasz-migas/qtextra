@@ -1,0 +1,40 @@
+/* ----------------- QtPathEdit ----------------- */
+
+QFrame#path_edit_row,
+QtPathEdit {
+  padding: 0px;
+}
+
+QFrame#path_edit_row QLineEdit {
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+QFrame#path_edit_row QLineEdit:focus {
+  border: 1px solid {{ info }};
+}
+
+QFrame#path_edit_row QLineEdit[drop="accept"] {
+  border: 1px solid {{ success }};
+  background-color: {{ opacity(success, 40) }};
+}
+
+QFrame#path_edit_row QLineEdit[drop="refuse"] {
+  border: 1px solid {{ error }};
+  background-color: {{ opacity(error, 40) }};
+}
+
+QFrame#path_edit_row QtImagePushButton {
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+QFrame#path_edit_row QtImagePushButton:focus {
+  border: 1px solid {{ info }};
+}
+
+QLabel#path_edit_message {
+  font-size: {{ decrease(font_size, 1) }};
+  color: {{ opacity(text, 200) }};
+  padding: 0px 0px 0px 3px;
+}

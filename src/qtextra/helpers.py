@@ -7,6 +7,7 @@ import warnings
 from contextlib import contextmanager, suppress
 from enum import Enum, EnumMeta
 from functools import partial
+from numbers import Integral, Real
 from pathlib import Path
 
 import numpy as np
@@ -47,6 +48,8 @@ from superqt import QElidingLabel, QEnumComboBox, QLabeledDoubleSlider, QLabeled
 from qtextra.typing import Callback, Connectable, GifOption, IconType, Orientation, QtaSizePreset
 
 if ty.TYPE_CHECKING:
+    from qtextra.utils.presets import PresetStore
+    from qtextra.utils.recent import RecentPaths
     from qtextra.utils.table_config import TableConfig
     from qtextra.widgets.qt_action import QtQtaAction
     from qtextra.widgets.qt_button import QtActivePushButton, QtPushButton, QtRichTextButton
@@ -64,20 +67,34 @@ if ty.TYPE_CHECKING:
     from qtextra.widgets.qt_collapsible import QtCheckCollapsible
     from qtextra.widgets.qt_combobox_search import QtSearchableComboBox
     from qtextra.widgets.qt_combobox_theme import QtThemeComboBox
+    from qtextra.widgets.qt_empty_state import QtEmptyState
+    from qtextra.widgets.qt_filter_builder import QtFilterBuilder
+    from qtextra.widgets.qt_input_popup import QtInputPopup
     from qtextra.widgets.qt_label_click import QtClickableLabel, QtClickLabel
     from qtextra.widgets.qt_label_elide import QtElidingLabel
     from qtextra.widgets.qt_label_icon import QtIconLabel, QtQtaLabel, QtQtaTooltipLabel
     from qtextra.widgets.qt_label_scroll import QtScrollableLabel
     from qtextra.widgets.qt_layout_flow import QtFlowLayout
+    from qtextra.widgets.qt_list_toolbar import QtListToolbar
+    from qtextra.widgets.qt_list_widget import QtListScrollWidget, QtListWidget
     from qtextra.widgets.qt_notification_badge import BadgeMode, BadgeSize, BadgeState, QtNotificationBadge
     from qtextra.widgets.qt_overlay import QtOverlayDismissMessage
+    from qtextra.widgets.qt_path_edit import PathMode, QtPathEdit
+    from qtextra.widgets.qt_playback_bar import Labels, QtPlaybackBar
+    from qtextra.widgets.qt_preset_bar import PresetMode, QtPresetBar
     from qtextra.widgets.qt_progress_eta import QtLabeledProgressBar
+    from qtextra.widgets.qt_range_edit import QtRangeEdit
+    from qtextra.widgets.qt_recent_list import QtRecentList
+    from qtextra.widgets.qt_review_bar import QtReviewBar, ReviewItem, ReviewLabel
+    from qtextra.widgets.qt_run_bar import QtRunBar
     from qtextra.widgets.qt_select_multi import QtMultiIconSelect, QtMultiSelect
     from qtextra.widgets.qt_separator import QtHorzLine, QtHorzLineWithText, QtVertLine
+    from qtextra.widgets.qt_shortcut_sheet import ShortcutSheetController
     from qtextra.widgets.qt_splitter import QtTextSplitter
     from qtextra.widgets.qt_theme_gallery import QtThemeGallery
     from qtextra.widgets.qt_theme_swatch_card import QtThemeSwatchCard
     from qtextra.widgets.qt_toggle_group import QtToggleGroup
+    from qtextra.widgets.qt_tolerance_edit import QtToleranceEdit, Reference, ToleranceUnit
 
 
 # ---------------------------------------------------------------------------
@@ -3220,6 +3237,303 @@ def make_notification_badge(
         auto_clear_on_click=auto_clear_on_click,
         alignment=alignment,
     )
+
+
+def make_run_bar(
+    parent: Qw.QWidget | None,
+    text: str = "Run",
+    rerun_text: str = "Run again",
+    shortcut: str | None = None,
+    tooltip: str = "",
+    func: Callback | None = None,
+    func_cancel: Callback | None = None,
+) -> QtRunBar:
+    """Make a run button with cancel, progress and status."""
+    from qtextra.widgets.qt_run_bar import QtRunBar
+
+    widget = QtRunBar(parent=parent, text=text, rerun_text=rerun_text, shortcut=shortcut, tooltip=tooltip)
+    if func:
+        [widget.evt_run.connect(func_) for func_ in _validate_func(func)]
+    if func_cancel:
+        [widget.evt_cancel.connect(func_) for func_ in _validate_func(func_cancel)]
+    return widget
+
+
+def make_list_toolbar(
+    parent: Qw.QWidget | None,
+    list_widget: QtListWidget | QtListScrollWidget | None = None,
+    search: bool = True,
+    placeholder: str = "Search...",
+) -> QtListToolbar:
+    """Make a toolbar that selects, searches and sorts the rows of a list."""
+    from qtextra.widgets.qt_list_toolbar import QtListToolbar
+
+    return QtListToolbar(parent=parent, list_widget=list_widget, search=search, placeholder=placeholder)
+
+
+def make_path_edit(
+    parent: Qw.QWidget | None,
+    mode: PathMode = "open_file",
+    file_filter: str = "",
+    multiple: bool = False,
+    must_exist: bool = True,
+    recent: RecentPaths | None = None,
+    placeholder: str | None = None,
+    required: bool = False,
+    start_dir: PathLike | None = None,
+    show_message: bool = True,
+    func: Callback | None = None,
+) -> QtPathEdit:
+    """Make a row to choose a file or a folder."""
+    from qtextra.widgets.qt_path_edit import QtPathEdit
+
+    widget = QtPathEdit(
+        parent=parent,
+        mode=mode,
+        file_filter=file_filter,
+        multiple=multiple,
+        must_exist=must_exist,
+        recent=recent,
+        placeholder=placeholder,
+        required=required,
+        start_dir=start_dir,
+        show_message=show_message,
+    )
+    if func:
+        [widget.evt_path_changed.connect(func_) for func_ in _validate_func(func)]
+    return widget
+
+
+def make_recent_list(
+    parent: Qw.QWidget | None,
+    store: RecentPaths | None = None,
+    kind: str | None = None,
+    func: Callback | None = None,
+) -> QtRecentList:
+    """Make a list of recently used files and folders."""
+    from qtextra.widgets.qt_recent_list import QtRecentList
+
+    widget = QtRecentList(parent=parent, store=store, kind=kind)
+    if func:
+        [widget.evt_open.connect(func_) for func_ in _validate_func(func)]
+    return widget
+
+
+def make_range_edit(
+    parent: Qw.QWidget | None,
+    minimum: float = 0.0,
+    maximum: float = 1.0,
+    value: tuple[float, float] | None = None,
+    decimals: int = 2,
+    step: float | None = None,
+    suffix: str = "",
+    log: bool = False,
+    show_slider: bool = True,
+    func: Callback | None = None,
+    func_committed: Callback | None = None,
+) -> QtRangeEdit:
+    """Make a (low, high) range editor.
+
+    `func` follows every change, `func_committed` is called once the user has finished editing.
+    """
+    from qtextra.widgets.qt_range_edit import QtRangeEdit
+
+    widget = QtRangeEdit(
+        parent=parent,
+        minimum=minimum,
+        maximum=maximum,
+        value=value,
+        decimals=decimals,
+        step=step,
+        suffix=suffix,
+        log=log,
+        show_slider=show_slider,
+    )
+    if func:
+        [widget.evt_value_changed.connect(func_) for func_ in _validate_func(func)]
+    if func_committed:
+        [widget.evt_value_committed.connect(func_) for func_ in _validate_func(func_committed)]
+    return widget
+
+
+def make_tolerance_edit(
+    parent: Qw.QWidget | None,
+    value: float = 5.0,
+    unit: ToleranceUnit = "ppm",
+    reference: Reference = None,
+    units: tuple[ToleranceUnit, ...] = ("ppm", "Da"),
+    show_window: bool = True,
+    func: Callback | None = None,
+) -> QtToleranceEdit:
+    """Make a mass tolerance editor with a ppm/Da switch."""
+    from qtextra.widgets.qt_tolerance_edit import QtToleranceEdit
+
+    widget = QtToleranceEdit(
+        parent=parent,
+        value=value,
+        unit=unit,
+        reference=reference,
+        units=units,
+        show_window=show_window,
+    )
+    if func:
+        [widget.evt_value_changed.connect(func_) for func_ in _validate_func(func)]
+    return widget
+
+
+def make_filter_builder(
+    parent: Qw.QWidget | None,
+    df: ty.Any = None,
+    filters_path: str | Path | None = None,
+    func: Callback | None = None,
+) -> QtFilterBuilder:
+    """Make a builder of table filters."""
+    from qtextra.widgets.qt_filter_builder import QtFilterBuilder
+
+    widget = QtFilterBuilder(parent=parent, df=df, filters_path=filters_path)
+    if func:
+        [widget.evt_filter_changed.connect(func_) for func_ in _validate_func(func)]
+    return widget
+
+
+def make_empty_state(
+    parent: Qw.QWidget | None = None,
+    target: Qw.QWidget | None = None,
+    auto: bool = False,
+) -> QtEmptyState:
+    """Make a panel for empty, loading and error states.
+
+    With `target`, the panel covers that widget and is deleted with it, so `parent` is ignored. `auto` needs an item
+    view as the `target` and shows the empty state while its model has no rows.
+    """
+    from qtextra.widgets.qt_empty_state import QtEmptyState
+
+    if target is not None:
+        return QtEmptyState.attach(target, auto=auto)
+    if auto:
+        raise TypeError("auto=True needs a target.")
+    return QtEmptyState(parent=parent)
+
+
+def make_preset_bar(
+    parent: Qw.QWidget | None,
+    store: PresetStore,
+    getter: ty.Callable[[], ty.Mapping[str, ty.Any]] | None = None,
+    setter: ty.Callable[[ty.Mapping[str, ty.Any]], None] | None = None,
+    preset: str | None = None,
+    mode: PresetMode = "basic",
+    show_mode: bool = False,
+    func: Callback | None = None,
+) -> QtPresetBar:
+    """Make a bar to pick and save presets of parameter values."""
+    from qtextra.widgets.qt_preset_bar import QtPresetBar
+
+    widget = QtPresetBar(
+        parent=parent,
+        store=store,
+        getter=getter,
+        setter=setter,
+        preset=preset,
+        mode=mode,
+        show_mode=show_mode,
+    )
+    if func:
+        [widget.evt_preset_applied.connect(func_) for func_ in _validate_func(func)]
+    return widget
+
+
+def make_review_bar(
+    parent: Qw.QWidget | None,
+    labels: ty.Sequence[ReviewLabel],
+    items: ty.Iterable[ReviewItem | ty.Hashable] | None = None,
+    auto_advance: bool = True,
+    skip_reviewed: bool = False,
+    compact: bool = False,
+    func: Callback | None = None,
+) -> QtReviewBar:
+    """Make a bar to label items one by one. `func` is called with the item and its label."""
+    from qtextra.widgets.qt_review_bar import QtReviewBar
+
+    widget = QtReviewBar(
+        parent=parent,
+        labels=labels,
+        items=items,
+        auto_advance=auto_advance,
+        skip_reviewed=skip_reviewed,
+        compact=compact,
+    )
+    if func:
+        [widget.evt_labelled.connect(func_) for func_ in _validate_func(func)]
+    return widget
+
+
+def make_playback_bar(
+    parent: Qw.QWidget | None,
+    n_frames: int = 0,
+    fps: float = 10,
+    labels: Labels = None,
+    func: Callback | None = None,
+) -> QtPlaybackBar:
+    """Make play, pause and step controls for a sequence of frames."""
+    from qtextra.widgets.qt_playback_bar import QtPlaybackBar
+
+    widget = QtPlaybackBar(parent=parent, n_frames=n_frames, fps=fps, labels=labels)
+    if func:
+        [widget.evt_frame_changed.connect(func_) for func_ in _validate_func(func)]
+    return widget
+
+
+def make_shortcut_sheet(
+    window: Qw.QWidget,
+    shortcut: str | None = "F1",
+    entries: ty.Mapping[str, ty.Iterable[tuple[str, str]]] | None = None,
+) -> ShortcutSheetController:
+    """Add a sheet of keyboard shortcuts to a window.
+
+    `entries` maps a group name to (keys, description) pairs for things without an action, e.g. mouse gestures.
+    """
+    from qtextra.widgets.qt_shortcut_sheet import QtShortcutSheet
+
+    controller = QtShortcutSheet.install(window, shortcut)
+    for group, group_entries in (entries or {}).items():
+        controller.add_entries(group, group_entries)
+    return controller
+
+
+def make_input_popup(
+    parent: Qw.QWidget | None,
+    label: str,
+    value: float | str | None,
+    func: Callback | None = None,
+    func_preview: Callback | None = None,
+    **kwargs: ty.Any,
+) -> QtInputPopup:
+    """Make a popup to edit one value. Show it with `show_near`.
+
+    With `items` in `kwargs` the popup is a choice, otherwise the type of `value` picks an integer, floating-point or
+    text input. The other `kwargs` go to that constructor of `QtInputPopup`, e.g. `minimum` and `maximum`, which
+    numbers require. `func` is called with the accepted value and `func_preview` while it is edited.
+    """
+    from qtextra.widgets.qt_input_popup import QtInputPopup
+
+    if isinstance(value, bool):
+        raise TypeError("A bool cannot be edited in an input popup, use a checkbox or toggle.")
+    if "items" in kwargs:
+        factory = QtInputPopup.choice
+    elif isinstance(value, Integral):
+        factory = QtInputPopup.integer
+    elif isinstance(value, Real):
+        factory = QtInputPopup.floating
+    elif isinstance(value, str):
+        factory = QtInputPopup.text
+    else:
+        raise TypeError(f"Cannot edit a value of type {type(value).__name__} without `items`.")
+    widget = factory(parent, label, value=value, **kwargs)
+    if func:
+        [widget.evt_accepted.connect(func_) for func_ in _validate_func(func)]
+    if func_preview:
+        [widget.evt_preview.connect(func_) for func_ in _validate_func(func_preview)]
+    return widget
 
 
 def warn(parent: Qw.QWidget | None, message: str, title: str = "Warning") -> None:

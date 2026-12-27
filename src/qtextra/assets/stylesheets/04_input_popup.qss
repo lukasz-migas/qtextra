@@ -1,0 +1,15 @@
+/* ------------ QtInputPopup ------------ */
+
+QtInputPopup QtPushButton {
+    padding: 3px 14px;
+    border: 1px solid transparent;
+}
+
+QtInputPopup QtPushButton:focus {
+    border: 1px solid {{ highlight }};
+}
+
+/* the error colour of dark themes is too dim for small text */
+QtInputPopup QLabel#error_label[dark="true"] {
+    color: {{ lighten(error, 40) }};
+}

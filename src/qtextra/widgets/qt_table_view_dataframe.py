@@ -153,6 +153,7 @@ class DataFrameProxyModel(BaseTabularTableModel):
         self._visible_rows: np.ndarray = np.arange(source_model.rowCount(), dtype=np.intp)
         self._visible_columns: list[int] = list(range(source_model.columnCount()))
         self._hidden_source_rows: set[int] = set()
+        self._row_mask: np.ndarray | None = None
         self._column_filters: dict[int, NumericColumnFilter | StringColumnFilter] = {}
         self._sort_column: int | None = None
         self._sort_order: Qt.SortOrder | None = None
@@ -216,6 +217,7 @@ class DataFrameProxyModel(BaseTabularTableModel):
         self._sort_column = None
         self._sort_order = None
         self._hidden_source_rows.clear()
+        self._row_mask = None
         self._visible_columns = list(range(self.source_model.columnCount()))
         self._refresh_mappings()
 
@@ -286,6 +288,20 @@ class DataFrameProxyModel(BaseTabularTableModel):
         else:
             self._column_filters.pop(column, None)
         self._refresh_mappings()
+
+    def set_row_mask(self, mask: ty.Sequence[bool] | np.ndarray | None) -> bool:
+        """Limit the visible source rows to a boolean mask, on top of every other filter. Return whether it changed."""
+        if mask is not None:
+            mask = np.array(mask, dtype=bool)
+            if mask.shape != (self.df.shape[0],):
+                raise ValueError(f"Row mask has shape {mask.shape}, expected ({self.df.shape[0]},).")
+        if (mask is None and self._row_mask is None) or (
+            mask is not None and self._row_mask is not None and np.array_equal(mask, self._row_mask)
+        ):
+            return False
+        self._row_mask = mask
+        self._refresh_mappings()
+        return True
 
     def is_column_filtered(self, column: int) -> bool:
         """Return whether a source column has an active filter."""
@@ -383,6 +399,8 @@ class DataFrameProxyModel(BaseTabularTableModel):
                 else:
                     column_mask &= non_blank
             mask &= column_mask
+        if self._row_mask is not None:
+            mask &= self._row_mask
         if self._hidden_source_rows:
             hidden_rows = np.fromiter(
                 (row for row in self._hidden_source_rows if 0 <= row < row_count),
@@ -805,6 +823,8 @@ class QtDataFrameWidget(Qw.QWidget):
         df (DataFrame): The DataFrame to display
     """
 
+    evt_data_changed = Qc.Signal()  # the dataframe was replaced with `set_data`
+
     def __init__(
         self,
         parent: Qw.QWidget | None,
@@ -924,6 +944,7 @@ class QtDataFrameWidget(Qw.QWidget):
             self.gridLayout.activate()
         finally:
             self.setUpdatesEnabled(True)
+        self.evt_data_changed.emit()
 
     def _update_scrollbar_visibility(self):
         """Hide scrollbars when not needed."""
@@ -1129,6 +1150,14 @@ class QtDataFrameWidget(Qw.QWidget):
         """Clear filter (if it's present)."""
         if column in self.proxy_model._column_filters:
             self.proxy_model.clear_filter_for_column(column)
+            self._refresh_after_proxy_change()
+
+    def set_row_mask(self, mask: ty.Sequence[bool] | np.ndarray | None) -> None:
+        """Show only the source rows where `mask` is True, or drop the mask with `None`.
+
+        The mask combines with column filters, hidden rows and sorting, and is dropped when the data is replaced.
+        """
+        if self.proxy_model.set_row_mask(mask):
             self._refresh_after_proxy_change()
 
     # ------------------------------------------------------------------

@@ -1,0 +1,15 @@
+/* ----------------- QtReviewBar ----------------- */
+
+/* the bar itself holds the focus after a click between its buttons */
+QtReviewBar {
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+QtReviewBar:focus {
+  border-color: {{ highlight }};
+}
+
+QtReviewBar QPushButton {
+  padding: 4px 10px;
+}
