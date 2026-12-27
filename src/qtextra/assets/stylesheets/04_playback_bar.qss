@@ -1,0 +1,17 @@
+/* ----------------- QtPlaybackBar ----------------- */
+
+/* the speed box is as tall as the buttons beside it */
+QtPlaybackBar QComboBox {
+  min-height: 22px;
+  max-height: 22px;
+  padding: 0 0 0 6px;
+}
+
+QtPlaybackBar QComboBox::drop-down {
+  width: 18px;
+}
+
+QtPlaybackBar QtImagePushButton:focus {
+  border: 1px solid {{ info }};
+  border-radius: 5px;
+}

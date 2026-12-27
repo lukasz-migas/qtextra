@@ -5,7 +5,7 @@ from __future__ import annotations
 import typing as ty
 from contextlib import contextmanager
 
-from qtpy.QtCore import Qt, Signal, Slot  # type: ignore[attr-defined]
+from qtpy.QtCore import QModelIndex, Qt, Signal, Slot  # type: ignore[attr-defined]
 from qtpy.QtGui import QCloseEvent, QMouseEvent
 from qtpy.QtWidgets import (
     QAbstractItemView,
@@ -542,11 +542,10 @@ class QtListWidget(QListWidget, ListMixin):
         item = self.item(index)
         if item is None:
             return
-        widget = self.itemWidget(item)
-        item = self.takeItem(index)
-        self.insertItem(new_index, item)
-        if widget is not None:
-            self.setItemWidget(item, widget)
+        # taking the item out of the list would make Qt delete its widget, so the row is moved inside the model
+        new_index = min(max(new_index, 0), self.count() - 1)
+        destination = new_index + 1 if new_index > index else new_index
+        self.model().moveRow(QModelIndex(), index, QModelIndex(), destination)
         if item_model is not None:
             item.item_model = item_model
 

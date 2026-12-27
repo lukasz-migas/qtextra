@@ -536,6 +536,46 @@ def test_qt_dataframe_widget_resets_proxy_state_on_set_data(qtbot):
     assert widget.dataView.y() == widget.columnHeader.y() + widget.columnHeader.height()
 
 
+def test_qt_dataframe_widget_row_mask_combines_with_filters_and_sorting(qtbot):
+    df = pd.DataFrame({"score": [3, 1, 5, 4, 2], "name": list("ababa")})
+    widget = QtDataFrameWidget(None, df)
+    qtbot.addWidget(widget)
+    widget.show()
+
+    widget.set_value_filter(1, ["a"])
+    widget.toggle_sort(0)
+    widget.set_row_visible(4, False)
+    assert widget.visible_rows() == [0, 2]
+
+    widget.setRowMask([False, True, True, True, True])
+    assert widget.visible_rows() == [2]
+    widget.clear_filters()
+    assert widget.visible_rows() == [1, 3, 2]
+    widget.setRowMask(np.zeros(5, dtype=bool))
+    assert widget.visible_rows() == []
+    widget.setRowMask(None)
+    assert widget.visible_rows() == [1, 0, 3, 2]
+
+
+def test_qt_dataframe_widget_row_mask_is_checked_copied_and_dropped_with_the_data(qtbot):
+    df = pd.DataFrame({"score": [3, 1, 5]})
+    widget = QtDataFrameWidget(None, df)
+    qtbot.addWidget(widget)
+    with pytest.raises(ValueError, match="Row mask"):
+        widget.setRowMask([True])
+
+    mask = np.array([True, False, True])
+    widget.setRowMask(mask)
+    mask[:] = False
+    with qtbot.assertNotEmitted(widget.proxyModel().modelReset):
+        widget.setRowMask([True, False, True])
+    assert widget.visible_rows() == [0, 2]
+
+    with qtbot.waitSignal(widget.evt_data_changed):
+        widget.set_data(df)
+    assert widget.visible_rows() == [0, 1, 2]
+
+
 def test_column_visibility_dialog_lists_columns_in_bounded_view(qtbot):
     df = pd.DataFrame({f"column_{index}": [index] for index in range(40)})
     widget = QtDataFrameWidget(None, df)

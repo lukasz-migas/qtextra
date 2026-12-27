@@ -327,3 +327,23 @@ def test_get_widget_for_hash_id_works_for_hidden_items(list_widget):
 
     assert list_widget.get_widget_for_hash_id("Beta") is not None
     assert list_widget.get_widget_for_hash_id("Alpha") is not None
+
+
+@pytest.mark.parametrize(
+    ("index", "new_index", "expected"),
+    [(0, 2, "BCA"), (2, 0, "CAB"), (0, 1, "BAC"), (0, 99, "BCA"), (2, -1, "CAB"), (1, 1, "ABC")],
+)
+def test_qt_list_widget_move_item_keeps_row_widget(qtbot, list_widget, index, new_index, expected):
+    rows = {name: list_widget.append_item(DummyModel(name=name, unique_id=name))[1] for name in "ABC"}
+    list_widget.show()
+
+    list_widget.move_item(index, new_index)
+    # Qt deletes widgets of removed rows once the event loop runs
+    qtbot.wait(20)
+
+    assert [model.name for model in list_widget.model_iter()] == list(expected)
+    widgets = list(list_widget.widget_iter())
+    assert widgets == [rows[name] for name in expected]
+    tops = [widget.y() for widget in widgets]
+    assert tops == sorted(set(tops))
+    assert all(widget.isVisible() for widget in widgets)

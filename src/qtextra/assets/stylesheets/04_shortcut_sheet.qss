@@ -1,0 +1,95 @@
+/* ----------------- QtShortcutSheet ----------------- */
+
+QWidget#shortcut_sheet,
+QScrollArea#shortcut_sheet_scroll,
+QScrollArea#shortcut_sheet_scroll > QWidget#qt_scrollarea_viewport,
+QWidget#shortcut_sheet_content,
+QWidget#shortcut_sheet_content QWidget {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+QFrame#shortcut_sheet_panel {
+  background: {{ background }};
+  border: 1px solid {{ primary }};
+  border-radius: 10px;
+}
+
+QFrame#shortcut_sheet_panel QLabel {
+  background: transparent;
+  color: {{ text }};
+  font-size: {{ font_size }};
+}
+
+QFrame#shortcut_sheet_panel QLabel#shortcut_sheet_title {
+  font-size: {{ header_size }};
+  font-weight: bold;
+}
+
+QFrame#shortcut_sheet_panel QLabel#shortcut_sheet_hint,
+QFrame#shortcut_sheet_panel QLabel#shortcut_sheet_then,
+QFrame#shortcut_sheet_panel QLabel#shortcut_sheet_empty {
+  color: {{ icon }};
+}
+
+QFrame#shortcut_sheet_panel QLabel#shortcut_sheet_empty {
+  padding: 16px;
+}
+
+QLineEdit#shortcut_sheet_search {
+  background: {{ foreground }};
+  color: {{ text }};
+  border: 1px solid {{ primary }};
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: {{ font_size }};
+}
+
+QLineEdit#shortcut_sheet_search:focus {
+  border: 1px solid {{ info }};
+}
+
+QFrame#shortcut_sheet_panel QLabel#shortcut_sheet_group {
+  font-weight: bold;
+}
+
+QFrame#shortcut_sheet_panel QLabel#shortcut_sheet_key {
+  background: {{ foreground }};
+  border: 1px solid {{ primary }};
+  border-bottom: 2px solid {{ primary }};
+  border-radius: 4px;
+  min-width: 14px;
+  padding: 0 4px;
+}
+
+QFrame#shortcut_sheet_panel QLabel#shortcut_sheet_description:disabled,
+QFrame#shortcut_sheet_panel QLabel#shortcut_sheet_key:disabled,
+QFrame#shortcut_sheet_panel QLabel#shortcut_sheet_then:disabled {
+  color: {{ opacity(text, 100) }};
+}
+
+QScrollArea#shortcut_sheet_scroll QScrollBar:vertical {
+  width: 6px;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+
+QScrollArea#shortcut_sheet_scroll QScrollBar::handle:vertical {
+  background: {{ highlight }};
+  border-radius: 3px;
+  min-height: 26px;
+}
+
+QScrollArea#shortcut_sheet_scroll QScrollBar::add-line:vertical,
+QScrollArea#shortcut_sheet_scroll QScrollBar::sub-line:vertical {
+  height: 0;
+  border: 0;
+  background: transparent;
+}
+
+QScrollArea#shortcut_sheet_scroll QScrollBar::add-page:vertical,
+QScrollArea#shortcut_sheet_scroll QScrollBar::sub-page:vertical {
+  background: transparent;
+}

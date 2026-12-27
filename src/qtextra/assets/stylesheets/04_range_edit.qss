@@ -1,0 +1,8 @@
+/* ----------------- QtRangeEdit, QtToleranceEdit ------------------ */
+
+/* a fixed minimum width would let layouts shrink these below the width of their number */
+QtRangeEdit > QAbstractSpinBox,
+QtToleranceEdit > QAbstractSpinBox {
+  padding: 1px 0px;
+  min-width: 0px;
+}

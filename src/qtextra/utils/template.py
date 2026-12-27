@@ -184,7 +184,7 @@ def template(css, **theme):
 
     def _darken_or_lighten_for_theme_match(matchobj):
         color, percentage = matchobj.groups()
-        return darken_or_lighten_for_theme(theme[color], is_dark_theme, percentage)
+        return darken_or_lighten_for_theme(theme[color], is_dark_theme(), percentage)
 
     def _opacity_match(matchobj):
         color, percentage = matchobj.groups()

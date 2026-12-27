@@ -1,0 +1,32 @@
+/* ------------ QtEmptyState ------------ */
+
+QtEmptyState {
+    background-color: {{ background }};
+}
+
+QtEmptyState QLabel#empty_state_title {
+    font-size: {{ increase(font_size, 3) }};
+    font-weight: bold;
+}
+
+QtEmptyState QLabel#empty_state_hint {
+    color: {{ opacity(text, 190) }};
+}
+
+QtEmptyState QtPushButton {
+    padding: 3px 10px;
+    border: 1px solid transparent;
+}
+
+QtEmptyState QtPushButton#empty_state_secondary {
+    background-color: transparent;
+    border: 1px solid {{ foreground }};
+}
+
+QtEmptyState QtPushButton#empty_state_secondary:hover {
+    background-color: {{ foreground }};
+}
+
+QtEmptyState QtPushButton:focus {
+    border: 1px solid {{ highlight }};
+}

@@ -115,6 +115,30 @@ def test_qt_toggle_group_multiline_grows_when_narrow(qtbot):
     assert widget.heightForWidth(100) > widget.heightForWidth(400)
 
 
+def test_qt_toggle_group_click_after_setting_value_is_reported(toggle_group):
+    values = []
+    toggle_group.evt_changed.connect(values.append)
+
+    toggle_group.buttonList()[0].click()
+    toggle_group.setValue("Gamma")
+    toggle_group.buttonList()[0].click()
+
+    assert values == ["Alpha", "Alpha"]
+
+
+def test_qt_qta_toggle_group_click_after_setting_value_is_reported(qtbot):
+    widget = QtQtaToggleGroup(None, options=["thumbs_up", "thumbs_down"], value="thumbs_down")
+    qtbot.addWidget(widget)
+    values = []
+    widget.evt_changed.connect(values.append)
+
+    widget.buttonList()[0].click()
+    widget.setValue("thumbs_down")
+    widget.buttonList()[0].click()
+
+    assert values == ["thumbs_up", "thumbs_up"]
+
+
 def test_qt_qta_toggle_group_set_value(qtbot):
     """Setting the value used to select nothing because icon buttons have no text."""
     widget = QtQtaToggleGroup(None, options=["success", "error"], value="success")

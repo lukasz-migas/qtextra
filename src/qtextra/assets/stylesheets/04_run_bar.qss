@@ -1,0 +1,40 @@
+/* ----------------- QtRunBar ----------------- */
+
+/* the transparent border keeps the size of the buttons the same when it gets a color */
+QPushButton#run_bar_run,
+QPushButton#run_bar_cancel,
+QPushButton#run_bar_details {
+  border: 1px solid transparent;
+}
+
+QPushButton#run_bar_run[stale="true"] {
+  border-color: {{ info }};
+}
+
+QPushButton#run_bar_run:focus,
+QPushButton#run_bar_cancel:focus,
+QPushButton#run_bar_details:focus {
+  border-color: {{ text }};
+}
+
+QPushButton#run_bar_details {
+  padding: 1px 8px;
+}
+
+QLabel#run_bar_status,
+QPushButton#run_bar_details QLabel {
+  font-size: {{ font_size }};
+}
+
+QProgressBar#run_bar_progress {
+  border: 0px;
+  border-radius: 2px;
+  min-height: 4px;
+  max-height: 4px;
+  background-color: {{ foreground }};
+}
+
+QProgressBar#run_bar_progress::chunk {
+  border-radius: 2px;
+  background-color: {{ info }};
+}

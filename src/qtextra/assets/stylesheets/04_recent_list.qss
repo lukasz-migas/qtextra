@@ -1,0 +1,60 @@
+/* ----------------- QtRecentList ----------------- */
+
+QFrame#recent_row {
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
+QFrame#recent_row:hover {
+  background-color: {{ opacity(highlight, 60) }};
+}
+
+QFrame#recent_row:focus {
+  border: 1px solid {{ info }};
+}
+
+QFrame#recent_row QLabel {
+  padding: 0px;
+}
+
+QLabel#recent_parent,
+QLabel#recent_time {
+  font-size: {{ decrease(font_size, 1) }};
+  color: {{ opacity(text, 175) }};
+}
+
+QLabel#recent_name[missing="true"] {
+  color: {{ opacity(text, 150) }};
+}
+
+QLabel#recent_group {
+  color: {{ opacity(text, 175) }};
+  font-size: {{ decrease(font_size, 1) }};
+  font-weight: bold;
+  padding: 6px 0px 2px 10px;
+}
+
+QLabel#recent_empty {
+  color: {{ opacity(text, 175) }};
+}
+
+/* QtPushButton draws its text in an inner label and sizes itself after it */
+QFrame#recent_row QtPushButton QLabel {
+  padding: 0px 8px;
+}
+
+QFrame#recent_row QtPushButton {
+  padding: 3px 0px;
+  border: 1px solid transparent;
+}
+
+QFrame#recent_row QtImagePushButton {
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+QFrame#recent_row QtPushButton:focus,
+QFrame#recent_row QtImagePushButton:focus {
+  border: 1px solid {{ info }};
+}

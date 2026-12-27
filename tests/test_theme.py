@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 import pytest
 
-from qtextra.assets import THEME_PATH
+from qtextra.assets import ICON_PATH, STYLE_PATH, THEME_PATH
 from qtextra.config import theme as theme_module
 from qtextra.config.theme import DARK_THEME, LIGHT_THEME, THEMES, Theme, Themes, get_builtin_theme_data
 
@@ -249,3 +250,11 @@ def test_save_config_uses_save_handler(tmp_path, monkeypatch):
     themes.save_config(tmp_path / "explicit.json")
     assert (tmp_path / "explicit.json").exists()
     assert len(received) == 1
+
+
+@pytest.mark.parametrize("path", sorted(STYLE_PATH.glob("*.qss")), ids=lambda path: path.stem)
+def test_stylesheet_icons_are_bundled(path: Any) -> None:
+    """Every icon in the stylesheets is shipped with qtextra, otherwise ticks and arrows are invisible."""
+    names = re.findall(r"theme_{{ id }}:/{1,2}(\w+?)(?:_50)?\.svg", path.read_text())
+    available = {icon.stem for icon in ICON_PATH.glob("*.svg")}
+    assert set(names) <= available
