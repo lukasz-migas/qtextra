@@ -86,3 +86,17 @@ def test_qt_array_table_view_reset_data_clears_model(qtbot):
     assert model.rowCount() == 0
     assert model.columnCount() == 0
     assert not model.canFetchMore()
+
+
+def test_qt_array_table_view_sort_by_column_accepts_order(qtbot):
+    """`sortByColumn(column, order)` used to raise."""
+    widget = QtArrayTableView(sortable=True)
+    qtbot.addWidget(widget)
+    widget.set_data(np.array([[2], [1], [3]]), fmt="{}")
+    model = widget.model()
+
+    widget.sortByColumn(0, Qt.SortOrder.DescendingOrder)
+    assert [model.data(model.index(row, 0), Qt.ItemDataRole.DisplayRole) for row in range(3)] == ["3", "2", "1"]
+    widget.horizontalHeader().setSortIndicator(0, Qt.SortOrder.AscendingOrder)
+    widget.sortByColumn(0)
+    assert [model.data(model.index(row, 0), Qt.ItemDataRole.DisplayRole) for row in range(3)] == ["1", "2", "3"]

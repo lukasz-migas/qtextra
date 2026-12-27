@@ -20,6 +20,7 @@ from qtpy.QtWidgets import (
 )
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config import QtStyler
 from qtextra.widgets.qt_dialog import QtDialog
 
@@ -357,7 +358,7 @@ class _WelcomeHeader(QFrame):
         super().mouseReleaseEvent(event)
 
 
-class QtWelcomeDialog(QtDialog):
+class QtWelcomeDialog(QtDialog, QtNamesMixin):
     """Show a themed, multi-page welcome or setup introduction.
 
     Parameters
@@ -416,15 +417,17 @@ class QtWelcomeDialog(QtDialog):
         self.resize(940, 680)
         self._update_ui()
 
-    @property
-    def pages(self) -> tuple[WelcomePage, ...]:
+    def pageList(self) -> tuple[WelcomePage, ...]:
         """Return the configured pages in display order."""
         return tuple(self._pages)
 
-    @property
-    def current_index(self) -> int:
+    pages = renamed_property(pageList)
+
+    def currentIndex(self) -> int:
         """Return the zero-based index of the visible page."""
         return self._current_index
+
+    current_index = renamed_property(currentIndex)
 
     # noinspection PyAttributeOutsideInit
     def make_panel(self) -> QVBoxLayout:

@@ -26,7 +26,7 @@ def test_theme_editor_builds_full_editor_surface(qtbot, monkeypatch):
     dialog, themes, _ = _make_dialog(qtbot, monkeypatch)
 
     assert isinstance(dialog.theme, combobox_mod.QtThemeComboBox)
-    assert dialog.theme.theme_name == themes.theme
+    assert dialog.theme.themeName() == themes.theme
     assert dialog.theme_name_value.text() == themes.theme
     assert isinstance(dialog.widgets["type"], QComboBox)
     assert isinstance(dialog.widgets["syntax_style"], QComboBox)
@@ -73,7 +73,7 @@ def test_theme_editor_can_add_new_theme(qtbot, monkeypatch):
 
     assert "custom ocean" in themes.themes
     assert themes["custom ocean"].font_size == themes["light"].font_size
-    assert dialog.theme.theme_name == "custom ocean"
+    assert dialog.theme.themeName() == "custom ocean"
     assert themes.theme == "custom ocean"
     assert dialog.theme_name_value.text() == "custom ocean"
 

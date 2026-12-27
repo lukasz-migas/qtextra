@@ -10,6 +10,7 @@ from qtpy.QtGui import QAction
 from qtpy.QtWidgets import QFormLayout, QGridLayout, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config import THEMES
 from qtextra.typing import IconType
 from qtextra.utils.table_config import TableConfig
@@ -42,7 +43,7 @@ def format_icon_options(options: list[IconOption], selected_options: list[str]) 
     return "; ".join(labels)
 
 
-class SelectionWidget(QtFramelessPopup):
+class SelectionWidget(QtFramelessPopup, QtNamesMixin):
     """Selection widget."""
 
     TABLE_CONFIG = (
@@ -89,17 +90,18 @@ class SelectionWidget(QtFramelessPopup):
         if widths:
             self.setMinimumWidth(max([self.minimumWidth(), max(widths) * 10]))
 
-    @property
-    def selected_options(self) -> list[str]:
+    def selectedOptions(self) -> list[str]:
         """Return selected options."""
         indices = self.table.get_all_checked()
         self.options = [self.table.get_value(self.TABLE_CONFIG.option, index) for index in indices]
         return self.options
 
+    selected_options = renamed_property(selectedOptions)
+
     def accept(self) -> None:
         """Return state."""
         # self.evt_changed.emit(self.selected_options)
-        self.evt_update.emit(self.selected_options)
+        self.evt_update.emit(self.selectedOptions())
         super().accept()
 
     def on_cancel(self) -> None:
@@ -109,7 +111,7 @@ class SelectionWidget(QtFramelessPopup):
 
     def reject(self) -> None:
         """Return state."""
-        options = self.original_options if self.cancel_clicked else self.selected_options
+        options = self.original_options if self.cancel_clicked else self.selectedOptions()
         self.evt_update.emit(options)
         super().reject()
 
@@ -201,8 +203,8 @@ class SelectionWidget(QtFramelessPopup):
 class QtMultiSelect(QWidget):
     """Multi-select widget."""
 
-    editingFinished = Signal()
-    textChanged = Signal(str)
+    editingFinished = Signal()  # no `evt_` prefix
+    textChanged = Signal(str)  # no `evt_` prefix
     evt_selection_changed = Signal(list)
 
     def __init__(
@@ -385,7 +387,7 @@ class QtMultiSelect(QWidget):
         return self.selected_options
 
 
-class IconSelectionWidget(QtFramelessPopup):
+class IconSelectionWidget(QtFramelessPopup, QtNamesMixin):
     """Popup widget that lets users select one or more icon buttons."""
 
     evt_update = Signal(list)
@@ -415,12 +417,13 @@ class IconSelectionWidget(QtFramelessPopup):
         self.buttons: dict[str, QtImagePushButton] = {}
         self.selection = []
 
-    @property
-    def selected_options(self) -> list[str]:
+    def selectedOptions(self) -> list[str]:
         """Return the currently selected icon keys."""
         if self.allow_multiple:
             return [icon_key for icon_key, button in self.buttons.items() if button.isChecked()]
         return [icon_key for icon_key, button in self.buttons.items() if button.property("selected")]
+
+    selected_options = renamed_property(selectedOptions)
 
     def set_options(self, options: list[IconOption], selected_options: list[str] | None = None) -> None:
         """Populate the popup with icon buttons."""
@@ -455,7 +458,7 @@ class IconSelectionWidget(QtFramelessPopup):
 
     def accept(self) -> None:
         """Emit the current selection and close the popup."""
-        self.selection = self.selected_options
+        self.selection = self.selectedOptions()
         self.evt_update.emit(self.selection)
         super().accept()
 
@@ -466,7 +469,7 @@ class IconSelectionWidget(QtFramelessPopup):
 
     def reject(self) -> None:
         """Emit either the original or current selection before closing."""
-        options = self.original_options if self.cancel_clicked else self.selected_options
+        options = self.original_options if self.cancel_clicked else self.selectedOptions()
         self.selection = options or []
         self.evt_update.emit(options or [])
         super().reject()
@@ -510,7 +513,7 @@ class IconSelectionWidget(QtFramelessPopup):
 
     def _on_multi_button_clicked(self) -> None:
         """Emit the temporary multi-selection state."""
-        self.selection = self.selected_options
+        self.selection = self.selectedOptions()
         self.evt_temp_changed.emit(self.selection)
 
     def _on_single_button_clicked(self, icon_key: str) -> None:
@@ -529,8 +532,8 @@ class IconSelectionWidget(QtFramelessPopup):
 class QtMultiIconSelect(QWidget):
     """Widget for selecting one or more QtAwesome icon buttons from a popup."""
 
-    editingFinished = Signal()
-    textChanged = Signal(str)
+    editingFinished = Signal()  # no `evt_` prefix
+    textChanged = Signal(str)  # no `evt_` prefix
     evt_selection_changed = Signal(list)
 
     def __init__(

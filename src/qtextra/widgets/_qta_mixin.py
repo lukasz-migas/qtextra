@@ -9,12 +9,13 @@ import qtawesome
 from loguru import logger
 from qtpy.QtCore import QSize
 
+from qtextra._compat import QtNamesMixin
 from qtextra.assets import MISSING, get_icon
 from qtextra.config import THEMES
 from qtextra.typing import QtaSizePreset
 
 
-class QtaMixin:
+class QtaMixin(QtNamesMixin):
     """Mixin class for Qta widgets."""
 
     QTA_ICON_SIZE_FOLLOWS_WIDGET_SIZE: ty.ClassVar[bool] = False

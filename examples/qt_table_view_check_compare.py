@@ -96,11 +96,11 @@ def _update_status() -> None:
     right_visible_model = right_table.proxy_model() or right_table.model()
     right_visible_rows = right_visible_model.rowCount() if right_visible_model is not None else 0
     left_status.setText(
-        f"Rows: {left_table.n_rows}. Checked: {len(left_table.get_all_checked())}. "
+        f"Rows: {left_table.rowCount()}. Checked: {len(left_table.get_all_checked())}. "
         f"Unchecked: {len(left_table.get_all_unchecked())}."
     )
     right_status.setText(
-        f"Source rows: {right_table.n_rows}. Visible rows: {right_visible_rows}. "
+        f"Source rows: {right_table.rowCount()}. Visible rows: {right_visible_rows}. "
         f"Checked: {len(right_table.get_all_checked())}. Unchecked: {len(right_table.get_all_unchecked())}."
     )
 

@@ -5,12 +5,13 @@ from __future__ import annotations
 from qtpy.QtCore import Signal
 from qtpy.QtWidgets import QGridLayout, QWidget
 
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config import THEMES
 from qtextra.widgets.qt_layout_flow import QtFlowLayout
 from qtextra.widgets.qt_theme_swatch_card import QtThemeSwatchCard, SwatchCardStyle, _check_style
 
 
-class QtThemeGallery(QWidget):
+class QtThemeGallery(QWidget, QtNamesMixin):
     """Shows every available theme as a `QtThemeSwatchCard`, in a wrapping layout or a fixed grid.
 
     The active theme is drawn as selected and the gallery follows `THEMES` - newly added themes appear and the
@@ -61,10 +62,11 @@ class QtThemeGallery(QWidget):
         THEMES.evt_theme_added.connect(self.populate)
         THEMES.evt_theme_changed.connect(self._sync_selection)
 
-    @property
-    def card_style(self) -> str:
+    def cardStyle(self) -> str:
         """Style of the cards."""
         return self._style
+
+    card_style = renamed_property(cardStyle)
 
     def set_card_style(self, style: SwatchCardStyle) -> None:
         """Change the style of every card."""
@@ -116,7 +118,7 @@ if __name__ == "__main__":  # pragma: no cover
     frame.setMinimumSize(640, 480)
     gallery = QtThemeGallery(frame)
     gallery.evt_theme_selected.connect(lambda name: THEMES.apply(frame))
-    style = make_combobox(frame, SWATCH_CARD_STYLES, value=gallery.card_style)
+    style = make_combobox(frame, SWATCH_CARD_STYLES, value=gallery.cardStyle())
     style.currentTextChanged.connect(gallery.set_card_style)
     inner, scroll = make_scroll_area(frame)
     inner.setLayout(make_v_layout(gallery, stretch_after=True))

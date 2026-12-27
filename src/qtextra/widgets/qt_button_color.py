@@ -11,6 +11,8 @@ from qtpy.QtCore import QEvent, QRectF, QSize, Qt, Signal, Slot
 from qtpy.QtGui import QBrush, QColor, QPainter, QPen
 from qtpy.QtWidgets import QAbstractButton, QColorDialog, QFrame, QPushButton, QWidget
 
+from qtextra._compat import QtNamesMixin, renamed_property
+
 BASE_COLOR = "#FFFFFF"
 AnyColorType = ty.Union[ColorType, QColor]
 TRANSPARENT = np.array([0, 0, 0, 0], np.float32)
@@ -32,7 +34,7 @@ HOVER_QSS = """
 """
 
 
-class QtColorButton(QPushButton):
+class QtColorButton(QPushButton, QtNamesMixin):
     """
     Custom widget to allow selection of color.
 
@@ -69,10 +71,11 @@ class QtColorButton(QPushButton):
         if self._color is not None:
             self.setColor(self._color)
 
-    @property
-    def color(self):
+    def currentColor(self):
         """Returns the color."""
         return self._color
+
+    color = renamed_property(currentColor)
 
     def setColor(self, color):
         """Set color."""
@@ -106,7 +109,7 @@ class QtColorButton(QPushButton):
         return super().mousePressEvent(e)
 
 
-class QtColorSwatch(QFrame):
+class QtColorSwatch(QFrame, QtNamesMixin):
     """A QFrame that displays a color and can be clicked to show a QColorPopup.
 
     Parameters
@@ -155,20 +158,23 @@ class QtColorSwatch(QFrame):
         super().setEnabled(enabled)
         self.setCursor(Qt.CursorShape.PointingHandCursor if enabled else Qt.CursorShape.ArrowCursor)
 
-    @property
-    def color(self) -> np.ndarray:
+    def currentColor(self) -> np.ndarray:
         """Return the current color."""
         return self._color
 
-    @property
-    def hex_color(self) -> str:
+    color = renamed_property(currentColor)
+
+    def currentHexColor(self) -> str:
         """Return color in HEX code."""
         return rgbs_to_hex(self._color)[0]
 
-    @property
-    def hex_color_no_alpha(self) -> str:
+    hex_color = renamed_property(currentHexColor)
+
+    def hexColorNoAlpha(self) -> str:
         """Return color in HEX code without alpha channel."""
         return rgbs_to_hex(self._color)[0][0:7]
+
+    hex_color_no_alpha = renamed_property(hexColorNoAlpha)
 
     @Slot(np.ndarray)
     def _update_swatch_style(self, _color: ColorType) -> None:
@@ -228,11 +234,11 @@ class QtColorSwatch(QFrame):
         return None
 
     # Alias methods to offer Qt-like interface
-    hexColor = hex_color
+    hexColor = renamed_property(currentHexColor)
     setColor = set_color
 
 
-class ColorCircleButton(QAbstractButton):
+class ColorCircleButton(QAbstractButton, QtNamesMixin):
     """Circular push-button that opens a QColorDialog on click.
 
     Signals
@@ -241,7 +247,7 @@ class ColorCircleButton(QAbstractButton):
         Emitted whenever the user picks a new color and confirms it.
     """
 
-    colorChanged = Signal(QColor)
+    colorChanged = Signal(QColor)  # no `evt_` prefix
 
     def __init__(
         self,
@@ -267,20 +273,22 @@ class ColorCircleButton(QAbstractButton):
     # Public API
     # ------------------------------------------------------------------
 
-    @property
-    def color(self) -> QColor:
+    def currentColor(self) -> QColor:
         """Return the current color."""
         return QColor(self._color)
+
+    color = renamed_property(currentColor)
 
     def set_color(self, color: QColor | str) -> None:
         """Set the current color."""
         self._color = QColor(color)
         self.update()
 
-    @property
-    def selected(self) -> bool:
+    def isSelected(self) -> bool:
         """Return whether the button is selected."""
         return self._selected
+
+    selected = renamed_property(isSelected)
 
     def set_selected(self, value: bool) -> None:
         """Set the selected state."""

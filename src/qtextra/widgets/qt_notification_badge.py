@@ -9,6 +9,7 @@ from qtpy.QtCore import QEvent, QSize, Qt
 from qtpy.QtGui import QColor, QFont, QFontMetrics, QPainter, QPaintEvent
 from qtpy.QtWidgets import QWidget
 
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config import THEMES
 from qtextra.widgets.qt_overlay import QtOverlay
 
@@ -17,7 +18,7 @@ BadgeMode = ty.Literal["dot", "count"]
 BadgeSize = ty.Literal["xs", "sm", "md", "lg", "xl"]
 
 
-class QtNotificationBadge(QtOverlay):
+class QtNotificationBadge(QtOverlay, QtNamesMixin):
     """Small badge that can be overlaid on any widget."""
 
     STATES: ty.ClassVar[tuple[BadgeState, ...]] = ("", "info", "success", "warning", "error")
@@ -75,10 +76,11 @@ class QtNotificationBadge(QtOverlay):
         else:
             self._sync_visibility()
 
-    @property
-    def state(self) -> BadgeState:
+    def currentState(self) -> BadgeState:
         """Return current state."""
         return self._state
+
+    state = renamed_property(currentState)
 
     def set_state(self, state: BadgeState) -> None:
         """Set visual badge state."""
@@ -92,10 +94,11 @@ class QtNotificationBadge(QtOverlay):
         """Clear the badge state and hide it."""
         self.set_state("")
 
-    @property
-    def mode(self) -> BadgeMode:
+    def currentMode(self) -> BadgeMode:
         """Return current display mode."""
         return self._mode
+
+    mode = renamed_property(currentMode)
 
     def set_mode(self, mode: BadgeMode) -> None:
         """Set badge display mode."""
@@ -107,10 +110,11 @@ class QtNotificationBadge(QtOverlay):
         self._sync_visibility()
         self.update()
 
-    @property
-    def badge_size(self) -> BadgeSize:
+    def badgeSize(self) -> BadgeSize:
         """Return current size preset."""
         return self._size
+
+    badge_size = renamed_property(badgeSize)
 
     def set_badge_size(self, size: BadgeSize) -> None:
         """Set badge size preset."""
@@ -124,10 +128,11 @@ class QtNotificationBadge(QtOverlay):
         self._sync_visibility()
         self.update()
 
-    @property
-    def count(self) -> int:
+    def currentCount(self) -> int:
         """Return badge count."""
         return self._count
+
+    count = renamed_property(currentCount)
 
     def set_count(self, count: int | None) -> None:
         """Set badge count."""

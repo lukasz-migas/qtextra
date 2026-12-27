@@ -103,12 +103,12 @@ reload_button = QPushButton("Reload Data")
 
 def _update_labels() -> None:
     row = _current_row(table)
-    row_data = table.get_row_data(row) if table.n_rows else []
+    row_data = table.get_row_data(row) if table.rowCount() else []
     selected_name = row_data[1] if len(row_data) > 1 else "None"
     selected_icon = row_data[ICON_COLUMN] if len(row_data) > ICON_COLUMN else "-"
     selected_color = row_data[COLOR_COLUMN] if len(row_data) > COLOR_COLUMN else "-"
     status.setText(
-        f"{table.n_rows} rows loaded. Checked: {len(table.get_all_checked())}. "
+        f"{table.rowCount()} rows loaded. Checked: {len(table.get_all_checked())}. "
         f"Unchecked: {len(table.get_all_unchecked())}. Visible: {len(table.get_all_shown())}."
     )
     selection_label.setText(f"Selected row: {row} ({selected_name}). Icon: {selected_icon}. Color: {selected_color}.")

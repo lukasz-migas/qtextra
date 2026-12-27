@@ -10,13 +10,14 @@ from qtpy.QtGui import QPalette, QTextCharFormat, QTextCursor
 from qtpy.QtWidgets import QPlainTextEdit, QSizePolicy, QTextEdit, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config import QtStyler
 from qtextra.widgets.qt_button_icon import QtImagePushButton
 
 TextEditor = QPlainTextEdit | QTextEdit
 
 
-class QtSearchPanel(QWidget):
+class QtSearchPanel(QWidget, QtNamesMixin):
     """Reusable find and replace panel."""
 
     evt_search_changed = Signal(str)
@@ -124,20 +125,23 @@ class QtSearchPanel(QWidget):
         self.set_replace_visible(show_replace)
         self.set_match_count(0)
 
-    @property
-    def case_sensitive(self) -> bool:
+    def isCaseSensitive(self) -> bool:
         """Return whether case matching is enabled."""
         return self.case_checkbox.isChecked()
 
-    @property
-    def whole_word(self) -> bool:
+    case_sensitive = renamed_property(isCaseSensitive)
+
+    def isWholeWord(self) -> bool:
         """Return whether whole-word matching is enabled."""
         return self.whole_word_checkbox.isChecked()
 
-    @property
-    def regex(self) -> bool:
+    whole_word = renamed_property(isWholeWord)
+
+    def isRegex(self) -> bool:
         """Return whether regex mode is enabled."""
         return self.regex_checkbox.isChecked()
+
+    regex = renamed_property(isRegex)
 
     def search_text(self) -> str:
         """Return the current search text."""
@@ -158,9 +162,9 @@ class QtSearchPanel(QWidget):
     def search_options(self) -> dict[str, bool]:
         """Return the current search options."""
         return {
-            "case_sensitive": self.case_sensitive,
-            "whole_word": self.whole_word,
-            "regex": self.regex,
+            "case_sensitive": self.isCaseSensitive(),
+            "whole_word": self.isWholeWord(),
+            "regex": self.isRegex(),
         }
 
     def set_match_count(self, total: int, current: int | None = None) -> None:
@@ -273,22 +277,22 @@ class QtSearchPanel(QWidget):
         if not query:
             return []
 
-        if self.regex:
-            flags = 0 if self.case_sensitive else re.IGNORECASE
+        if self.isRegex():
+            flags = 0 if self.isCaseSensitive() else re.IGNORECASE
             try:
                 pattern = re.compile(query, flags)
             except re.error:
                 return []
             return [(match.start(), match.end()) for match in pattern.finditer(text) if match.start() != match.end()]
 
-        if self.whole_word:
+        if self.isWholeWord():
             escaped = re.escape(query)
-            flags = 0 if self.case_sensitive else re.IGNORECASE
+            flags = 0 if self.isCaseSensitive() else re.IGNORECASE
             pattern = re.compile(rf"\b{escaped}\b", flags)
             return [(match.start(), match.end()) for match in pattern.finditer(text)]
 
-        haystack = text if self.case_sensitive else text.casefold()
-        needle = query if self.case_sensitive else query.casefold()
+        haystack = text if self.isCaseSensitive() else text.casefold()
+        needle = query if self.isCaseSensitive() else query.casefold()
         matches: list[tuple[int, int]] = []
         start = 0
         while True:
@@ -384,17 +388,17 @@ class QtSearchPanel(QWidget):
         query = self.search_text()
         if not query:
             return
-        if self.regex:
-            flags = 0 if self.case_sensitive else re.IGNORECASE
+        if self.isRegex():
+            flags = 0 if self.isCaseSensitive() else re.IGNORECASE
             try:
                 text = re.sub(query, self.replace_text(), text, flags=flags)
             except re.error:
                 return
-        elif self.whole_word:
+        elif self.isWholeWord():
             escaped = re.escape(query)
-            flags = 0 if self.case_sensitive else re.IGNORECASE
+            flags = 0 if self.isCaseSensitive() else re.IGNORECASE
             text = re.sub(rf"\b{escaped}\b", self.replace_text(), text, flags=flags)
-        elif self.case_sensitive:
+        elif self.isCaseSensitive():
             text = text.replace(query, self.replace_text())
         else:
             pattern = re.compile(re.escape(query), re.IGNORECASE)

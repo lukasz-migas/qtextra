@@ -17,6 +17,7 @@ from qtpy.QtGui import QColor, QEnterEvent, QPainter, QPixmap, QResizeEvent
 from qtpy.QtWidgets import QLabel, QToolTip, QWidget
 from superqt.utils import qdebounced
 
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config import THEMES
 from qtextra.widgets._qta_mixin import QtaMixin
 
@@ -57,7 +58,7 @@ class QtKeepAspectLabel(QLabel):
         self._setPixmap()
 
 
-class QtActiveIcon(QLabel):
+class QtActiveIcon(QLabel, QtNamesMixin):
     """Active icon that shows activity."""
 
     def __init__(self, which: str = "infinity", size: tuple[int, int] = (20, 20), start: bool = False):
@@ -71,23 +72,23 @@ class QtActiveIcon(QLabel):
         if size is not None:
             self.setMaximumSize(*size)
         self.setMovie(self.loading_movie)
-        self.active = start
+        self.setActive(start)
 
-    @property
-    def active(self) -> bool:
+    def isActive(self) -> bool:
         """Get active state."""
         return self._active
 
-    @active.setter
-    def active(self, value: bool) -> None:
+    def _setActive(self, value: bool) -> None:
         """Set active state."""
         self._active = value
         self.loading_movie.start() if value else self.loading_movie.stop()
         self.show() if value else self.hide()
 
+    active = renamed_property(isActive, _setActive, set_use="setActive(...)")
+
     def set_active(self, active: bool) -> None:
         """Set active state."""
-        self.active = active
+        self._setActive(active)
 
     # Alias methods to offer Qt-like interface
     setActive = set_active
@@ -334,27 +335,28 @@ class QtQtaNotificationLabel(QtQtaLabel):
     }
     _state = ""
 
-    @property
-    def state(self) -> str:
+    def currentState(self) -> str:
         """Get state."""
         return self._state
 
-    @state.setter
-    def state(self, value: ty.Literal["", "success", "info", "warning", "error", "critical"]) -> None:
+    def setState(self, value: ty.Literal["", "success", "info", "warning", "error", "critical"]) -> None:
+        """Set state."""
         if value not in self.STATES:
             raise ValueError(f"Invalid state: {value}. Must be one of {self.STATES}")
         self._state = value
 
+    state = renamed_property(currentState, setState)
+
     def paintEvent(self, *args: ty.Any) -> None:
         """Add a notification dot to the label."""
         super().paintEvent(*args)
-        if self.state:
+        if self.currentState():
             paint = QPainter(self)
             width = self.rect().width() / 6
             radius = self.rect().width() / 8
             x = self.rect().width() - width
             y = self.rect().height() - width
-            color = self.COLORS.get(self.state, "#FF0000")
+            color = self.COLORS.get(self.currentState(), "#FF0000")
             paint.setPen(QColor(color))
             paint.setBrush(QColor(color))
             paint.drawEllipse(QPointF(x, y), radius, radius)
@@ -411,18 +413,19 @@ class QtSeverityLabel(QtQtaLabel):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
         self._severity: str = "info"
-        self.severity = "info"
+        self.setSeverity("info")
         self.set_qta_size_preset("xsmall")
 
-    @property
-    def severity(self) -> str:
+    def currentSeverity(self) -> str:
         """Get state."""
         return self._severity
 
-    @severity.setter
-    def severity(self, severity: str) -> None:
+    def setSeverity(self, severity: str) -> None:
+        """Set severity."""
         self._severity = severity
         self.set_qta(severity)
+
+    severity = renamed_property(currentSeverity, setSeverity)
 
 
 class QtStateLabel(QtQtaLabel):
@@ -433,17 +436,18 @@ class QtStateLabel(QtQtaLabel):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
         self._state: str = "wait"
-        self.state = "wait"
+        self.setState("wait")
 
-    @property
-    def state(self) -> str:
+    def currentState(self) -> str:
         """Get state."""
         return self._state
 
-    @state.setter
-    def state(self, state: str) -> None:
+    def setState(self, state: str) -> None:
+        """Set state."""
         self._state = state
         self.set_qta(state)
+
+    state = renamed_property(currentState, setState)
 
 
 class QtWorkerLabel(QtQtaLabel):
@@ -454,17 +458,18 @@ class QtWorkerLabel(QtQtaLabel):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
         self._state: str = "wait"
-        self.state = "wait"
+        self.setState("wait")
 
-    @property
-    def state(self) -> str:
+    def currentState(self) -> str:
         """Get state."""
         return self._state
 
-    @state.setter
-    def state(self, state: str) -> None:
+    def setState(self, state: str) -> None:
+        """Set state."""
         self._state = state
         self.set_qta(state)
+
+    state = renamed_property(currentState, setState)
 
 
 class QtValidLabel(QtQtaLabel):
@@ -478,17 +483,18 @@ class QtValidLabel(QtQtaLabel):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
         self._state = True
-        self.state = True
+        self.setValid(True)
 
-    @property
-    def state(self) -> bool:
+    def isValid(self) -> bool:
         """Get state."""
         return self._state
 
-    @state.setter
-    def state(self, state: bool) -> None:
+    def setValid(self, state: bool) -> None:
+        """Set valid."""
         self._state = state
         self.set_qta(self.STATES[0] if state else self.STATES[1])
+
+    state = renamed_property(isValid, setValid)
 
     def enterEvent(self, event: QEnterEvent) -> None:  # type: ignore[override]
         """Override to show tooltips instantly."""
@@ -527,7 +533,7 @@ if __name__ == "__main__":  # pragma: no cover
     for state in QtSeverityLabel.STATES:
         btn = QtSeverityLabel()
         btn.set_qta_size_preset("large")
-        btn.severity = state
+        btn.setSeverity(state)
         lay.addWidget(btn)
 
     # state labels
@@ -536,7 +542,7 @@ if __name__ == "__main__":  # pragma: no cover
     for state in QtStateLabel.STATES:
         btn = QtStateLabel()
         btn.set_qta_size_preset("large")
-        btn.state = state
+        btn.setState(state)
         lay.addWidget(btn)
 
     # worker labels
@@ -545,7 +551,7 @@ if __name__ == "__main__":  # pragma: no cover
     for state in QtWorkerLabel.STATES:
         btn = QtWorkerLabel()
         btn.set_qta_size_preset("large")
-        btn.state = state
+        btn.setState(state)
         lay.addWidget(btn)
 
     # state labels
@@ -554,7 +560,7 @@ if __name__ == "__main__":  # pragma: no cover
     for state in [True, False]:
         btn = QtValidLabel()
         btn.set_qta_size_preset("large")
-        btn.state = state
+        btn.setValid(state)
         lay.addWidget(btn)
 
     # pulsing icons
@@ -595,7 +601,7 @@ if __name__ == "__main__":  # pragma: no cover
         btn = QtQtaNotificationLabel(state)
         btn.set_qta_size_preset("large")
         lay.addWidget(btn)
-        btn.state = state
+        btn.setState(state)
 
     frame.show()
     frame.setMaximumHeight(400)

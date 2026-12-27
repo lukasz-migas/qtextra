@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from qtextra.widgets.qt_button_tag import QtTagManager
+from qtpy.QtWidgets import QAbstractButton
+
+from qtextra.widgets.qt_button_tag import QtPillActionButton, QtTagManager
 from qtextra.widgets.qt_layout_scroll import QtScrollableHLayoutWidget
 
 
@@ -25,3 +27,12 @@ def test_qt_tag_manager_scroll_layout_fits_tag_height(qtbot):
     assert widget.widgets
     assert scroll_layout.widget().sizeHint().height() <= scroll_layout.viewport().height()
     assert scroll_layout.verticalScrollBar().maximum() == 0
+
+
+def test_pill_action_button_icon_method(qtbot):
+    """`icon` is still a property that hides the Qt method, so the name has its own methods."""
+    button = QtPillActionButton()
+    qtbot.addWidget(button)
+    button.setIconName("add")
+    assert button.iconName() == "add"
+    assert not QAbstractButton.icon(button).isNull()

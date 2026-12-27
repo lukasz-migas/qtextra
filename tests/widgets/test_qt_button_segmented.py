@@ -23,18 +23,18 @@ def make_widget(qtbot):
 class TestQtSegmentedButton:
     def test_init_default(self, make_widget):
         w = make_widget()
-        assert w.text == "Run"
+        assert w.currentText() == "Run"
         assert w._actions == []
         assert w._separators == []
 
     def test_init_empty_text(self, make_widget):
         w = make_widget("")
-        assert w.text == ""
+        assert w.currentText() == ""
 
     def test_set_text(self, make_widget):
         w = make_widget("Hello")
         w.setText("World")
-        assert w.text == "World"
+        assert w.currentText() == "World"
         assert w.button.text() == "World"
 
     def test_add_action_returns_image_button(self, make_widget):

@@ -119,7 +119,7 @@ class QtInfoToast(QFrame):
 
         self.iconWidget = QtSeverityLabel(self)
         self.iconWidget.set_qta_size_preset("normal")
-        self.iconWidget.severity = icon
+        self.iconWidget.setSeverity(icon)
         hp.set_properties(self, {"type": icon, "dark": is_dark()})
 
         self.hBoxLayout = QHBoxLayout(self)

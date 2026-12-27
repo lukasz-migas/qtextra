@@ -43,7 +43,7 @@ class TestCLIQueueHandler:
 
         queue.evt_paused.connect(_append_pause)
         assert queue, "Queue is not initialized"
-        assert queue.n_tasks == (0, 0), "Queue should be empty"
+        assert queue.taskCount() == (0, 0), "Queue should be empty"
 
         # test addition/running
         with (
@@ -54,7 +54,7 @@ class TestCLIQueueHandler:
             task = Task(task_id="123", task_name="Task 1", commands=[["echo", "Hello World"]])
             task_id = queue.add_task(task)
             assert len(queued) == 1, "Queue should have one task"
-            assert queue.n_tasks == (0, 1), "Queue should have one task"
+            assert queue.taskCount() == (0, 1), "Queue should have one task"
             assert task_id == task.task_id, "Task ID should be the same"
             assert not queue.queue_closed, "Queue should not be closed"
             assert not queue.is_running(), "Queue should not be running"
@@ -67,7 +67,7 @@ class TestCLIQueueHandler:
         assert len(started) == 1, "Queue should have one task running"
         assert len(errored) == 0, "Queue should not have any errors"
         assert len(finished) == 1, "Queue should have one task finished"
-        assert queue.n_tasks == (0, 0), "Queue should have one task running"
+        assert queue.taskCount() == (0, 0), "Queue should have one task running"
         assert len(queue.pending_queue) == 0, "Queue should have one pending task"
         assert len(queue.running_queue) == 0, "Queue should not have any running tasks"
 

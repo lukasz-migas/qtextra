@@ -27,7 +27,7 @@ def test_theme_combobox_lists_all_themes(qtbot) -> None:
     qtbot.addWidget(combo)
     assert isinstance(combo, QtThemeComboBox)
     assert combo.count() == len(THEMES.available_themes())
-    assert combo.theme_name == THEMES.theme
+    assert combo.themeName() == THEMES.theme
 
 
 def test_theme_combobox_activates_theme(qtbot) -> None:
@@ -57,7 +57,7 @@ def test_theme_combobox_follows_external_change(qtbot) -> None:
     target = _other_theme()
     with qtbot.assertNotEmitted(combo.evt_theme_selected):
         THEMES.theme = target
-    assert combo.theme_name == target
+    assert combo.themeName() == target
 
 
 def test_theme_combobox_paints(qtbot) -> None:
@@ -72,8 +72,8 @@ def test_theme_gallery_shows_all_themes_and_selection(qtbot) -> None:
     qtbot.addWidget(gallery)
     assert isinstance(gallery, QtThemeGallery)
     assert list(gallery.cards) == list(THEMES.available_themes())
-    assert all(card.card_style == "chips" for card in gallery.cards.values())
-    assert [name for name, card in gallery.cards.items() if card.selected] == [THEMES.theme]
+    assert all(card.cardStyle() == "chips" for card in gallery.cards.values())
+    assert [name for name, card in gallery.cards.items() if card.isSelected()] == [THEMES.theme]
 
 
 def test_theme_gallery_click_activates_theme(qtbot) -> None:
@@ -87,8 +87,8 @@ def test_theme_gallery_click_activates_theme(qtbot) -> None:
     qtbot.mouseClick(gallery.cards[target], Qt.MouseButton.LeftButton)
     assert selected == [target]
     assert THEMES.theme == target
-    assert gallery.cards[target].selected
-    assert sum(card.selected for card in gallery.cards.values()) == 1
+    assert gallery.cards[target].isSelected()
+    assert sum(card.isSelected() for card in gallery.cards.values()) == 1
 
 
 def test_theme_gallery_without_auto_connect_only_emits(qtbot) -> None:
@@ -103,8 +103,8 @@ def test_theme_gallery_set_card_style(qtbot) -> None:
     gallery = QtThemeGallery(None)
     qtbot.addWidget(gallery)
     gallery.set_card_style("pill")
-    assert gallery.card_style == "pill"
-    assert all(card.card_style == "pill" for card in gallery.cards.values())
+    assert gallery.cardStyle() == "pill"
+    assert all(card.cardStyle() == "pill" for card in gallery.cards.values())
     with pytest.raises(ValueError, match="Unknown swatch card style"):
         gallery.set_card_style("bogus")  # type: ignore[arg-type]
 

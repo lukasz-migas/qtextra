@@ -25,7 +25,7 @@ class DummyItemWidget(QtListItem):
         self._set_from_model()
 
     def _set_from_model(self, _=None) -> None:
-        self.name_label.setText(self.item_model.name)
+        self.name_label.setText(self.itemModel().name)
 
 
 class DummyListWidget(QtListWidget):
@@ -80,7 +80,7 @@ def test_qt_list_widget_append_move_select_and_remove(list_widget):
 
     list_widget.move_item(0, 2)
     assert [model.name for model in list_widget.model_iter()] == ["Beta", "Gamma", "Alpha"]
-    assert list_widget.get_widget_for_hash_id("Alpha").item_model is alpha
+    assert list_widget.get_widget_for_hash_id("Alpha").itemModel() is alpha
 
     list_widget.remove_by_item_model(beta)
     assert [model.name for model in list_widget.model_iter()] == ["Gamma", "Alpha"]
@@ -106,10 +106,10 @@ def test_qt_list_scroll_widget_iteration_matches_visual_order(scroll_widget):
     scroll_widget.append_item(beta)
     scroll_widget.append_item(gamma)
 
-    assert [widget.item_model.name for widget in scroll_widget.widget_iter()] == ["Gamma", "Beta", "Alpha"]
+    assert [widget.itemModel().name for widget in scroll_widget.widget_iter()] == ["Gamma", "Beta", "Alpha"]
     assert [model.name for model in scroll_widget.model_iter()] == ["Gamma", "Beta", "Alpha"]
     assert scroll_widget.get_item_for_index(0) is gamma
-    assert scroll_widget.get_widget_for_hash_id("Beta").item_model is beta
+    assert scroll_widget.get_widget_for_hash_id("Beta").itemModel() is beta
 
 
 def test_qt_list_scroll_widget_remove_updates_lookup(scroll_widget):
@@ -144,13 +144,13 @@ def test_qt_list_scroll_widget_n_visible_after_filter(scroll_widget):
 
     visible = scroll_widget.filter_by_text("al")
     assert visible == 1
-    assert scroll_widget.n_visible == 1
+    assert scroll_widget.visibleCount() == 1
     assert scroll_widget.count() == 3  # total unchanged
 
     # empty text restores all
     visible = scroll_widget.filter_by_text("")
     assert visible == 3
-    assert scroll_widget.n_visible == 3
+    assert scroll_widget.visibleCount() == 3
 
 
 def test_qt_list_widget_filter_by_text(list_widget):
@@ -224,13 +224,13 @@ def test_scroll_widget_apply_filter_via_set_filter_text(scroll_widget):
     scroll_widget.set_filter_text("et")  # matches "Beta" only
     assert scroll_widget._filter_text == "et"
     assert [m.name for m in scroll_widget.model_iter()] == ["Beta"]
-    assert scroll_widget.n_visible == 1
+    assert scroll_widget.visibleCount() == 1
 
     # all_model_iter ignores visibility
     assert {m.name for m in scroll_widget.all_model_iter()} == {"Alpha", "Beta", "Gamma"}
 
     scroll_widget.set_filter_text("")
-    assert scroll_widget.n_visible == 3
+    assert scroll_widget.visibleCount() == 3
 
 
 def test_list_widget_iter_respects_visibility(list_widget):
@@ -273,7 +273,7 @@ class DummyFlowItemWidget(QtListItem):
         self._set_from_model()
 
     def _set_from_model(self, _=None) -> None:
-        self.name_label.setText(self.item_model.name)
+        self.name_label.setText(self.itemModel().name)
 
 
 class DummyFlowScrollWidget(DummyScrollWidget):

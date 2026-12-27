@@ -8,6 +8,7 @@ from qtpy.QtCore import QSize, Qt, Signal  # type: ignore[attr-defined]
 from qtpy.QtWidgets import QFrame, QHBoxLayout, QPushButton, QSizePolicy, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 
 if ty.TYPE_CHECKING:
     from qtextra.typing import QtaSizePreset
@@ -15,7 +16,7 @@ if ty.TYPE_CHECKING:
     from qtextra.widgets.qt_separator import QtVertLine
 
 
-class QtSegmentedButton(QFrame):
+class QtSegmentedButton(QFrame, QtNamesMixin):
     """Segmented button: a main text button with attached icon action buttons.
 
     Layout: [ Main Button Text | action1 | action2 | ... ]
@@ -117,10 +118,11 @@ class QtSegmentedButton(QFrame):
         self._actions.append(btn)
         return btn, sep
 
-    @property
-    def text(self) -> str:
+    def currentText(self) -> str:
         """Return the main button label."""
         return self.button.text()
+
+    text = renamed_property(currentText)
 
     def setText(self, text: str) -> None:
         """Set the main button label."""

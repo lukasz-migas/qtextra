@@ -48,21 +48,21 @@ def test_build_showcase_uses_toolbar_capture_buttons(qtbot):
         "showcase_tools_panel",
         "showcase_carousel_panel",
     ]
-    assert toolbar.stack_widget.currentWidget().objectName() == expected_panels[0]
+    assert toolbar.stackWidget().currentWidget().objectName() == expected_panels[0]
 
     for button, panel_name in zip(capture_buttons[1:], expected_panels[1:]):
         _activate_capture_button(window, button)
-        qtbot.waitUntil(lambda: toolbar.stack_widget.currentWidget().objectName() == panel_name)  # noqa: B023
+        qtbot.waitUntil(lambda: toolbar.stackWidget().currentWidget().objectName() == panel_name)  # noqa: B023
 
     toggle_labels_btn = window.findChild(QPushButton, "showcase_toggle_toolbar_labels")
     assert toggle_labels_btn is not None
-    assert toolbar.label_hidden is False
+    assert toolbar.isLabelHidden() is False
 
     toggle_labels_btn.click()
-    assert toolbar.label_hidden is True
+    assert toolbar.isLabelHidden() is True
 
     toggle_labels_btn.click()
-    assert toolbar.label_hidden is False
+    assert toolbar.isLabelHidden() is False
 
 
 def test_showcase_overview_embeds_countdown_controls(qtbot):
@@ -89,21 +89,21 @@ def test_showcase_overview_embeds_countdown_controls(qtbot):
     qtbot.waitUntil(lambda: status_label.text().startswith("Remaining:"), timeout=1000)
 
     stop_btn.click()
-    remaining_at_stop = countdown.remaining_seconds
+    remaining_at_stop = countdown.remainingSeconds()
     qtbot.wait(200)
-    assert countdown.remaining_seconds == pytest.approx(remaining_at_stop)
+    assert countdown.remainingSeconds() == pytest.approx(remaining_at_stop)
 
     reset_btn.click()
-    assert countdown.remaining_seconds == pytest.approx(45.0)
+    assert countdown.remainingSeconds() == pytest.approx(45.0)
     assert status_label.text().startswith("Remaining:")
 
-    label_visible = countdown.label_visible
+    label_visible = countdown.isLabelVisible()
     toggle_label_btn.click()
-    assert countdown.label_visible is (not label_visible)
+    assert countdown.isLabelVisible() is (not label_visible)
 
     start_btn.click()
     qtbot.wait(200)
-    assert countdown.remaining_seconds < 45.0
+    assert countdown.remainingSeconds() < 45.0
 
 
 def test_showcase_example_embeds_carousel(qtbot):
@@ -118,11 +118,11 @@ def test_showcase_example_embeds_carousel(qtbot):
 
     assert carousel is not None
     assert status_label is not None
-    assert len(carousel.pages) == 3
-    assert carousel.interval_ms == 8_000
+    assert len(carousel.pageList()) == 3
+    assert carousel.intervalMs() == 8_000
 
     carousel.next_page()
-    assert carousel.current_index == 1
+    assert carousel.currentIndex() == 1
     assert status_label.text() == "Current page: 2"
 
 

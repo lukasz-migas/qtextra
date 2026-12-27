@@ -97,9 +97,9 @@ class QtActiveOverlay(QWidget):
         """Return the size hint for the widget."""
         return QSize(self.SPACING * (self.N_DOTS + 1), 120)
 
-    def minimumHeight(self) -> QSize:
+    def minimumHeight(self) -> int:
         """Return the minimum height for the widget."""
-        return QSize(self.SPACING * (self.N_DOTS + 1), 120)
+        return self.sizeHint().height()
 
 
 class QtActiveWidget(QWidget):

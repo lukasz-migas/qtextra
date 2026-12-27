@@ -39,6 +39,7 @@ from qtpy.QtWidgets import (
 )
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config import QtStyler
 
 
@@ -241,7 +242,7 @@ class _ShowcaseOverlay(QFrame):
             self.evt_link_activated.emit(self._link_url)
 
 
-class QtShowcaseWidget(QWidget):
+class QtShowcaseWidget(QWidget, QtNamesMixin):
     """Display linked image pages with manual and timed carousel navigation.
 
     Parameters
@@ -314,20 +315,23 @@ class QtShowcaseWidget(QWidget):
         self._timer.timeout.connect(self.next_page)
         self.set_pages(pages or [])
 
-    @property
-    def pages(self) -> tuple[ShowcasePage, ...]:
+    def pageList(self) -> tuple[ShowcasePage, ...]:
         """Return the current showcase pages."""
         return tuple(self._pages)
 
-    @property
-    def current_index(self) -> int:
+    pages = renamed_property(pageList)
+
+    def currentIndex(self) -> int:
         """Return the selected page index, or ``-1`` when empty."""
         return self._current_index
 
-    @property
-    def interval_ms(self) -> int:
+    current_index = renamed_property(currentIndex)
+
+    def intervalMs(self) -> int:
         """Return the automatic page-advance interval in milliseconds."""
         return self._timer.interval()
+
+    interval_ms = renamed_property(intervalMs)
 
     def set_pages(self, pages: ty.Sequence[ShowcasePage | dict[str, ty.Any]]) -> None:
         """Replace all pages and select the first page."""

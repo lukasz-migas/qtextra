@@ -18,12 +18,13 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
+from qtextra._compat import QtNamesMixin
 from qtextra.config import QtStyler
 from qtextra.widgets._qt_combobox import _BaseButton, _ItemRow, _ScrollablePanel
 
 
 class _SearchPanel(_ScrollablePanel):
-    itemSelected = Signal(str)
+    itemSelected = Signal(str)  # no `evt_` prefix
 
     def __init__(self, items: list[str], parent=None):
         super().__init__(parent)
@@ -135,7 +136,7 @@ class _SearchComboBtn(_BaseButton):
 class QtSearchComboBox(QWidget):
     """Combobox with a live-filter search field in the dropdown."""
 
-    currentTextChanged = Signal(str)
+    currentTextChanged = Signal(str)  # no `evt_` prefix
 
     def __init__(self, items: list[str] | None = None, placeholder: str = "Select…", parent=None):
         super().__init__(parent)
@@ -188,7 +189,7 @@ class QtSearchComboBox(QWidget):
         self._btn.set_open(False)
 
 
-class QtSearchableComboBox(QComboBox):
+class QtSearchableComboBox(QComboBox, QtNamesMixin):
     """Searchable combobox."""
 
     def __init__(self, parent: QWidget | None = None):

@@ -21,6 +21,7 @@ from qtpy.QtWidgets import (
 )
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config import THEMES
 from qtextra.widgets.qt_label_icon import QtIconLabel
 
@@ -273,7 +274,7 @@ class QtOverlayWidget(QFrame):
         row.addWidget(self.text_label, stretch=True)
 
 
-class QtOverlayLabel(QtOverlay):
+class QtOverlayLabel(QtOverlay, QtNamesMixin):
     """Text label that sits on top of another widget."""
 
     def __init__(
@@ -291,10 +292,11 @@ class QtOverlayLabel(QtOverlay):
         layout.addWidget(self._msg_widget)
         self._relayout()
 
-    @property
-    def text(self) -> str:
+    def currentText(self) -> str:
         """Return overlay text."""
         return self._msg_widget.text_label.text()
+
+    text = renamed_property(currentText)
 
     def set_text(self, text: str) -> None:
         """Update overlay text."""
@@ -303,7 +305,7 @@ class QtOverlayLabel(QtOverlay):
         self._relayout()
 
 
-class QtMessageWidget(QFrame):
+class QtMessageWidget(QFrame, QtNamesMixin):
     """Widget to display a simple message with optional actions."""
 
     evt_accepted = Signal()
@@ -363,10 +365,11 @@ class QtMessageWidget(QFrame):
         self._layout.addSpacing(5)
         self._layout.addLayout(self.btn_row)
 
-    @property
-    def is_dismissed(self) -> bool:
+    def isDismissed(self) -> bool:
         """Return whether the message was dismissed for the current session."""
         return self._dismissed
+
+    is_dismissed = renamed_property(isDismissed)
 
     def set_buttons(
         self,
@@ -413,7 +416,7 @@ class QtMessageWidget(QFrame):
         self.on_dismiss()
 
 
-class QtOverlayMessage(QtOverlay):
+class QtOverlayMessage(QtOverlay, QtNamesMixin):
     """Message widget that sits on top of another widget."""
 
     evt_accepted = Signal()
@@ -450,15 +453,17 @@ class QtOverlayMessage(QtOverlay):
         layout.addWidget(self._msg_widget)
         self._relayout()
 
-    @property
-    def is_dismissed(self) -> bool:
+    def isDismissed(self) -> bool:
         """Return whether the message has been dismissed."""
-        return self._msg_widget.is_dismissed
+        return self._msg_widget.isDismissed()
 
-    @property
-    def is_displayed(self) -> bool:
+    is_dismissed = renamed_property(isDismissed)
+
+    def isDisplayed(self) -> bool:
         """Return whether the message content is currently visible."""
         return self._msg_widget.isVisible()
+
+    is_displayed = renamed_property(isDisplayed)
 
     def dismiss(self) -> None:
         """Dismiss the message."""

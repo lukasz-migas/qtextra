@@ -76,12 +76,12 @@ def test_update_available_dialog_emits_actions(qtbot):
     dialog.evt_dismissed.connect(lambda: seen.append("dismissed"))
 
     dialog._on_whats_new_clicked("whats_new")
-    assert dialog.result_action == "whats_new"
+    assert dialog.resultAction() == "whats_new"
     assert seen == ["whats_new"]
 
     dialog._result_action = "dismissed"
     dialog._on_not_now_clicked()
-    assert dialog.result_action == "later"
+    assert dialog.resultAction() == "later"
     assert seen[-1] == "later"
 
     dialog = QtUpdateAvailableDialog(
@@ -91,7 +91,7 @@ def test_update_available_dialog_emits_actions(qtbot):
     dismissed: list[str] = []
     dialog.evt_dismissed.connect(lambda: dismissed.append("dismissed"))
     dialog.reject()
-    assert dialog.result_action == "dismissed"
+    assert dialog.resultAction() == "dismissed"
     assert dismissed == ["dismissed"]
 
 
@@ -106,5 +106,5 @@ def test_update_available_dialog_update_accepts(qtbot):
     dialog._on_update_clicked()
 
     assert seen == ["update"]
-    assert dialog.result_action == "update"
+    assert dialog.resultAction() == "update"
     assert dialog.result() == dialog.DialogCode.Accepted

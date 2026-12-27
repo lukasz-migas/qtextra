@@ -12,6 +12,7 @@ from qtpy.QtCore import Qt, QTimer, Signal  # type: ignore[attr-defined]
 from qtpy.QtWidgets import QFrame, QGridLayout, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.queue.task import Task
 from qtextra.queue.utilities import format_command, format_interval
 from qtextra.typing import TaskState
@@ -25,7 +26,7 @@ logger = logger.bind(src="TaskWidget")
 IS_DEV = os.environ.get("DEV_MODE", "0") == "1"
 
 
-class TaskWidget(QFrame):
+class TaskWidget(QFrame, QtNamesMixin):
     """Widget controlling and displaying task information."""
 
     evt_start_task = Signal(Task)
@@ -168,21 +169,22 @@ class TaskWidget(QFrame):
 
         # setup buttons
         hp.disable_widgets(self.retry_btn, self.pause_btn, disabled=True)
-        self.toggled = toggled
+        self.setToggled(toggled)
 
-    @property
-    def toggled(self) -> bool:
+    def isToggled(self) -> bool:
         """Return state of toggled."""
         return self._toggled
 
-    @toggled.setter
-    def toggled(self, value: bool) -> None:
+    def setToggled(self, value: bool) -> None:
+        """Set toggled."""
         self._toggled = value
         self.toggle_visibility()
 
+    toggled = renamed_property(isToggled, setToggled)
+
     def on_toggle_visibility(self) -> None:
         """Toggle visibility."""
-        self.toggled = not self.toggled
+        self.setToggled(not self.isToggled())
 
     def toggle_visibility(self) -> None:
         """Hide certain widgets."""
@@ -196,10 +198,10 @@ class TaskWidget(QFrame):
             self.cancel_btn,
             self.info_btn,
             self.clipboard_btn,
-            hidden=self.toggled,
+            hidden=self.isToggled(),
         )
         if QUEUE.has_actions():
-            hp.hide_widgets(self.options_btn, hidden=self.toggled)
+            hp.hide_widgets(self.options_btn, hidden=self.isToggled())
 
     def set_task(
         self,
@@ -229,7 +231,7 @@ class TaskWidget(QFrame):
                 hp.disable_widgets(self.start_btn, self.cancel_btn, disabled=False)
             self._update_state()
             self._update_warnings()
-            self.toggled = not auto_expand
+            self.setToggled(not auto_expand)
         logger.trace(f"Added task '{self.task.summary()}' in {timer()}")
 
     def _update_warnings(self) -> None:
@@ -329,15 +331,15 @@ class TaskWidget(QFrame):
     def _on_pause_task(self) -> None:
         """Triggered when user clicked to pause task."""
         if self.task:
-            self.pause_btn.paused = not self.pause_btn.paused
-            self.evt_pause_task.emit(self.task, self.pause_btn.paused)  # type: ignore[unused-ignore]
+            self.pause_btn.setPaused(not self.pause_btn.isPaused())
+            self.evt_pause_task.emit(self.task, self.pause_btn.isPaused())  # type: ignore[unused-ignore]
         self._update_state()
 
     def paused(self, paused: bool) -> None:
         """The task was paused."""
         if self.task:
-            self.pause_btn.paused = paused
-            if self.pause_btn.paused:
+            self.pause_btn.setPaused(paused)
+            if self.pause_btn.isPaused():
                 self.poll_timer.stop()
                 logger.trace(f"Pausing task '{self.task.summary()}'...")
             else:
@@ -402,5 +404,5 @@ class TaskWidget(QFrame):
 
     def mousePressEvent(self, event: ty.Any) -> None:
         """Mouse press event."""
-        self.toggled = not self.toggled
+        self.setToggled(not self.isToggled())
         return QFrame.mousePressEvent(self, event)

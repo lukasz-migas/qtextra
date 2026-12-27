@@ -113,10 +113,10 @@ def test_sorting_orders_groups_by_aggregate_and_leaves_within_groups(qtbot, fram
     header = widget.tree_view.header()
     position = QPoint(header.sectionViewportPosition(ppm) + header.sectionSize(ppm) // 2, header.height() // 2)
     qtbot.mouseClick(header.viewport(), Qt.MouseButton.LeftButton, pos=position)  # a real click sorts
-    assert model.sort_column == model._column_index("ppm")
-    assert model.sort_order == Qt.SortOrder.AscendingOrder
+    assert model.sortColumn() == model._column_index("ppm")
+    assert model.sortOrder() == Qt.SortOrder.AscendingOrder
     qtbot.mouseClick(header.viewport(), Qt.MouseButton.LeftButton, pos=position)  # still clickable after refresh
-    assert model.sort_order == Qt.SortOrder.DescendingOrder
+    assert model.sortOrder() == Qt.SortOrder.DescendingOrder
 
 
 def test_two_levels_and_flat_mode(qtbot, frame) -> None:
@@ -222,13 +222,13 @@ def test_state_survives_refresh_and_set_data(qtbot, frame) -> None:
     assert widget.current_selection().source_row == 3
 
     widget.set_data(frame.assign(ppm=frame["ppm"] * 2))
-    assert model.sort_column == model._column_index("ppm")
+    assert model.sortColumn() == model._column_index("ppm")
     assert model.is_column_filtered(model._column_index("fdr"))
     assert model.leaf_colors("ppm") is not None
-    assert model.group_by == ["compound"]
+    assert model.groupBy() == ["compound"]
 
     widget.set_data(pd.DataFrame({"other": [1, 2]}), keep_state=False)
-    assert model.sort_column is None
+    assert model.sortColumn() is None
     assert model.rowCount() == 2
 
 
@@ -270,9 +270,9 @@ def test_large_frame_stays_responsive(qtbot) -> None:
 def test_set_data_group_by_none_means_flat(qtbot, frame) -> None:
     widget = _widget(qtbot, frame, group_by="compound")
     widget.set_data(frame)  # omitted: keep grouping
-    assert widget.model.group_by == ["compound"]
+    assert widget.model.groupBy() == ["compound"]
     widget.set_data(frame, group_by=None)
-    assert widget.model.group_by == []
+    assert widget.model.groupBy() == []
     assert not widget.model.is_column_visible(widget.model._column_index("compound"))  # visibility kept
 
 

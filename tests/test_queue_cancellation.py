@@ -30,7 +30,7 @@ def test_cancel_releases_process_and_slot(qtbot: QtBot, tmp_path: Path, wait_sta
     queue.cancel(task)
     qtbot.waitUntil(lambda: cancelled == [task], timeout=5000)
     assert process.state() == QProcess.ProcessState.NotRunning
-    assert queue.n_tasks == (0, 0)
+    assert queue.taskCount() == (0, 0)
     assert not finished
     next_script = tmp_path / "done.py"
     next_script.write_text("print('done')\n")
@@ -38,5 +38,5 @@ def test_cancel_releases_process_and_slot(qtbot: QtBot, tmp_path: Path, wait_sta
     queue.add_task(successor)
     queue.run_queued()
     qtbot.waitUntil(lambda: finished == [successor], timeout=5000)
-    assert queue.n_tasks == (0, 0)
+    assert queue.taskCount() == (0, 0)
     queue.close()

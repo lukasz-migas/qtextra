@@ -65,7 +65,7 @@ def test_overlay_message_reject_button_emits_signal(qtbot):
     with qtbot.waitSignal(overlay.evt_rejected, timeout=500):
         qtbot.mouseClick(overlay._msg_widget.cancel_btn, Qt.MouseButton.LeftButton)
 
-    assert overlay.is_displayed is False
+    assert overlay.isDisplayed() is False
 
 
 def test_overlay_message_dismiss_persists_when_enabled(qtbot):
@@ -78,8 +78,8 @@ def test_overlay_message_dismiss_persists_when_enabled(qtbot):
 
     overlay.display()
 
-    assert overlay.is_dismissed is True
-    assert overlay.is_displayed is False
+    assert overlay.isDismissed() is True
+    assert overlay.isDisplayed() is False
 
 
 def test_overlay_message_can_be_redisplayed_when_non_persistent(qtbot):
@@ -88,11 +88,11 @@ def test_overlay_message_can_be_redisplayed_when_non_persistent(qtbot):
     qtbot.addWidget(overlay)
 
     overlay.dismiss()
-    assert overlay.is_dismissed is False
+    assert overlay.isDismissed() is False
 
     overlay.display()
 
-    assert overlay.is_displayed is True
+    assert overlay.isDisplayed() is True
 
 
 def test_overlay_detaches_when_anchor_is_destroyed(qtbot):

@@ -9,10 +9,10 @@ def test_qt_check_collapsible_header_controls(qtbot):
     widget = QtCheckCollapsible("Advanced")
     qtbot.addWidget(widget)
 
-    assert widget.is_checked is False
+    assert widget.isChecked() is False
 
     widget.checkbox.setChecked(True)
-    assert widget.is_checked is True
+    assert widget.isChecked() is True
     assert widget._toggle_btn.isChecked() is True
 
     widget.setCheckboxVisible(False)

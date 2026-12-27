@@ -32,10 +32,10 @@ def setup_widget(qtbot):
 class TestQtActivePushButton:
     def test_init(self, setup_widget):
         widget = setup_widget()
-        assert widget.active is False
+        assert widget.isActive() is False
         assert widget._pixmap is None
-        widget.active = True
-        assert widget.active is True
+        widget.setActive(True)
+        assert widget.isActive() is True
         assert widget._pixmap is not None
 
 

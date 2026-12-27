@@ -8,11 +8,12 @@ from qtpy.QtCore import Qt
 from qtpy.QtWidgets import QFrame, QHBoxLayout, QLayout, QVBoxLayout, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.typing import Orientation, QtaSizePreset
 from qtextra.widgets.qt_button_icon import QtImagePushButton
 
 
-class QtMiniToolbar(QFrame):
+class QtMiniToolbar(QFrame, QtNamesMixin):
     """Mini toolbar."""
 
     def __init__(
@@ -36,30 +37,33 @@ class QtMiniToolbar(QFrame):
                 hp.make_h_spacer() if self.orientation == Qt.Orientation.Horizontal else hp.make_v_spacer(),
             )
 
-        self.max_size = 28
+        self.setMaxSize(28)
         self.icon_size_preset = icon_size
 
-    @property
-    def max_size(self) -> int:
+    def maxSize(self) -> int:
         """Return maximum size."""
         return self.maximumHeight() if self.orientation == Qt.Orientation.Horizontal else self.maximumWidth()
 
-    @max_size.setter
-    def max_size(self, value: int) -> None:
-        current_max = self.max_size
+    def setMaxSize(self, value: int) -> None:
+        """Set max size."""
+        current_max = self.maxSize()
         if current_max == value:
             return
         self.setMaximumHeight(value) if self.orientation == Qt.Orientation.Horizontal else self.setMaximumWidth(value)
 
-    def _update_max_size(self, widget: QWidget, padding: int = 4):
-        self.max_size = (
-            widget.sizeHint().height() if self.orientation == Qt.Orientation.Horizontal else widget.sizeHint().width()
-        ) + padding
+    max_size = renamed_property(maxSize, setMaxSize)
 
-    @property
-    def n_items(self) -> int:
+    def _update_max_size(self, widget: QWidget, padding: int = 4):
+        self.setMaxSize(
+            (widget.sizeHint().height() if self.orientation == Qt.Orientation.Horizontal else widget.sizeHint().width())
+            + padding
+        )
+
+    def itemCount(self) -> int:
         """Return the number of items in the layout."""
         return self.layout_.count()
+
+    n_items = renamed_property(itemCount)
 
     def _make_qta_button(
         self,

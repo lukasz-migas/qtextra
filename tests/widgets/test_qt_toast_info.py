@@ -19,8 +19,12 @@ def test_toast_content_uses_normal_font_and_left_alignment(qtbot) -> None:
     parent.resize(600, 400)
     qtbot.addWidget(parent)
     toast = QtInfoToast(
-        "success", "Release created", "Wrote release to /private/tmp/" + "long-path-" * 12,
-        duration=-1, position=ToastPosition.NONE, parent=parent,
+        "success",
+        "Release created",
+        "Wrote release to /private/tmp/" + "long-path-" * 12,
+        duration=-1,
+        position=ToastPosition.NONE,
+        parent=parent,
     )
     label = QLabel(parent)
     THEMES.set_theme_stylesheet(parent)

@@ -25,7 +25,7 @@ def test_swatch_card_paints_every_style(qtbot, style: str, theme_name: str) -> N
 def test_swatch_card_title_and_tooltip(qtbot) -> None:
     card = QtThemeSwatchCard(None, "solarized_light")
     qtbot.addWidget(card)
-    assert card.title == "Solarized Light"
+    assert card.currentTitle() == "Solarized Light"
     assert card.toolTip() == "Solarized Light"
 
 
@@ -40,9 +40,9 @@ def test_swatch_card_set_theme_and_selected(qtbot) -> None:
     card.set_theme("light")
     assert card.theme_name == "light"
     assert card._colors["background"].getRgb()[:3] == THEMES.themes["light"].background.as_rgb_tuple()[:3]
-    assert not card.selected
+    assert not card.isSelected()
     card.set_selected(True)
-    assert card.selected
+    assert card.isSelected()
 
 
 def test_swatch_card_click_emits_theme_name(qtbot) -> None:

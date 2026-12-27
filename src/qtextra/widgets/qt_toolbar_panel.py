@@ -23,6 +23,7 @@ from qtpy.QtWidgets import (  # type: ignore[attr-defined]
 )
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.widgets.qt_button_icon import QtLabelledToolbarPushButton, ToolbarButton
 
 if ty.TYPE_CHECKING:
@@ -58,7 +59,7 @@ class QtAboutWidget(QWidget):
         return QtAboutWidget(title, description, docs, parent=parent)
 
 
-class QtPanelWidget(QWidget):
+class QtPanelWidget(QWidget, QtNamesMixin):
     """A vertical toolbar paired with a stacked panel area.
 
     The toolbar manages a set of `QtToolbarPushButton` or
@@ -157,35 +158,38 @@ class QtPanelWidget(QWidget):
         self.setLayout(self._layout)
         self._buttons.installEventFilter(self)
 
-    @property
-    def auto_hide(self) -> bool:
+    def autoHide(self) -> bool:
         """Return whether top buttons automatically collapse into the overflow menu."""
         return self._auto_hide
 
-    @auto_hide.setter
-    def auto_hide(self, value: bool) -> None:
+    def setAutoHide(self, value: bool) -> None:
+        """Set auto hide."""
         self._auto_hide = value
         self._update_overflow()
 
-    @property
-    def label_hidden(self) -> bool:
+    auto_hide = renamed_property(autoHide, setAutoHide)
+
+    def isLabelHidden(self) -> bool:
         """Get label hidden state."""
         return self._label_hidden
 
-    @label_hidden.setter
-    def label_hidden(self, value: bool) -> None:
+    def setLabelHidden(self, value: bool) -> None:
+        """Set label hidden."""
         self._label_hidden = value
         self.toggle_titles_action.setChecked(not value)
         for button in self._button_dict:
-            if hasattr(button, "label_hidden"):
-                button.label_hidden = value
+            if isinstance(button, QtLabelledToolbarPushButton):
+                button.setLabelHidden(value)
         self._sync_button_widths()
         self._update_overflow()
 
-    @property
-    def stack_widget(self) -> QStackedWidget:
+    label_hidden = renamed_property(isLabelHidden, setLabelHidden)
+
+    def stackWidget(self) -> QStackedWidget:
         """Get stack widget."""
         return self._stack
+
+    stack_widget = renamed_property(stackWidget)
 
     def get_widget(self, name: str) -> ToolbarButton | None:
         """Get widget."""
@@ -254,8 +258,8 @@ class QtPanelWidget(QWidget):
             title=title,
             elide=elide,
         )
-        if hasattr(button, "label_hidden"):
-            button.label_hidden = self._label_hidden
+        if isinstance(button, QtLabelledToolbarPushButton):
+            button.setLabelHidden(self._label_hidden)
         button.setObjectName(name)
         button.setToolTip(tooltip)
 
@@ -399,7 +403,7 @@ class QtPanelWidget(QWidget):
 
     def _on_toggle_titles(self, checked: bool) -> None:
         """Show or hide the button titles from the context menu."""
-        self.label_hidden = not checked
+        self.setLabelHidden(not checked)
 
     def _button_at(self, pos: QPoint) -> ToolbarButton | None:
         """Return the toolbar button under `pos` (in this widget's coordinates)."""
@@ -417,7 +421,7 @@ class QtPanelWidget(QWidget):
             return
         # buttons with their own right-click handler keep it to themselves
         button = self._button_at(event.pos())
-        if button is not None and button.has_right_click:
+        if button is not None and self._group_button(button).has_right_click:
             event.accept()
             return
         self.context_menu.popup(event.globalPos())
@@ -537,7 +541,7 @@ class QtPanelWidget(QWidget):
         hp.expand_animation(self._about_stack, start, end)
 
 
-class QtPanelToolbar(QToolBar):
+class QtPanelToolbar(QToolBar, QtNamesMixin):
     """Toolbar wrapper around :class:`QtPanelWidget`.
 
     This exposes the most common panel-widget methods directly on the toolbar
@@ -575,38 +579,43 @@ class QtPanelToolbar(QToolBar):
         self.addWidget(self._widget)
         self.setContentsMargins(0, 0, 0, 0)
 
-    @property
-    def stack_widget(self) -> QStackedWidget:
+    def stackWidget(self) -> QStackedWidget:
         """Get an instance of the stack widget."""
         return self._widget._stack
 
-    @property
-    def context_menu(self) -> QMenu:
+    stack_widget = renamed_property(stackWidget)
+
+    def contextMenu(self) -> QMenu:
         """Right-click menu of the toolbar; add actions to extend it."""
         return self._widget.context_menu
 
-    @property
-    def toggle_titles_action(self) -> QAction:
+    context_menu = renamed_property(contextMenu)
+
+    def toggleTitlesAction(self) -> QAction:
         """Checkable action that shows or hides the button titles."""
         return self._widget.toggle_titles_action
 
-    @property
-    def label_hidden(self) -> bool:
+    toggle_titles_action = renamed_property(toggleTitlesAction)
+
+    def isLabelHidden(self) -> bool:
         """Get label hidden state."""
         return self._widget._label_hidden
 
-    @label_hidden.setter
-    def label_hidden(self, value: bool) -> None:
-        self._widget.label_hidden = value
+    def setLabelHidden(self, value: bool) -> None:
+        """Set label hidden."""
+        self._widget.setLabelHidden(value)
 
-    @property
-    def auto_hide(self) -> bool:
+    label_hidden = renamed_property(isLabelHidden, setLabelHidden)
+
+    def autoHide(self) -> bool:
         """Return whether top buttons automatically collapse into an overflow menu."""
-        return self._widget.auto_hide
+        return self._widget.autoHide()
 
-    @auto_hide.setter
-    def auto_hide(self, value: bool) -> None:
-        self._widget.auto_hide = value
+    def setAutoHide(self, value: bool) -> None:
+        """Set auto hide."""
+        self._widget.setAutoHide(value)
+
+    auto_hide = renamed_property(autoHide, setAutoHide)
 
     def set_disabled(self, button: ToolbarButton, disable: bool) -> None:
         """Set the widget as disabled."""

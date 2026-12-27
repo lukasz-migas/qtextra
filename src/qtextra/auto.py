@@ -250,7 +250,7 @@ def _is_multiline_schema(schema: dict[str, ty.Any]) -> bool:
 
 def _get_swatch_hex_color(widget: QtColorSwatch) -> str:
     """Return a color swatch value as a rounded RGB hex string."""
-    red, green, blue = (max(0, min(255, round(float(channel) * 255))) for channel in widget.color[:3])
+    red, green, blue = (max(0, min(255, round(float(channel) * 255))) for channel in widget.currentColor()[:3])
     return f"#{red:02x}{green:02x}{blue:02x}"
 
 
@@ -629,7 +629,7 @@ def get_value_from_widget(widget: Qw.QWidget) -> ty.Any:
     if isinstance(widget, QtMultiSelectComboBox):
         return widget.selected()
     if isinstance(widget, QtToggleGroup):
-        return widget.value
+        return widget.currentValue()
     raise ValueError(f"Unknown widget class {widget}")
 
 
@@ -684,7 +684,7 @@ def set_value_to_widget(widget: Qw.QWidget, value: ty.Any) -> None:
         widget.set_selected(_get_sequence_value(value))
         return
     if isinstance(widget, QtToggleGroup):
-        widget.value = value
+        widget.setValue(value)
         return
     raise ValueError(f"Unknown widget class {widget}")
 

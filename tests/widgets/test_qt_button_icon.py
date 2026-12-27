@@ -7,9 +7,12 @@ from qtpy.QtWidgets import QVBoxLayout, QWidget
 from qtextra.widgets.qt_button_icon import (
     PRESET_TO_BADGE_SIZE,
     QtAnimationPlayButton,
+    QtHorizontalDirectionButton,
     QtImagePushButton,
     QtPauseButton,
     QtPriorityButton,
+    QtThemeGalleryButton,
+    QtToggleButton,
     QtToolbarPushButton,
 )
 from qtextra.widgets.qt_notification_badge import QtNotificationBadge
@@ -105,16 +108,16 @@ class TestQtImagePushButton:
         widget.set_count(5)
 
         assert isinstance(widget._badge, QtNotificationBadge)
-        assert widget._badge.mode == "count"
-        assert widget._badge.count == 5
-        assert widget._badge.state == "info"
+        assert widget._badge.currentMode() == "count"
+        assert widget._badge.currentCount() == 5
+        assert widget._badge.currentState() == "info"
         assert widget.count_enabled is True
 
     def test_set_count_caps_display_at_99_plus(self, setup_image_widget):
         widget = setup_image_widget()
         widget.set_count(150)
 
-        assert widget._badge.count == 150
+        assert widget._badge.currentCount() == 150
         assert widget._badge._display_text == "99+"
 
     def test_set_count_disabled_hides_badge(self, setup_image_widget):
@@ -122,15 +125,15 @@ class TestQtImagePushButton:
         widget.set_count(3)
         widget.set_count(0, enabled=False)
 
-        assert widget._badge.state == ""
+        assert widget._badge.currentState() == ""
         assert widget.count_enabled is False
 
     def test_set_badge_dot_mode(self, setup_image_widget):
         widget = setup_image_widget()
         widget.set_badge(state="warning", mode="dot")
 
-        assert widget._badge.state == "warning"
-        assert widget._badge.mode == "dot"
+        assert widget._badge.currentState() == "warning"
+        assert widget._badge.currentMode() == "dot"
 
     def test_clear_badge_resets_state(self, setup_image_widget):
         widget = setup_image_widget()
@@ -139,7 +142,7 @@ class TestQtImagePushButton:
 
         assert widget.count == 0
         assert widget.count_enabled is False
-        assert widget._badge.state == ""
+        assert widget._badge.currentState() == ""
 
     @pytest.mark.parametrize(
         ("preset", "expected"),
@@ -156,7 +159,7 @@ class TestQtImagePushButton:
         widget.set_count(1)
         widget.set_qta_size_preset(preset)
 
-        assert widget._badge.badge_size == expected
+        assert widget._badge.badgeSize() == expected
         assert PRESET_TO_BADGE_SIZE[preset] == expected
 
     def test_button_size_stays_fixed_when_badge_attached(self, setup_image_widget):
@@ -211,17 +214,17 @@ class TestQtImagePushButton:
 class TestQtAnimationPlayButton:
     def test_init(self, qtbot, setup_animation_widget):
         widget = setup_animation_widget()
-        assert widget.playing is False
-        widget.playing = True
-        assert widget.playing is True
+        assert widget.isPlaying() is False
+        widget.setPlaying(True)
+        assert widget.isPlaying() is True
 
 
 class TestQtPauseButton:
     def test_init(self, qtbot, setup_pause_widget):
         widget = setup_pause_widget()
-        assert widget.paused is False
-        widget.paused = True
-        assert widget.paused is True
+        assert widget.isPaused() is False
+        widget.setPaused(True)
+        assert widget.isPaused() is True
 
 
 class TestQtToolbarPushButton:
@@ -310,7 +313,7 @@ def test_toggle_button_emits_only_changes_and_can_block_signal(qtbot):
     widget.set_state(False, trigger=False)
     widget.toggle_state()
 
-    assert widget.playing is True
+    assert widget.isPlaying() is True
     assert states == [True, True]
 
 
@@ -319,9 +322,40 @@ def test_priority_button_state_and_change_signal(setup_priority_widget):
     states = []
     widget.evt_changed.connect(states.append)
 
-    assert widget.priority == "normal"
-    widget.priority = "high"
+    assert widget.currentPriority() == "normal"
+    widget.setPriority("high")
     widget.set_state("low")
 
-    assert widget.priority == "low"
+    assert widget.currentPriority() == "low"
     assert states == ["high", "low"]
+
+
+def test_toggle_button_keeps_toggled_signal(qtbot):
+    """`toggled` used to be a property that replaced the Qt signal."""
+    widget = QtToggleButton()
+    qtbot.addWidget(widget)
+    widget.setCheckable(True)
+    with qtbot.waitSignal(widget.toggled, timeout=500):
+        widget.setChecked(True)
+
+    widget.setToggled(True)
+    assert widget.isToggled() is True
+
+
+def test_horizontal_direction_button_left(qtbot):
+    """`left` used to call itself without end."""
+    widget = QtHorizontalDirectionButton()
+    qtbot.addWidget(widget)
+    widget.setRight(True)
+    with pytest.warns(DeprecationWarning, match=r"not isRight\(\)"):
+        assert widget.left is False
+
+
+def test_aliases_follow_overridden_methods(qtbot):
+    """`onClick` and `setAndShowMenu` used to call the method of the base class."""
+    priority = QtPriorityButton()
+    gallery = QtThemeGalleryButton()
+    for widget in (priority, gallery):
+        qtbot.addWidget(widget)
+        assert widget.onClick == widget.on_click
+        assert widget.setAndShowMenu == widget.set_and_show_menu

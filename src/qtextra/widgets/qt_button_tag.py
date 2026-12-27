@@ -10,6 +10,7 @@ from qtpy.QtGui import QMouseEvent
 from qtpy.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.widgets.qt_button_icon import QtImagePushButton
 from qtextra.widgets.qt_layout_scroll import QtScrollableHLayoutWidget
 
@@ -31,32 +32,34 @@ class QtPillActionButton(QtImagePushButton):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
         self._mode = self._icon = "delete"
-        self.mode = self.icon = "delete"
+        self.setMode("delete")
+        self.setIconName("delete")
 
-    @property
-    def icon(self) -> str:
+    def iconName(self) -> str:
         """Get icon."""
         return self._icon
 
-    @icon.setter
-    def icon(self, value: str):
+    def setIconName(self, value: str):
         """Set icon."""
         self._icon = value
         self.set_qta(value)
 
-    @property
-    def mode(self) -> str:
+    icon = renamed_property(iconName, setIconName)
+
+    def currentMode(self) -> str:
         """Get mode."""
         return self._mode
 
-    @mode.setter
-    def mode(self, value: str) -> None:
+    def setMode(self, value: str) -> None:
+        """Set mode."""
         self._mode = value
         self.setProperty("mode", value)
         hp.polish_widget(self)
 
+    mode = renamed_property(currentMode, setMode)
 
-class QtTagButton(QFrame):
+
+class QtTagButton(QFrame, QtNamesMixin):
     """Two-sided pill button.
 
     The left side is used to show text of some kind and the right has delete button
@@ -104,8 +107,8 @@ class QtTagButton(QFrame):
         self.action_btn.clicked.connect(self._on_action)
         self.action_btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.MinimumExpanding)
         self.action_btn.setVisible(allow_action)
-        self.action_btn.icon = action_icon
-        self.action_btn.mode = action_type
+        self.action_btn.setIconName(action_icon)
+        self.action_btn.setMode(action_type)
         self.setProperty("mode", action_type)
         hp.polish_widget(self.action_btn)
 
@@ -123,36 +126,38 @@ class QtTagButton(QFrame):
         self.action_btn.adjustSize()
         self.adjustSize()
 
-        self.active = self._active
+        self.setActive(self._active)
 
-    @property
-    def text(self) -> str:
+    def tagText(self) -> str:
         """Get name of the tag."""
         return self.label.text()
 
-    @text.setter
-    def text(self, value: str) -> None:
+    def setTagText(self, value: str) -> None:
+        """Set tag text."""
         self.label.setText(value)
         self.label.setVisible(len(value) > 0)
 
-    @property
-    def active(self) -> bool:
+    text = renamed_property(tagText, setTagText)
+
+    def isActive(self) -> bool:
         """Get checked state."""
         return self._active
 
-    @active.setter
-    def active(self, state: bool) -> None:
+    def setActive(self, state: bool) -> None:
+        """Set active."""
         self.setProperty("active", str(state))
         self.selected.setVisible(False if self.hide_check else state)
         hp.polish_widget(self)
         self._active = state
         self.evt_checked.emit(self.hash_id, state)
 
+    active = renamed_property(isActive, setActive)
+
     def mousePressEvent(self, event: QMouseEvent) -> None:  # type: ignore[override]
         """Process mouse press event."""
         if event.button() == Qt.MouseButton.LeftButton:
             if self._allow_selected:
-                self.active = not self._active
+                self.setActive(not self._active)
             else:
                 self._handle_click()
         super().mousePressEvent(event)
@@ -183,7 +188,7 @@ class QtTagButton(QFrame):
         self.evt_action.emit(self.hash_id)
 
 
-class QtTagManager(QWidget):
+class QtTagManager(QWidget, QtNamesMixin):
     """Manager class that contains multiple QtTagButtons."""
 
     evt_changed = Signal(str, bool)
@@ -249,7 +254,7 @@ class QtTagManager(QWidget):
             allow_selected=allow_check,
             hide_check=hide_check,
         )
-        widget.active = active
+        widget.setActive(active)
         widget.evt_action.connect(self.remove_tag)
         widget.evt_checked.connect(self._tag_changed)
         widget.evt_clicked.connect(self.evt_clicked.emit)
@@ -298,7 +303,7 @@ class QtTagManager(QWidget):
     def update_label(self, hash_id: str, new_label: str) -> None:
         """Update label of specified tag."""
         tag = self.widgets[hash_id]
-        tag.text = new_label
+        tag.setTagText(new_label)
 
     def add_button(self, icon_name: str, tooltip: str = "") -> QtImagePushButton:
         """Add button."""
@@ -366,42 +371,44 @@ class QtTagManager(QWidget):
     def _handle_case_sensitive_filter_by(self) -> None:
         text = self._filter_edit.text()
         for widget in self.widgets.values():
-            widget.setHidden(text not in widget.text)
+            widget.setHidden(text not in widget.tagText())
 
     def _handle_case_insensitive_filter_by(self) -> None:
         text = self._filter_edit.text().lower()
         for widget in self.widgets.values():
-            widget.setHidden(text not in widget.text.lower())
+            widget.setHidden(text not in widget.tagText().lower())
 
     @Slot(str, bool)  # type: ignore[misc]
     def _tag_changed(self, hash_id: str, state: bool) -> None:
         """Tag was checked or unchecked."""
         self.evt_changed.emit(hash_id, state)
-        self.evt_checked.emit(self.selected_options)
+        self.evt_checked.emit(self.selectedOptions())
 
-    @property
-    def selected_ids(self) -> list[str]:
+    def selectedIds(self) -> list[str]:
         """Get list of selected tags."""
         selected = []
         for hash_id, tag in self.widgets.items():
-            if tag.active:
+            if tag.isActive():
                 selected.append(hash_id)
         return selected
 
-    @property
-    def selected_options(self) -> list[str]:
+    selected_ids = renamed_property(selectedIds)
+
+    def selectedOptions(self) -> list[str]:
         """Get list of selected tags."""
         selected = []
         for tag in self.widgets.values():
-            if tag.active:
-                selected.append(tag.text)
+            if tag.isActive():
+                selected.append(tag.tagText())
         return selected
+
+    selected_options = renamed_property(selectedOptions)
 
     def clear_selection(self) -> None:
         """Clear selections."""
         for widget in self.widgets.values():
-            if widget.active:
-                widget.active = False
+            if widget.isActive():
+                widget.setActive(False)
 
     # Alias methods to offer Qt-like interface
     addTag = add_tag

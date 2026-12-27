@@ -11,6 +11,7 @@ from qtpy.QtGui import QColor, QIcon, QImage, QPainter, QPainterPath, QPixmap, Q
 from qtpy.QtWidgets import QGraphicsDropShadowEffect, QHBoxLayout, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config import THEMES
 from qtextra.widgets.qt_popout import PopoutView, PopoutViewBase
 
@@ -125,7 +126,7 @@ class ToolTipBubble(QWidget):
         self.manager.draw(self, painter)
 
 
-class QtToolTip(QWidget):
+class QtToolTip(QWidget, QtNamesMixin):
     """tool tip."""
 
     def __init__(
@@ -238,12 +239,14 @@ class QtToolTip(QWidget):
 
     def addWidget(self, widget: QWidget, stretch=0, align=Qt.AlignmentFlag.AlignLeft):
         """Add widget to tool tip."""
-        self.view.addSpacing(8)
-        self.view.addWidget(widget, stretch, align)
+        self.tipView().addSpacing(8)
+        self.tipView().addWidget(widget, stretch, align)
 
-    @property
-    def view(self):
+    def tipView(self):
+        """Get tip view."""
         return self.bubble.view
+
+    view = renamed_property(tipView)
 
     def setView(self, view):
         self.bubble.setView(view)
@@ -482,7 +485,7 @@ class LeftTailToolTipManager(ToolTipManager):
         m = tip.layout().contentsMargins()
         pos = target.mapToGlobal(QPoint(target.width(), 0))
         x = pos.x() - m.left()
-        y = pos.y() - tip.view.sizeHint().height() // 2 + target.height() // 2 - m.top()
+        y = pos.y() - tip.tipView().sizeHint().height() // 2 + target.height() // 2 - m.top()
         return QPoint(x, y)
 
 
@@ -510,7 +513,7 @@ class RightTailToolTipManager(ToolTipManager):
         m = tip.layout().contentsMargins()
         pos = target.mapToGlobal(QPoint(0, 0))
         x = pos.x() - tip.sizeHint().width() + m.right()
-        y = pos.y() - tip.view.sizeHint().height() // 2 + target.height() // 2 - m.top()
+        y = pos.y() - tip.tipView().sizeHint().height() // 2 + target.height() // 2 - m.top()
         return QPoint(x, y)
 
 

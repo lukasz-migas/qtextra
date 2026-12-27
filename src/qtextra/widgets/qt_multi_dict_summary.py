@@ -8,6 +8,7 @@ from qtpy.QtCore import Qt
 from qtpy.QtWidgets import QFrame, QSizePolicy, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin
 from qtextra.widgets.qt_button_tag import QtTagManager
 from qtextra.widgets.qt_dict_tag_editor import DictTagValue
 
@@ -58,7 +59,7 @@ class _SummaryCard(QFrame):
         )
 
 
-class QtMultiDictSummaryWidget(QWidget):
+class QtMultiDictSummaryWidget(QWidget, QtNamesMixin):
     """Summary panel for nested dictionary data."""
 
     def __init__(self, parent: QWidget | None = None) -> None:

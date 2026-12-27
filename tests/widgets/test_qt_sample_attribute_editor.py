@@ -394,7 +394,7 @@ def test_numeric_paste_skips_non_finite_values(editor: QtSampleAttributeEditor) 
 def test_palette_and_filter_distinguish_mixed_values(editor: QtSampleAttributeEditor) -> None:
     editor.set_data({"A": {"mixed": True}, "B": {"mixed": 1}})
     editor.set_current_attribute("mixed")
-    assert editor.palette_panel.values.bar(True).count == 1
+    assert editor.palette_panel.values.bar(True).currentCount() == 1
     assert type(editor.palette_panel.values.bar(1).value) is int
     editor.set_filter("mixed", [1])
     assert editor.proxy.rowCount() == 1
@@ -418,13 +418,13 @@ def test_filter_menu_can_clear_filter_after_last_value_is_removed(editor: QtSamp
 def test_false_tag_is_not_counted_as_tagged(editor: QtSampleAttributeEditor, qtbot: QtBot) -> None:
     editor.set_data({"A": {"flag": False}, "B": {"flag": True}, "C": {}})
     editor.set_current_attribute("flag")
-    assert editor.palette_panel.values.bar(True).count == 1
+    assert editor.palette_panel.values.bar(True).currentCount() == 1
     column = editor.model.column_of("flag")
     assert "Set on 1 of 3" in editor.header.tooltip_for(column)
     index = editor.proxy.index(0, column)
     qtbot.mouseClick(editor.table.viewport(), Qt.MouseButton.LeftButton, pos=editor.table.visualRect(index).center())
     assert editor.data()["A"]["flag"] is True
-    assert editor.palette_panel.values.bar(True).count == 2
+    assert editor.palette_panel.values.bar(True).currentCount() == 2
 
 
 def test_model_reset_updates_palette_selection(editor: QtSampleAttributeEditor) -> None:
@@ -534,7 +534,7 @@ def test_cancelling_an_old_save_unblocks_a_replacement_dataset(editor: QtSampleA
 def test_palette_and_filter_labels_distinguish_equal_looking_values(editor: QtSampleAttributeEditor) -> None:
     editor.set_data({"A": {"mixed": 1}, "B": {"mixed": 1.0}, "C": {"mixed": True}, "D": {"mixed": "1"}})
     editor.set_current_attribute("mixed")
-    labels = [bar.label for bar in editor.palette_panel.values.bars()]
+    labels = [bar.currentLabel() for bar in editor.palette_panel.values.bars()]
     assert set(labels) == {"1", "1.0", "True", "'1'"}
     menu = QMenu(editor)
     editor._add_filter_menu(menu, "mixed")

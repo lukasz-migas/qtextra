@@ -177,7 +177,7 @@ class QtThemeEditorDialog(QtDialog):
 
     def on_restore_theme(self) -> None:
         """Restore original theme."""
-        theme_name = self.theme.theme_name
+        theme_name = self.theme.themeName()
         if theme_name not in {"dark", "light"}:
             return
 
@@ -195,7 +195,7 @@ class QtThemeEditorDialog(QtDialog):
             restored_theme = Theme(**theme_data)
             for key, value in restored_theme:
                 setattr(THEMES.themes[theme_name], key, value)
-        self.on_set_theme(self.theme.theme_name)
+        self.on_set_theme(self.theme.themeName())
         logger.debug("Restored built-in theme defaults")
 
     def _set_widget_value(self, key: str, value: str | Color) -> None:
@@ -211,7 +211,7 @@ class QtThemeEditorDialog(QtDialog):
 
     def on_set_theme(self, theme_name: str | None = None) -> None:
         """Update theme."""
-        theme_name = theme_name or self.theme.theme_name
+        theme_name = theme_name or self.theme.themeName()
         hp.disable_widgets(self.restore_btn, disabled=theme_name not in {"dark", "light"})
 
         theme_data = THEMES[theme_name]
@@ -245,7 +245,7 @@ class QtThemeEditorDialog(QtDialog):
 
     def _update_live_theme(self, key: str, value: str | np.ndarray) -> None:
         """Update the active theme and refresh the preview."""
-        theme = self.theme.theme_name
+        theme = self.theme.themeName()
         setattr(THEMES.themes[theme], key, value)
         self.theme.update()  # repaint the pill with the edited colors
         if self.dlg is not None:

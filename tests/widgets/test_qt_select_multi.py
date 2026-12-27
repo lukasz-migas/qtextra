@@ -40,7 +40,7 @@ def test_icon_selection_widget_single_select_updates_and_closes(qtbot, monkeypat
 
     widget.buttons["warning"].click()
 
-    assert widget.selected_options == ["warning"]
+    assert widget.selectedOptions() == ["warning"]
     assert updates == [["warning"]]
     assert accepted == [True]
 
@@ -57,7 +57,7 @@ def test_icon_selection_widget_multi_select_allows_multiple_checked_buttons(qtbo
     widget.buttons["info"].click()
 
     assert widget.buttons["help"].isCheckable() is True
-    assert set(widget.selected_options) == {"help", "warning", "info"}
+    assert set(widget.selectedOptions()) == {"help", "warning", "info"}
     assert temporary_updates[-1] == ["help", "warning", "info"]
 
 
