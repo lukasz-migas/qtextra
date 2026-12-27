@@ -6,12 +6,13 @@ from qtpy.QtCore import Signal
 from qtpy.QtWidgets import QSizePolicy, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.widgets.qt_button_icon import QtAndOrButton
 from qtextra.widgets.qt_button_tag import QtTagButton
 from qtextra.widgets.qt_layout_scroll import QtScrollableHLayoutWidget
 
 
-class QtFilterEdit(QWidget):
+class QtFilterEdit(QWidget, QtNamesMixin):
     """Scrollable edit.."""
 
     evt_filters_changed = Signal(list, str)
@@ -89,7 +90,7 @@ class QtFilterEdit(QWidget):
         button.evt_action.connect(self.on_remove)
         button.evt_clicked.connect(self.on_update)
         self._filter_layout.insertWidget(0, button)
-        self.evt_filters_changed.emit(self.get_filters(), self.mode)
+        self.evt_filters_changed.emit(self.get_filters(), self.currentMode())
         self.text_edit.setText("")
 
     def on_update(self, text: str) -> None:
@@ -103,13 +104,13 @@ class QtFilterEdit(QWidget):
         filters = self.get_filters()
         index = filters.index(text)
         self._filter_layout.removeWidgetOrLayout(index)
-        self.evt_filters_changed.emit(self.get_filters(), self.mode)
+        self.evt_filters_changed.emit(self.get_filters(), self.currentMode())
 
     def on_remove_all(self) -> None:
         """Remove all filters."""
         while self._filter_layout.count() != self._n:
             self._filter_layout.removeWidgetOrLayout(0)
-        self.evt_filters_changed.emit([], self.mode)
+        self.evt_filters_changed.emit([], self.currentMode())
 
     def get_filters(self, current: bool = False) -> list[str]:
         """Get list of currently selected filters."""
@@ -117,23 +118,24 @@ class QtFilterEdit(QWidget):
         for i in range(self._filter_layout.count() - self._n):
             widget = self._filter_layout.get_widget(i)
             if widget:
-                tags.append(widget.text)
+                tags.append(widget.tagText())
         if current:
             text = self.text_edit.text()
             if text and text not in tags:
                 tags.append(text)
         return tags
 
-    @property
-    def mode(self) -> str | None:
+    def currentMode(self) -> str | None:
         """Get mode."""
         if not self.enable_switch:
             return None
-        return "AND" if self.switch_toggle.state else "OR"
+        return "AND" if self.switch_toggle.currentState() else "OR"
+
+    mode = renamed_property(currentMode)
 
     def emit_current_filters(self) -> None:
         """Emit current filters."""
-        self.evt_filters_changed.emit(self.get_filters(current=True), self.mode)
+        self.evt_filters_changed.emit(self.get_filters(current=True), self.currentMode())
 
     # Alias methods to offer Qt-like interface
     getFilters = get_filters

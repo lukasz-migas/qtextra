@@ -6,6 +6,7 @@ from qtpy.QtCore import Qt
 from qtpy.QtWidgets import QFrame, QLabel, QProgressBar, QVBoxLayout, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.widgets.qt_overlay import QtOverlay, _apply_elevated_card_effect
 
 
@@ -38,7 +39,7 @@ class _QtFloatingProgressBarBody(QFrame):
         layout.addWidget(self.progress_bar)
 
 
-class QtFloatingProgressBar(QtOverlay):
+class QtFloatingProgressBar(QtOverlay, QtNamesMixin):
     """Floating text-and-progress overlay anchored to another widget.
 
     The overlay remains in the host widget's coordinate space, so it moves and
@@ -136,15 +137,17 @@ class QtFloatingProgressBar(QtOverlay):
         self._determinate_value = self._determinate_minimum
         self.set_busy(False)
 
-    @property
-    def progress_bar(self) -> QProgressBar:
+    def progressBar(self) -> QProgressBar:
         """Expose the underlying progress bar widget."""
         return self._body.progress_bar
 
-    @property
-    def text_label(self) -> QLabel:
+    progress_bar = renamed_property(progressBar)
+
+    def textLabel(self) -> QLabel:
         """Expose the underlying text label widget."""
         return self._body.text_label
+
+    text_label = renamed_property(textLabel)
 
     def _apply_determinate_state(self) -> None:
         self._body.progress_bar.setRange(self._determinate_minimum, self._determinate_maximum)

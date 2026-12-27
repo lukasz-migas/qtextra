@@ -35,7 +35,7 @@ def setup(qtbot):
 def test_overlay_hidden_until_page_is_available(setup):
     _parent, overlay, short_tab, _tall_tab, other_tab = setup
     assert not overlay.isVisible()
-    assert overlay.is_open
+    assert overlay.isOpen()
 
     overlay.set_current(short_tab)
     assert overlay.isVisible()
@@ -76,7 +76,7 @@ def test_overlay_open_close(setup, qtbot):
 
     with qtbot.waitSignal(overlay.evt_closed):
         assert overlay.close()
-    assert not overlay.is_open
+    assert not overlay.isOpen()
     assert not overlay.isVisible()
 
     # switching tabs keeps it closed
@@ -93,12 +93,12 @@ def test_overlay_minimize(setup):
     full_height = overlay.height()
 
     overlay.minimize_btn.click()
-    assert overlay.is_minimized
+    assert overlay.isCollapsed()
     assert overlay.minimize_btn.isChecked()
     assert overlay.height() < full_height
 
     overlay.set_minimized(False)
-    assert not overlay.is_minimized
+    assert not overlay.isCollapsed()
     assert not overlay.minimize_btn.isChecked()
     assert overlay.height() == full_height
 

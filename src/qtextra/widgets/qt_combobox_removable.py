@@ -20,8 +20,8 @@ class QtRemovableComboBox(QWidget):
     """
 
     evt_removed = Signal(object)
-    currentIndexChanged = Signal(int)
-    currentTextChanged = Signal(str)
+    currentIndexChanged = Signal(int)  # no `evt_` prefix
+    currentTextChanged = Signal(str)  # no `evt_` prefix
 
     def __init__(
         self,

@@ -21,10 +21,11 @@ from qtpy.QtWidgets import (
 )
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config.events import EVENTS
 
 
-class QtDockedWidget(QDockWidget):
+class QtDockedWidget(QDockWidget, QtNamesMixin):
     """Wrap a QWidget in a QDockWidget and forward viewer events.
 
     Parameters
@@ -102,8 +103,7 @@ class QtDockedWidget(QDockWidget):
         button.setToolTip(action)
         button.setAccessibleName(action)
 
-    @property
-    def is_vertical(self):
+    def isVertical(self):
         """Checks where dock is in vertical position."""
         if not self.isFloating():
             par = self._parent
@@ -113,6 +113,8 @@ class QtDockedWidget(QDockWidget):
                     Qt.RightDockWidgetArea,
                 )
         return self.size().height() > self.size().width()
+
+    is_vertical = renamed_property(isVertical)
 
 
 class QtCustomTitleBar(QLabel):

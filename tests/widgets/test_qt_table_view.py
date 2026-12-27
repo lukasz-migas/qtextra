@@ -164,7 +164,7 @@ class TestModel:
         w.setup_model_from_config(cfg)
         w.add_data([["x"], ["y"]])
         w.reset_data()
-        assert w.n_rows == 0
+        assert w.rowCount() == 0
 
     def test_remove_row(self, qtbot):
         from qtpy.QtCore import Qt
@@ -177,7 +177,7 @@ class TestModel:
         # sort ascending so order is predictable: x=0, y=1, z=2
         w.model().sort(0, Qt.SortOrder.AscendingOrder)
         w.remove_row(1)  # remove "y"
-        assert w.n_rows == 2
+        assert w.rowCount() == 2
         assert set(w.get_col_data(0)) == {"x", "z"}
 
     def test_get_row_id(self, qtbot, populated_table):
@@ -205,6 +205,15 @@ class TestModel:
         populated_table.model().sort(0, Qt.SortOrder.DescendingOrder)
         assert populated_table.get_col_data(0) == ["Carol", "Bob", "Alice"]
 
+    def test_sort_by_column_accepts_order(self, qtbot, populated_table):
+        """`sortByColumn(column, order)` used to raise."""
+        from qtpy.QtCore import Qt
+
+        populated_table.sortByColumn(0, Qt.SortOrder.DescendingOrder)
+        assert populated_table.get_col_data(0) == ["Carol", "Bob", "Alice"]
+        populated_table.sortByColumn(0, Qt.SortOrder.AscendingOrder)
+        assert populated_table.get_col_data(0) == ["Alice", "Bob", "Carol"]
+
     def test_sort_reflects_updated_numeric_values(self, qtbot):
         from qtpy.QtCore import Qt
 
@@ -227,8 +236,8 @@ class TestModel:
         cfg = TableConfig().add("", "check").add("Name", "name")
         w.setup_model_from_config(cfg)
         w.add_data([[True, "Alice"], [False, "Bob"], [True, "Carol"]])
-        assert w.model().n_checked == 2
-        assert w.model().n_unchecked == 1
+        assert w.model().checkedCount() == 2
+        assert w.model().uncheckedCount() == 1
 
     def test_check_uncheck_all(self, qtbot):
         w = QtCheckableTableView(None)
@@ -270,8 +279,8 @@ class TestModel:
 
 class TestTableView:
     def test_init_empty(self, table):
-        assert table.n_rows == 0
-        assert table.n_cols == 0
+        assert table.rowCount() == 0
+        assert table.columnCount() == 0
 
     def test_constructor_config_applies_left_alignment(self, qtbot):
         from qtpy.QtCore import Qt
@@ -309,14 +318,14 @@ class TestTableView:
         w = QtCheckableTableView(None, config=cfg)
         qtbot.addWidget(w)
         w.add_data([[True, "A"]])
-        assert w.config is cfg
+        assert w.tableConfig() is cfg
 
         new = TableConfig().add("", "check", "bool", 25).add("Name", "name").add("Value", "value", tooltip="Tip")
         with qtbot.waitSignal(w.evt_reset):
             w.set_config(new)
-        assert w.config is new
-        assert w.n_rows == 0
-        assert w.n_cols == 3
+        assert w.tableConfig() is new
+        assert w.rowCount() == 0
+        assert w.columnCount() == 3
         w.add_data([[False, "B", 2]])
         assert w.get_value(new.value, 0) == 2
         assert w.model().headerData(2, Qt.Orientation.Horizontal, Qt.ItemDataRole.ToolTipRole) == "Tip"
@@ -362,14 +371,15 @@ class TestTableView:
     def test_config_can_be_assigned_by_subclasses(self, qtbot: QtBot) -> None:
         class Table(QtCheckableTableView):
             def __init__(self, config: TableConfig) -> None:
-                self.config = config  # set before the base class initializes the table
+                with pytest.warns(DeprecationWarning, match="Table.config"):
+                    self.config = config  # set before the base class initializes the table
                 super().__init__(None, config=config)
 
         cfg = TableConfig().add("Name", "name")
         w = Table(cfg)
         qtbot.addWidget(w)
-        assert w.config is cfg
-        assert w.n_cols == 1
+        assert w.tableConfig() is cfg
+        assert w.columnCount() == 1
 
     def test_setup_model_from_config_preserves_color_and_checkable_columns(self, qtbot):
         cfg = (
@@ -390,10 +400,10 @@ class TestTableView:
         cfg = TableConfig().add("Test", "test").add("Test2", "test2")
         table.setup_model_from_config(cfg)
         table.add_row(["Test", "Test2"])
-        assert table.n_cols == 2
-        assert table.n_rows == 1
+        assert table.columnCount() == 2
+        assert table.rowCount() == 1
         table.add_data([["Test", "Test2"]])
-        assert table.n_rows == 2
+        assert table.rowCount() == 2
 
     def test_get_value(self, table):
         cfg = TableConfig().add("Test", "test").add("Test2", "test2")
@@ -453,7 +463,7 @@ class TestTableView:
     def test_remove_rows(self, populated_table):
         # ascending order: Alice=0, Bob=1, Carol=2 — remove first and last
         populated_table.remove_rows([0, 2])
-        assert populated_table.n_rows == 1
+        assert populated_table.rowCount() == 1
         assert populated_table.get_value(0, 0) == "Bob"
 
     def test_update_values(self, populated_table):

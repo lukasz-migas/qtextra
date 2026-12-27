@@ -85,13 +85,13 @@ def test_qt_multi_dict_tag_editor_current_controls_target_selected_sample(qtbot)
 
     widget.key_edit.setText("count")
     widget.value_edit.setText("3")
-    widget.type_toggle.value = "int"
+    widget.type_toggle.setValue("int")
     widget.set_target_samples(["sample_b"])
     assert widget.add_current_key() is True
 
     widget.key_edit.setText("count")
     widget.value_edit.setText("4")
-    widget.type_toggle.value = "int"
+    widget.type_toggle.setValue("int")
     widget.set_target_samples(["sample_b"])
     assert widget.apply_current_value() is True
 
@@ -107,7 +107,7 @@ def test_qt_multi_dict_tag_editor_current_controls_multiple_selected_samples(qtb
 
     widget.key_edit.setText("group")
     widget.value_edit.setText("treated")
-    widget.type_toggle.value = "str"
+    widget.type_toggle.setValue("str")
     widget.set_target_samples(["sample_a", "sample_b"])
     assert widget.add_current_key() is True
 
@@ -127,7 +127,7 @@ def test_qt_multi_dict_tag_editor_all_samples_option_targets_everything(qtbot):
 
     widget.key_edit.setText("status")
     widget.value_edit.setText("done")
-    widget.type_toggle.value = "str"
+    widget.type_toggle.setValue("str")
     assert widget.add_current_key() is True
 
     assert widget.export_dicts() == {

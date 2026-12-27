@@ -3,6 +3,7 @@
 from qtpy.QtWidgets import QLayout, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.utils.table_config import TableConfig
 from qtextra.widgets.qt_button_tag import QtTagButton
 from qtextra.widgets.qt_dialog import QtDialog
@@ -12,7 +13,7 @@ from qtextra.widgets.qt_table_view_check import QtCheckableTableView
 SEPARATOR = " → "
 
 
-class QtTextReplace(QtDialog):
+class QtTextReplace(QtDialog, QtNamesMixin):
     """Text replace dialog."""
 
     TABLE_CONFIG = (
@@ -84,7 +85,8 @@ class QtTextReplace(QtDialog):
     def on_remove(self, hash_id: str) -> None:
         """Remove filter."""
         hash_ids = [
-            self.search_replace_layout.get_widget(index).text for index in range(self.search_replace_layout.count() - 1)
+            self.search_replace_layout.get_widget(index).tagText()
+            for index in range(self.search_replace_layout.count() - 1)
         ]
         index = hash_ids.index(hash_id)
         search_for, _replace_with = hash_id.split(SEPARATOR)
@@ -100,14 +102,15 @@ class QtTextReplace(QtDialog):
         new_text = new_text.replace(self.search_for_text, self.replace_with_text)
         return new_text != current, new_text
 
-    @property
-    def new_texts(self) -> list[str]:
+    def newTexts(self) -> list[str]:
         """Text that was entered."""
         new_texts = []
         for current in self.original_texts:
             _, new_text = self.process_text(current)
             new_texts.append(new_text)
         return new_texts
+
+    new_texts = renamed_property(newTexts)
 
     # noinspection PyAttributeOutsideInit
     def make_panel(self) -> QLayout:

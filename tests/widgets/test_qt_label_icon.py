@@ -55,13 +55,13 @@ def test_qt_active_icon_toggles_visibility(qapp, qtbot):
     widget.show = lambda: calls.append("show")
     widget.hide = lambda: calls.append("hide")
 
-    assert widget.active is False
+    assert widget.isActive() is False
 
     widget.setActive(True)
-    assert widget.active is True
+    assert widget.isActive() is True
 
     widget.setActive(False)
-    assert widget.active is False
+    assert widget.isActive() is False
     assert calls == ["start", "show", "stop", "hide"]
 
 
@@ -222,11 +222,11 @@ def test_qt_qta_notification_label_validates_state(qapp, qtbot):
     widget = QtQtaNotificationLabel()
     qtbot.addWidget(widget)
 
-    widget.state = "warning"
-    assert widget.state == "warning"
+    widget.setState("warning")
+    assert widget.currentState() == "warning"
 
     try:
-        widget.state = "bad-state"
+        widget.setState("bad-state")
     except ValueError as exc:
         assert "Invalid state" in str(exc)
     else:  # pragma: no cover
@@ -293,15 +293,15 @@ def test_stateful_icon_labels_update_state(qapp, qtbot):
     qtbot.addWidget(worker)
     qtbot.addWidget(valid)
 
-    severity.severity = "error"
-    state.state = "check"
-    worker.state = "thread"
-    valid.state = False
+    severity.setSeverity("error")
+    state.setState("check")
+    worker.setState("thread")
+    valid.setValid(False)
 
-    assert severity.severity == "error"
-    assert state.state == "check"
-    assert worker.state == "thread"
-    assert valid.state is False
+    assert severity.currentSeverity() == "error"
+    assert state.currentState() == "check"
+    assert worker.currentState() == "thread"
+    assert valid.isValid() is False
     assert severity.pixmap() is not None
     assert state.pixmap() is not None
     assert worker.pixmap() is not None

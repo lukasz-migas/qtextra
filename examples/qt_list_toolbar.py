@@ -29,19 +29,19 @@ class MaskRow(QtListItem):
         super().__init__(parent)
         self.item = item
         self.checkbox = hp.make_checkbox(self, "", expand=False, func=self.set_state)
-        self.swatch = hp.make_swatch(self, self.item_model.color)
+        self.swatch = hp.make_swatch(self, self.itemModel().color)
         self.name_label = hp.make_label(self, "")
         self.size_label = hp.make_label(self, "")
         hp.make_h_layout(
             self.checkbox, self.swatch, self.name_label, self.size_label, stretch_id=2, spacing=8, margin=2, parent=self
         )
         self._set_from_model()
-        self.set_state(self.item_model.checked)
+        self.set_state(self.itemModel().checked)
 
     def _set_from_model(self, _=None) -> None:
-        self.checkbox.setAccessibleName(f"Select {self.item_model.name}")
-        self.name_label.setText(self.item_model.name)
-        self.size_label.setText(f"{self.item_model.n_pixels:,} px")
+        self.checkbox.setAccessibleName(f"Select {self.itemModel().name}")
+        self.name_label.setText(self.itemModel().name)
+        self.size_label.setText(f"{self.itemModel().n_pixels:,} px")
 
 
 class MaskList(QtListWidget):

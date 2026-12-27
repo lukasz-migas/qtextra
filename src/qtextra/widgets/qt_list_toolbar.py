@@ -258,13 +258,13 @@ class QtListToolbar(QWidget):
             return
         with self._frozen_rows():
             for row in list(self._list.widget_iter()):
-                if row.is_checked != state:
+                if row.isChecked() != state:
                     getattr(row, "set_checked", row.set_state)(state)
         self._sync()
 
     def checked_models(self) -> list[ty.Any]:
         """Return the item models of the selected rows in list order, including those hidden by the search."""
-        return [row.item_model for row in self._get_checked()]
+        return [row.itemModel() for row in self._get_checked()]
 
     def refresh(self) -> None:
         """Search, sort and count again.
@@ -301,7 +301,7 @@ class QtListToolbar(QWidget):
         return [] if self.list_widget is None else list(self._list.all_widget_iter())
 
     def _get_checked(self) -> list[QtListItem]:
-        return [row for row in self._get_rows() if row.is_checked]
+        return [row for row in self._get_rows() if row.isChecked()]
 
     @contextmanager
     def _frozen_rows(self) -> Iterator[None]:
@@ -337,7 +337,7 @@ class QtListToolbar(QWidget):
             rows = self._get_rows()
 
         shown = {id(row) for row in self._list.widget_iter()} if rows else set()
-        checked = frozenset(id(row) for row in rows if row.is_checked)
+        checked = frozenset(id(row) for row in rows if row.isChecked())
         self._update_count(len(rows), len(shown), len(checked), len(checked & shown))
         self._update_actions(len(checked), len(rows))
         if checked != self._checked:
@@ -373,7 +373,7 @@ class QtListToolbar(QWidget):
 
     def _on_check_all(self) -> None:
         # the click already moved the box to its next state, which may differ from what the user should get
-        self.set_all_checked(not all(row.is_checked for row in self._list.widget_iter()))
+        self.set_all_checked(not all(row.isChecked() for row in self._list.widget_iter()))
 
     # Actions ---------------------------------------------------------------------------------------------------------
     def _update_actions(self, n_checked: int | None = None, n_rows: int | None = None) -> None:
@@ -387,7 +387,7 @@ class QtListToolbar(QWidget):
     def _run_action(self, action: _Action, func: Callable[[list[ty.Any]], ty.Any], *_: ty.Any) -> None:
         rows, checked = self._get_rows(), self._get_checked()
         if action.is_available(len(checked), len(rows)):
-            func([row.item_model for row in (checked if action.requires in ("checked", "single") else rows)])
+            func([row.itemModel() for row in (checked if action.requires in ("checked", "single") else rows)])
         # the click may have come before a pending update, or `func` may have changed rows silently
         self._schedule_sync()
 
@@ -477,7 +477,7 @@ class QtListToolbar(QWidget):
             return False
         key = self._sort_options[self._sort_label]
         rows = self._get_rows()
-        keyed = [(key(row.item_model), row) for row in rows]
+        keyed = [(key(row.itemModel()), row) for row in rows]
         ordered = sorted((k for k in keyed if k[0] is not None), key=itemgetter(0), reverse=self._sort_descending)
         ordered += [k for k in keyed if k[0] is None]
         new_rows = [row for _, row in ordered]

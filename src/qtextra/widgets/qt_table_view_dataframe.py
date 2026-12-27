@@ -20,6 +20,7 @@ import qtpy.QtWidgets as Qw
 from loguru import logger
 from qtpy.QtCore import Qt
 
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.widgets._qt_table_models import BaseTabularTableModel, is_float_like
 from qtextra.widgets.qt_table_colors import ColumnColorModelMixin, add_color_menu
 
@@ -144,7 +145,7 @@ class StringColumnFilter:
         return bool(self.allowed_values) or not self.include_blanks
 
 
-class DataFrameProxyModel(BaseTabularTableModel):
+class DataFrameProxyModel(BaseTabularTableModel, QtNamesMixin):
     """Proxy model that exposes the visible dataframe state."""
 
     def __init__(self, source_model: DataTableModel, parent: Qw.QWidget | None = None):
@@ -159,40 +160,47 @@ class DataFrameProxyModel(BaseTabularTableModel):
         self._sort_order: Qt.SortOrder | None = None
         self._refresh_mappings()
 
-    @property
-    def df(self) -> pd.DataFrame:
+    def dataFrame(self) -> pd.DataFrame:
         """Return the source dataframe."""
         return self.source_model.df
 
-    @property
-    def sort_column(self) -> int | None:
+    df = renamed_property(dataFrame)
+
+    def sortColumn(self) -> int | None:
         """Return the active source sort column."""
         return self._sort_column
 
-    @property
-    def sort_order(self) -> Qt.SortOrder | None:
+    sort_column = renamed_property(sortColumn)
+
+    def sortOrder(self) -> Qt.SortOrder | None:
         """Return the active sort order."""
         return self._sort_order
 
-    @property
-    def visible_rows(self) -> list[int]:
+    sort_order = renamed_property(sortOrder)
+
+    def visibleRows(self) -> list[int]:
         """Return the visible source row positions."""
         return self._visible_rows.tolist()
 
-    @property
-    def visible_columns(self) -> list[int]:
+    visible_rows = renamed_property(visibleRows)
+
+    def visibleColumns(self) -> list[int]:
         """Return the visible source column positions."""
         return list(self._visible_columns)
 
-    @property
-    def visible_row_count(self) -> int:
+    visible_columns = renamed_property(visibleColumns)
+
+    def visibleRowCount(self) -> int:
         """Return the number of visible source rows without copying mappings."""
         return int(self._visible_rows.size)
 
-    @property
-    def visible_column_count(self) -> int:
+    visible_row_count = renamed_property(visibleRowCount)
+
+    def visibleColumnCount(self) -> int:
         """Return the number of visible source columns without copying mappings."""
         return len(self._visible_columns)
+
+    visible_column_count = renamed_property(visibleColumnCount)
 
     def source_row(self, row: int) -> int:
         """Map a visible row to a source row."""
@@ -293,8 +301,8 @@ class DataFrameProxyModel(BaseTabularTableModel):
         """Limit the visible source rows to a boolean mask, on top of every other filter. Return whether it changed."""
         if mask is not None:
             mask = np.array(mask, dtype=bool)
-            if mask.shape != (self.df.shape[0],):
-                raise ValueError(f"Row mask has shape {mask.shape}, expected ({self.df.shape[0]},).")
+            if mask.shape != (self.dataFrame().shape[0],):
+                raise ValueError(f"Row mask has shape {mask.shape}, expected ({self.dataFrame().shape[0]},).")
         if (mask is None and self._row_mask is None) or (
             mask is not None and self._row_mask is not None and np.array_equal(mask, self._row_mask)
         ):
@@ -343,7 +351,7 @@ class DataFrameProxyModel(BaseTabularTableModel):
 
         if row in self._hidden_source_rows:
             return True
-        if self._contains_visible_row(row) and self.visible_row_count <= 1:
+        if self._contains_visible_row(row) and self.visibleRowCount() <= 1:
             return False
         self._hidden_source_rows.add(row)
         self._refresh_mappings(update_columns=False)
@@ -352,7 +360,7 @@ class DataFrameProxyModel(BaseTabularTableModel):
     def distinct_values_for_column(self, column: int) -> list[str]:
         """Return visible distinct non-blank values for a source column."""
         rows = self._filtered_rows(exclude_column=column)
-        series = self.df.iloc[rows, column] if rows.size else self.df.iloc[0:0, column]
+        series = self.dataFrame().iloc[rows, column] if rows.size else self.dataFrame().iloc[0:0, column]
         values = {str(value) for value in series if not pd.isna(value)}
         return sorted(values, key=str.casefold)
 
@@ -366,15 +374,15 @@ class DataFrameProxyModel(BaseTabularTableModel):
 
     def _filtered_rows(self, exclude_column: int | None = None) -> np.ndarray:
         """Return source rows that pass the current filters."""
-        if self.df.empty:
+        if self.dataFrame().empty:
             return np.empty(0, dtype=np.intp)
 
-        row_count = self.df.shape[0]
+        row_count = self.dataFrame().shape[0]
         mask = np.ones(row_count, dtype=bool)
         for column, filter_state in self._column_filters.items():
             if column == exclude_column:
                 continue
-            series = self.df.iloc[:, column]
+            series = self.dataFrame().iloc[:, column]
             if isinstance(filter_state, NumericColumnFilter):
                 non_blank = ~series.isna().to_numpy()
                 column_mask = np.ones(row_count, dtype=bool)
@@ -415,7 +423,7 @@ class DataFrameProxyModel(BaseTabularTableModel):
         if self._sort_column is None or self._sort_order is None or rows.size <= 1:
             return rows
 
-        series = self.df.iloc[rows, self._sort_column].reset_index(drop=True)
+        series = self.dataFrame().iloc[rows, self._sort_column].reset_index(drop=True)
         sorted_positions = series.sort_values(
             ascending=self._sort_order == Qt.SortOrder.AscendingOrder,
             kind="mergesort",
@@ -431,7 +439,7 @@ class DataFrameProxyModel(BaseTabularTableModel):
                 column for column in range(self.source_model.columnCount()) if column in self._visible_columns
             ]
         self._visible_rows = self._sorted_rows(self._filtered_rows())
-        self.set_shape(self.visible_row_count, self.visible_column_count)
+        self.set_shape(self.visibleRowCount(), self.visibleColumnCount())
         self.endResetModel()
 
     def _value_at(self, row: int, column: int):
@@ -636,8 +644,8 @@ class ColumnVisibilityDialog(Qw.QDialog):
         self.columns_list.setUniformItemSizes(True)
         # self.columns_list.setAlternatingRowColors(True)
         self.columns_list.setVerticalScrollMode(Qw.QAbstractItemView.ScrollMode.ScrollPerPixel)
-        for column in range(proxy_model.df.columns.shape[0]):
-            label = _column_label_to_text(proxy_model.df.columns[column])
+        for column in range(proxy_model.dataFrame().columns.shape[0]):
+            label = _column_label_to_text(proxy_model.dataFrame().columns[column])
             item = Qw.QListWidgetItem(label, self.columns_list)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             is_visible = proxy_model.is_column_visible(column)
@@ -739,8 +747,8 @@ class RowVisibilityDialog(Qw.QDialog):
         self.rows_list.setUniformItemSizes(True)
         # self.rows_list.setAlternatingRowColors(True)
         self.rows_list.setVerticalScrollMode(Qw.QAbstractItemView.ScrollMode.ScrollPerPixel)
-        for row in range(proxy_model.df.index.shape[0]):
-            label = _row_label_to_text(proxy_model.df.index[row])
+        for row in range(proxy_model.dataFrame().index.shape[0]):
+            label = _row_label_to_text(proxy_model.dataFrame().index[row])
             item = Qw.QListWidgetItem(label, self.rows_list)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             is_visible = proxy_model.is_row_visible(row)
@@ -814,7 +822,7 @@ class RowVisibilityDialog(Qw.QDialog):
         return rows
 
 
-class QtDataFrameWidget(Qw.QWidget):
+class QtDataFrameWidget(Qw.QWidget, QtNamesMixin):
     """
     Displays a DataFrame as a table.
 
@@ -1103,19 +1111,20 @@ class QtDataFrameWidget(Qw.QWidget):
         self.indexHeader.setRowHeight(row_index, height)
         self.dataView.setRowHeight(row_index, height)
 
-    @property
-    def proxy_model(self) -> DataFrameProxyModel:
+    def proxyModel(self) -> DataFrameProxyModel:
         """Return the active dataframe proxy model."""
         return self.dataView.proxy_model
 
+    proxy_model = renamed_property(proxyModel)
+
     def clear_sorting(self) -> None:
         """Reset sorting to the source row order."""
-        self.proxy_model.clear_sorting()
+        self.proxyModel().clear_sorting()
         self._refresh_after_proxy_change()
 
     def clear_filters(self) -> None:
         """Remove all active column filters."""
-        self.proxy_model.clear_filters()
+        self.proxyModel().clear_filters()
         self._refresh_after_proxy_change()
 
     def set_numeric_filter(
@@ -1127,7 +1136,7 @@ class QtDataFrameWidget(Qw.QWidget):
         include_blanks: bool = True,
     ) -> None:
         """Apply a numeric filter to a source column."""
-        self.proxy_model.set_numeric_filter(
+        self.proxyModel().set_numeric_filter(
             column,
             minimum=minimum,
             maximum=maximum,
@@ -1143,13 +1152,13 @@ class QtDataFrameWidget(Qw.QWidget):
         include_blanks: bool = True,
     ) -> None:
         """Apply a value-selection filter to a source column."""
-        self.proxy_model.set_string_filter(column, allowed_values=allowed_values, include_blanks=include_blanks)
+        self.proxyModel().set_string_filter(column, allowed_values=allowed_values, include_blanks=include_blanks)
         self._refresh_after_proxy_change()
 
     def clear_filter(self, column: int) -> None:
         """Clear filter (if it's present)."""
-        if column in self.proxy_model._column_filters:
-            self.proxy_model.clear_filter_for_column(column)
+        if column in self.proxyModel()._column_filters:
+            self.proxyModel().clear_filter_for_column(column)
             self._refresh_after_proxy_change()
 
     def set_row_mask(self, mask: ty.Sequence[bool] | np.ndarray | None) -> None:
@@ -1157,7 +1166,7 @@ class QtDataFrameWidget(Qw.QWidget):
 
         The mask combines with column filters, hidden rows and sorting, and is dropped when the data is replaced.
         """
-        if self.proxy_model.set_row_mask(mask):
+        if self.proxyModel().set_row_mask(mask):
             self._refresh_after_proxy_change()
 
     # ------------------------------------------------------------------
@@ -1274,30 +1283,30 @@ class QtDataFrameWidget(Qw.QWidget):
 
     def set_column_visible(self, column: int, visible: bool) -> None:
         """Show or hide a source column."""
-        if self.proxy_model.set_column_visible(column, visible):
+        if self.proxyModel().set_column_visible(column, visible):
             self._refresh_after_proxy_change(update_sizes=True, resize_rows=True)
 
     def set_row_visible(self, row: int, visible: bool) -> None:
         """Show or hide a source row."""
-        if self.proxy_model.set_row_visible(row, visible):
+        if self.proxyModel().set_row_visible(row, visible):
             self._refresh_after_proxy_change(update_sizes=True, resize_rows=True)
 
     def visible_columns(self) -> list[int]:
         """Return the visible source column positions."""
-        return self.proxy_model.visible_columns
+        return self.proxyModel().visibleColumns()
 
     def visible_rows(self) -> list[int]:
         """Return the visible source row positions."""
-        return self.proxy_model.visible_rows
+        return self.proxyModel().visibleRows()
 
     def toggle_sort(self, column: int) -> None:
         """Toggle sorting for a source column."""
-        self.proxy_model.toggle_sort(column)
+        self.proxyModel().toggle_sort(column)
         self._refresh_after_proxy_change()
 
     def _set_column_width(self, column_index: int, width: int) -> None:
         """Apply and remember the width for a visible column."""
-        source_column = self.proxy_model.source_column(column_index)
+        source_column = self.proxyModel().source_column(column_index)
         self._column_widths[source_column] = width
         self.columnHeader.setColumnWidth(column_index, width)
         self.dataView.setColumnWidth(column_index, width)
@@ -1306,7 +1315,7 @@ class QtDataFrameWidget(Qw.QWidget):
 
     def _restore_column_widths(self) -> None:
         """Restore stored widths for visible columns."""
-        for visible_column, source_column in enumerate(self.proxy_model.visible_columns):
+        for visible_column, source_column in enumerate(self.proxyModel().visibleColumns()):
             width = self._column_widths.get(source_column, DEFAULT_COLUMN_WIDTH)
             self.columnHeader.setColumnWidth(visible_column, width)
             self.dataView.setColumnWidth(visible_column, width)
@@ -1472,7 +1481,7 @@ class DataTableView(Qw.QTableView):
 
     def __init__(self, df, parent, column_formatters: ColumnFormatters | None = None):
         super().__init__(parent)
-        self.parent = parent
+        self._parent = parent
         self.source_model: DataTableModel | None = None
         self.proxy_model: DataFrameProxyModel | None = None
 
@@ -1508,8 +1517,8 @@ class DataTableView(Qw.QTableView):
         Runs when cells are selected in the main table. This logic highlights the correct cells in the vertical and
         horizontal headers when a data cell is selected.
         """
-        columnHeader = self.parent.columnHeader
-        indexHeader = self.parent.indexHeader
+        columnHeader = self._parent.columnHeader
+        indexHeader = self._parent.indexHeader
 
         # The two blocks below check what columns or rows are selected in the data table and highlights the
         # corresponding ones in the two headers. The if statements check for focus on headers, because if the user
@@ -1532,7 +1541,7 @@ class DataTableView(Qw.QTableView):
 
     def print(self):
         """Print information."""
-        print(self.model().df)
+        print(self.model().dataFrame())
 
     def copy(self):
         """Copy the selected cells to clipboard in an Excel-pasteable format."""
@@ -1568,9 +1577,9 @@ class DataTableView(Qw.QTableView):
     def _visible_dataframe(self) -> pd.DataFrame:
         """Return the dataframe currently exposed by the proxy model."""
         assert self.proxy_model is not None
-        row_positions = self.proxy_model.visible_rows
-        column_positions = self.proxy_model.visible_columns
-        return self.proxy_model.df.iloc[row_positions, column_positions]
+        row_positions = self.proxy_model.visibleRows()
+        column_positions = self.proxy_model.visibleColumns()
+        return self.proxy_model.dataFrame().iloc[row_positions, column_positions]
 
     def _selection_dataframe(self) -> pd.DataFrame | None:
         """Return the currently selected rectangular dataframe slice."""
@@ -1621,14 +1630,14 @@ class DataTableView(Qw.QTableView):
         menu.addSeparator()
         color_menu = menu.addMenu("Color")
         color_all_action = color_menu.addAction("Color entire table (auto)")
-        color_all_action.triggered.connect(lambda _checked=False: self.parent.color_table())
+        color_all_action.triggered.connect(lambda _checked=False: self._parent.color_table())
         color_numeric_action = color_menu.addAction("Color numeric columns (diverging)")
-        color_numeric_action.triggered.connect(lambda _checked=False: self.parent.color_numeric())
+        color_numeric_action.triggered.connect(lambda _checked=False: self._parent.color_numeric())
         color_cat_action = color_menu.addAction("Color categorical columns")
-        color_cat_action.triggered.connect(lambda _checked=False: self.parent.color_categorical())
+        color_cat_action.triggered.connect(lambda _checked=False: self._parent.color_categorical())
         color_menu.addSeparator()
         clear_all_action = color_menu.addAction("Clear all colors")
-        clear_all_action.triggered.connect(lambda _checked=False: self.parent.clear_colors())
+        clear_all_action.triggered.connect(lambda _checked=False: self._parent.clear_colors())
 
         menu.exec(self.viewport().mapToGlobal(position))
         menu.deleteLater()
@@ -1656,13 +1665,13 @@ class HeaderModel(Qc.QAbstractTableModel):
     def __init__(self, proxy_model: DataFrameProxyModel, orientation, parent=None):
         super().__init__(parent)
         self.proxy_model = proxy_model
-        self.df = proxy_model.df
+        self.df = proxy_model.dataFrame()
         self.orientation = orientation
 
     def columnCount(self, parent=None):
         """Number of columns."""
         if self.orientation == Qt.Orientation.Horizontal:
-            return self.proxy_model.visible_column_count
+            return self.proxy_model.visibleColumnCount()
         # Vertical
         return self.df.index.nlevels
 
@@ -1671,13 +1680,13 @@ class HeaderModel(Qc.QAbstractTableModel):
         if self.orientation == Qt.Orientation.Horizontal:
             return self.df.columns.nlevels
         if self.orientation == Qt.Orientation.Vertical:
-            return self.proxy_model.visible_row_count
+            return self.proxy_model.visibleRowCount()
         return None
 
     def refresh(self) -> None:
         """Reset the header model against the current proxy mappings."""
         self.beginResetModel()
-        self.df = self.proxy_model.df
+        self.df = self.proxy_model.dataFrame()
         self.endResetModel()
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
@@ -1707,7 +1716,7 @@ class HeaderModel(Qc.QAbstractTableModel):
                 source_column = self.proxy_model.source_column(col)
                 if self.proxy_model.is_column_filtered(source_column):
                     bold_font.setUnderline(True)
-                if self.proxy_model.sort_column == source_column:
+                if self.proxy_model.sortColumn() == source_column:
                     bold_font.setItalic(True)
             return bold_font
         return None
@@ -1727,11 +1736,11 @@ class HeaderModel(Qc.QAbstractTableModel):
             return text
         if row != self.rowCount() - 1:
             return text
-        if self.proxy_model.sort_column != source_column or self.proxy_model.sort_order is None:
+        if self.proxy_model.sortColumn() != source_column or self.proxy_model.sortOrder() is None:
             return text
         indicator = (
             ASCENDING_SORT_INDICATOR
-            if self.proxy_model.sort_order == Qt.SortOrder.AscendingOrder
+            if self.proxy_model.sortOrder() == Qt.SortOrder.AscendingOrder
             else DESCENDING_SORT_INDICATOR
         )
         return f"{text}{indicator}"
@@ -1756,31 +1765,35 @@ class HeaderModel(Qc.QAbstractTableModel):
         return None
 
 
-class CornerModel(Qc.QAbstractTableModel):
+class CornerModel(Qc.QAbstractTableModel, QtNamesMixin):
     """Model for the corner view that displays index and column level names."""
 
     def __init__(self, proxy_model: DataFrameProxyModel, parent=None):
         super().__init__(parent)
         self.proxy_model = proxy_model
-        self.df = proxy_model.df
+        self.df = proxy_model.dataFrame()
 
-    @property
-    def column_level_names(self) -> list[str]:
+    def columnLevelNames(self) -> list[str]:
+        """Get column level names."""
         names = list(self.df.columns.names) if isinstance(self.df.columns, pd.MultiIndex) else [self.df.columns.name]
         return [str(name) if name is not None else "" for name in names]
 
-    @property
-    def index_level_names(self) -> list[str]:
+    column_level_names = renamed_property(columnLevelNames)
+
+    def indexLevelNames(self) -> list[str]:
+        """Get index level names."""
         names = list(self.df.index.names) if isinstance(self.df.index, pd.MultiIndex) else [self.df.index.name]
         return [str(name) if name is not None else "" for name in names]
 
+    index_level_names = renamed_property(indexLevelNames)
+
     def rowCount(self, parent=None):
         """Number of rows."""
-        return len(self.column_level_names)
+        return len(self.columnLevelNames())
 
     def columnCount(self, parent=None):
         """Number of columns."""
-        return len(self.index_level_names)
+        return len(self.indexLevelNames())
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
         """Display level names in the corner grid."""
@@ -1789,8 +1802,8 @@ class CornerModel(Qc.QAbstractTableModel):
         if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.ToolTipRole):
             row = index.row()
             col = index.column()
-            row_names = self.column_level_names
-            col_names = self.index_level_names
+            row_names = self.columnLevelNames()
+            col_names = self.indexLevelNames()
             if col == len(col_names) - 1:
                 return row_names[row]
             if row == len(row_names) - 1:
@@ -1818,7 +1831,7 @@ class CornerView(Qw.QTableView):
 
     def __init__(self, parent: QtDataFrameWidget, df):
         super().__init__(parent)
-        self.parent = parent
+        self._parent = parent
         self.setWordWrap(False)
         self.setEditTriggers(Qw.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -1831,7 +1844,7 @@ class CornerView(Qw.QTableView):
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setHorizontalScrollMode(Qw.QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.setVerticalScrollMode(Qw.QAbstractItemView.ScrollMode.ScrollPerPixel)
-        self.set_data(parent.proxy_model)
+        self.set_data(parent.proxyModel())
 
     def set_data(self, proxy_model: DataFrameProxyModel) -> None:
         """Update corner model."""
@@ -1846,8 +1859,8 @@ class CornerView(Qw.QTableView):
 
     def sync_to_headers(self) -> None:
         """Align corner geometry and sections with the index and column headers."""
-        index_header = self.parent.indexHeader
-        column_header = self.parent.columnHeader
+        index_header = self._parent.indexHeader
+        column_header = self._parent.columnHeader
 
         for col in range(self.model().columnCount()):
             self.setColumnWidth(col, index_header.columnWidth(col))
@@ -1875,9 +1888,9 @@ class HeaderView(Qw.QTableView):
 
         # Setup
         self.orientation = orientation
-        self.parent = parent
+        self._parent = parent
         self.table = parent.dataView
-        self.set_data(parent.proxy_model)
+        self.set_data(parent.proxyModel())
 
         # These are used during column resizing
         self.header_being_resized = None
@@ -1924,7 +1937,7 @@ class HeaderView(Qw.QTableView):
 
     def set_data(self, proxy_model: DataFrameProxyModel):
         """Update dataframe."""
-        self.df = proxy_model.df
+        self.df = proxy_model.dataFrame()
         self.proxy_model = proxy_model
         with contextlib.suppress(Exception):
             self.selectionModel().selectionChanged.disconnect(self.on_selection_changed)
@@ -1942,7 +1955,7 @@ class HeaderView(Qw.QTableView):
         if not isinstance(model, HeaderModel):
             self.set_data(self.proxy_model)
             return
-        self.df = self.proxy_model.df
+        self.df = self.proxy_model.dataFrame()
         model.refresh()
         if update_spans:
             self.clearSpans()
@@ -1961,7 +1974,7 @@ class HeaderView(Qw.QTableView):
         """
         # Check focus so we don't get recursive loop, since headers trigger selection of data cells and vice versa
         if self.hasFocus():
-            dataView = self.parent.dataView
+            dataView = self._parent.dataView
 
             # Set selection mode so selecting one row or column at a time adds to selection each time
             if self.orientation == Qt.Orientation.Horizontal:  # This case is for the horizontal header
@@ -2047,7 +2060,7 @@ class HeaderView(Qw.QTableView):
             self.verticalHeader().setDefaultSectionSize(DEFAULT_ROW_HEIGHT)
             for col in range(self.model().columnCount()):
                 source_column = self.proxy_model.source_column(col)
-                width = self.parent._column_widths.get(source_column, self.table.columnWidth(col))
+                width = self._parent._column_widths.get(source_column, self.table.columnWidth(col))
                 width = max(DEFAULT_COLUMN_WIDTH, width)
                 self.setColumnWidth(col, width)
         else:
@@ -2218,11 +2231,11 @@ class HeaderView(Qw.QTableView):
                 column = self.columnAt(event.pos().x())
                 if (
                     column >= 0
-                    and self.parent.sortable
+                    and self._parent.sortable
                     and not self._dragged_during_press
                     and column == self._pressed_section
                 ):
-                    self.parent.toggle_sort(self.proxy_model.source_column(column))
+                    self._parent.toggle_sort(self.proxy_model.source_column(column))
                     return True
             if (
                 self.orientation == Qt.Orientation.Horizontal
@@ -2258,9 +2271,9 @@ class HeaderView(Qw.QTableView):
             if self.over_header_edge(mouse_position) is not None:
                 header_index = self.over_header_edge(mouse_position)
                 if self.orientation == Qt.Orientation.Horizontal:
-                    self.parent.auto_size_column(header_index)
+                    self._parent.auto_size_column(header_index)
                 elif self.orientation == Qt.Orientation.Vertical:
-                    self.parent.auto_size_row(header_index)
+                    self._parent.auto_size_row(header_index)
                 return True
 
         # Handle active drag resizing
@@ -2280,13 +2293,13 @@ class HeaderView(Qw.QTableView):
                 size = self.initial_header_size + (mouse_position - self.resize_start_position)
                 if size > 10:
                     if self.orientation == Qt.Orientation.Horizontal:
-                        self.parent._set_column_width(self.header_being_resized, size)
+                        self._parent._set_column_width(self.header_being_resized, size)
                     if self.orientation == Qt.Orientation.Vertical:
                         self.setRowHeight(self.header_being_resized, size)
-                        self.parent.dataView.setRowHeight(self.header_being_resized, size)
+                        self._parent.dataView.setRowHeight(self.header_being_resized, size)
 
                     self.updateGeometry()
-                    self.parent.dataView.updateGeometry()
+                    self._parent.dataView.updateGeometry()
                 return True
 
             # Set the cursor shape
@@ -2324,54 +2337,54 @@ class HeaderView(Qw.QTableView):
     def _show_context_menu(self, source_column: int, position: Qc.QPoint) -> None:
         """Show the column actions menu."""
         menu = Qw.QMenu(self)
-        column_label = _column_label_to_text(self.proxy_model.df.columns[source_column])
+        column_label = _column_label_to_text(self.proxy_model.dataFrame().columns[source_column])
 
-        if self.parent.sortable:
+        if self._parent.sortable:
             sort_ascending = menu.addAction(f"Sort {column_label} ascending")
             sort_ascending.triggered.connect(
-                lambda _checked=False: self.parent.proxy_model.set_sort(source_column, Qt.SortOrder.AscendingOrder),
+                lambda _checked=False: self._parent.proxyModel().set_sort(source_column, Qt.SortOrder.AscendingOrder),
             )
-            sort_ascending.triggered.connect(self.parent._refresh_after_proxy_change)
+            sort_ascending.triggered.connect(self._parent._refresh_after_proxy_change)
             sort_descending = menu.addAction(f"Sort {column_label} descending")
             sort_descending.triggered.connect(
-                lambda _checked=False: self.parent.proxy_model.set_sort(source_column, Qt.SortOrder.DescendingOrder),
+                lambda _checked=False: self._parent.proxyModel().set_sort(source_column, Qt.SortOrder.DescendingOrder),
             )
-            sort_descending.triggered.connect(self.parent._refresh_after_proxy_change)
+            sort_descending.triggered.connect(self._parent._refresh_after_proxy_change)
             clear_sort = menu.addAction("Clear sort")
-            clear_sort.triggered.connect(self.parent.clear_sorting)
+            clear_sort.triggered.connect(self._parent.clear_sorting)
             menu.addSeparator()
 
-        if self.parent.filterable:
+        if self._parent.filterable:
             filter_action = menu.addAction(f"Filter {column_label}...")
             filter_action.triggered.connect(lambda _checked=False: self._open_filter_dialog(source_column))
             clear_filter_action = menu.addAction("Clear filter")
             clear_filter_action.triggered.connect(lambda _checked=False: self._clear_filter(source_column))
             clear_all_filters_action = menu.addAction("Clear all filters")
-            clear_all_filters_action.triggered.connect(self.parent.clear_filters)
+            clear_all_filters_action.triggered.connect(self._parent.clear_filters)
             menu.addSeparator()
 
-        if self.parent.column_visibility_control:
+        if self._parent.column_visibility_control:
             hide_action = menu.addAction("Hide column")
-            hide_action.setEnabled(len(self.parent.visible_columns()) > 1)
-            hide_action.triggered.connect(lambda _checked=False: self.parent.set_column_visible(source_column, False))
+            hide_action.setEnabled(len(self._parent.visible_columns()) > 1)
+            hide_action.triggered.connect(lambda _checked=False: self._parent.set_column_visible(source_column, False))
             columns_action = menu.addAction("Choose columns...")
             columns_action.triggered.connect(self._open_column_visibility_dialog)
 
         menu.addSeparator()
-        add_color_menu(menu, self.parent._source_model, source_column)
+        add_color_menu(menu, self._parent._source_model, source_column)
 
         menu.exec(position)
         menu.deleteLater()
 
     def _clear_filter(self, source_column: int) -> None:
         """Clear a source column filter."""
-        self.parent.proxy_model.clear_filter_for_column(source_column)
-        self.parent._refresh_after_proxy_change()
+        self._parent.proxyModel().clear_filter_for_column(source_column)
+        self._parent._refresh_after_proxy_change()
 
     def _open_filter_dialog(self, source_column: int) -> None:
         """Open the filter dialog for a source column."""
-        series = self.proxy_model.df.iloc[:, source_column]
-        column_label = _column_label_to_text(self.proxy_model.df.columns[source_column])
+        series = self.proxy_model.dataFrame().iloc[:, source_column]
+        column_label = _column_label_to_text(self.proxy_model.dataFrame().columns[source_column])
         filter_state = self.proxy_model.filter_state_for_column(source_column)
 
         if _is_numeric_series(series):
@@ -2379,7 +2392,7 @@ class HeaderView(Qw.QTableView):
             if dialog.exec() != Qw.QDialog.DialogCode.Accepted:
                 return
             minimum, maximum, include_blanks = dialog.filter_values()
-            self.parent.set_numeric_filter(
+            self._parent.set_numeric_filter(
                 source_column,
                 minimum=minimum,
                 maximum=maximum,
@@ -2396,7 +2409,7 @@ class HeaderView(Qw.QTableView):
         if dialog.exec() != Qw.QDialog.DialogCode.Accepted:
             return
         allowed_values, include_blanks = dialog.selected_values()
-        self.parent.set_value_filter(source_column, allowed_values, include_blanks=include_blanks)
+        self._parent.set_value_filter(source_column, allowed_values, include_blanks=include_blanks)
 
     def _open_column_visibility_dialog(self) -> None:
         """Open the column chooser dialog."""
@@ -2408,22 +2421,22 @@ class HeaderView(Qw.QTableView):
         if not checked_columns:
             return
 
-        for column in range(self.proxy_model.df.columns.shape[0]):
-            self.parent.proxy_model.set_column_visible(column, column in checked_columns)
-        self.parent._refresh_after_proxy_change()
+        for column in range(self.proxy_model.dataFrame().columns.shape[0]):
+            self._parent.proxyModel().set_column_visible(column, column in checked_columns)
+        self._parent._refresh_after_proxy_change()
 
     def _show_row_context_menu(self, source_row: int, position: Qc.QPoint) -> None:
         """Show the row actions menu."""
         menu = Qw.QMenu(self)
-        row_label = _row_label_to_text(self.proxy_model.df.index[source_row])
+        row_label = _row_label_to_text(self.proxy_model.dataFrame().index[source_row])
         hide_row_action = menu.addAction(f"Hide row {row_label}")
-        hide_row_action.setEnabled(len(self.parent.visible_rows()) > 1)
-        hide_row_action.triggered.connect(lambda _checked=False: self.parent.set_row_visible(source_row, False))
+        hide_row_action.setEnabled(len(self._parent.visible_rows()) > 1)
+        hide_row_action.triggered.connect(lambda _checked=False: self._parent.set_row_visible(source_row, False))
 
         selected_source_rows = self._selected_source_rows()
         hide_selected_rows_action = menu.addAction("Hide selected rows")
         hide_selected_rows_action.setEnabled(
-            bool(selected_source_rows) and len(self.parent.visible_rows()) > len(selected_source_rows)
+            bool(selected_source_rows) and len(self._parent.visible_rows()) > len(selected_source_rows)
         )
         hide_selected_rows_action.triggered.connect(self._hide_selected_rows)
 
@@ -2442,13 +2455,13 @@ class HeaderView(Qw.QTableView):
         selected_rows = self._selected_source_rows()
         if not selected_rows:
             return
-        visible_rows = set(self.parent.visible_rows())
+        visible_rows = set(self._parent.visible_rows())
         rows_to_hide = [row for row in selected_rows if row in visible_rows]
         if len(visible_rows) <= len(rows_to_hide):
             rows_to_hide = rows_to_hide[:-1]
         for row in rows_to_hide:
-            self.parent.proxy_model.set_row_visible(row, False)
-        self.parent._refresh_after_proxy_change()
+            self._parent.proxyModel().set_row_visible(row, False)
+        self._parent._refresh_after_proxy_change()
 
     def _open_row_visibility_dialog(self) -> None:
         """Open the row chooser dialog."""
@@ -2458,9 +2471,9 @@ class HeaderView(Qw.QTableView):
         checked_rows = dialog.checked_rows()
         if not checked_rows:
             return
-        for row in range(self.proxy_model.df.index.shape[0]):
-            self.parent.proxy_model.set_row_visible(row, row in checked_rows)
-        self.parent._refresh_after_proxy_change()
+        for row in range(self.proxy_model.dataFrame().index.shape[0]):
+            self._parent.proxyModel().set_row_visible(row, row in checked_rows)
+        self._parent._refresh_after_proxy_change()
 
 
 # This is a fixed size widget with a size that tracks some other widget

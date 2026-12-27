@@ -317,5 +317,6 @@ ignore = [
     "MANIFEST.in",
     "uv.lock",
     ".claude/*",
+    "API_STANDARDIZATION.md",
     "scripts/**/*",
 ]

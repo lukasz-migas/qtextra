@@ -21,6 +21,7 @@ from qtpy.QtWidgets import (
 from superqt import ensure_main_thread
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config import EVENTS, THEMES
 from qtextra.utils.notifications import NOTIFICATION_LEVELS, ErrorNotification, Notification, NotificationSeverity
 from qtextra.widgets.qt_button_icon import QtExpandButton
@@ -30,7 +31,7 @@ from qtextra.widgets.qt_label_icon import QtSeverityLabel
 ActionSequence = ty.Sequence[ty.Tuple[str, ty.Callable[[], None]]]
 
 
-class QtNotification(SubWindowBase):
+class QtNotification(SubWindowBase, QtNamesMixin):
     """Small popup notification that can contain actions."""
 
     DISMISS_AFTER = 5000
@@ -86,7 +87,7 @@ class QtNotification(SubWindowBase):
         self.set_notification(message, severity, actions, source)
         if expanded:
             self.setProperty("expanded", str(expanded))
-            self.expand_btn.expanded = bool(self.is_bottom)
+            self.expand_btn.setExpanded(bool(self.is_bottom))
 
         EVENTS.evt_notification_dismiss.connect(self.close)
 
@@ -113,7 +114,7 @@ class QtNotification(SubWindowBase):
         self.message.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.MinimumExpanding)
 
         self.expand_btn = QtExpandButton(parent=self.row1_widget)
-        self.expand_btn.expanded = True
+        self.expand_btn.setExpanded(True)
         self.expand_btn.setToolTip("Click here to expand/contract text")
         self.expand_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.expand_btn.setMaximumWidth(20)
@@ -202,7 +203,7 @@ class QtNotification(SubWindowBase):
         self.message.setText(message)
         self.message.setToolTip(message)
         self.setup_buttons(actions)
-        self.severity_icon.severity = str(severity)
+        self.severity_icon.setSeverity(str(severity))
         self.expand_btn.setVisible(self.sizeHint().height() > self.height())
 
     def slide_in(self):
@@ -220,10 +221,11 @@ class QtNotification(SubWindowBase):
         """Stop the self-destruct timer."""
         self.dismiss_timer.stop()
 
-    @property
-    def is_expanded(self) -> bool:
+    def isExpanded(self) -> bool:
         """Checks whether text is expanded."""
         return self.property("expanded") if self.is_bottom else not self.property("expanded")
+
+    is_expanded = renamed_property(isExpanded)
 
     def auto_expand(self):
         """Toggle expansion."""
@@ -231,7 +233,7 @@ class QtNotification(SubWindowBase):
 
     def toggle_expansion(self):
         """Toggle the expanded state of the notification frame."""
-        self.contract() if self.is_expanded else self.expand()
+        self.contract() if self.isExpanded() else self.expand()
         self.dismiss_timer.stop()
 
     def expand(self):
@@ -255,7 +257,7 @@ class QtNotification(SubWindowBase):
         self.geom_anim.setEasingCurve(QEasingCurve.Type.OutQuad)
         self.geom_anim.start()
         self.setProperty("expanded", bool(self.is_bottom))
-        self.expand_btn.expanded = not self.is_bottom
+        self.expand_btn.setExpanded(not self.is_bottom)
 
     def contract(self):
         """Contract notification to a single elided line of the message."""
@@ -274,7 +276,7 @@ class QtNotification(SubWindowBase):
         self.geom_anim.setEasingCurve(QEasingCurve.Type.OutQuad)
         self.geom_anim.start()
         self.setProperty("expanded", not self.is_bottom)
-        self.expand_btn.expanded = bool(self.is_bottom)
+        self.expand_btn.setExpanded(bool(self.is_bottom))
 
     def show(self) -> None:
         """Show the message with a fade and slight slide in from the bottom."""

@@ -72,10 +72,10 @@ def test_attribute_tag_text_and_delete_action(qtbot):
     manager.set_items({"a_long_attribute_name": "a_long_attribute_value", "missing": None})
 
     long_tag = manager.widgets["a_long_attribute_name"]
-    assert long_tag.text == "a_long_attribute_name: a_long_attribute_value"
-    assert long_tag.toolTip() == long_tag.text
+    assert long_tag.itemText() == "a_long_attribute_name: a_long_attribute_value"
+    assert long_tag.toolTip() == long_tag.itemText()
     assert long_tag.maximumWidth() == 120
-    assert manager.widgets["missing"].text == "missing: None"
+    assert manager.widgets["missing"].itemText() == "missing: None"
 
     long_tag.delete_button.click()
     assert manager.items() == {"missing": None}
@@ -126,7 +126,7 @@ def test_attribute_popup_edits_and_renames_in_place(qtbot):
     popup.save_button.click()
 
     assert manager.items() == {"first": 1, "renamed": 2.5, "third": 3}
-    assert manager.widgets["renamed"].text == "renamed: 2.5"
+    assert manager.widgets["renamed"].itemText() == "renamed: 2.5"
 
 
 def test_attribute_popup_rejects_duplicates_and_invalid_input(qtbot):

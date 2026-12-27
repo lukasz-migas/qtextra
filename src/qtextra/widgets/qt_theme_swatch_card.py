@@ -8,6 +8,7 @@ from qtpy.QtCore import QEvent, QRectF, QSize, Qt, Signal
 from qtpy.QtGui import QColor, QFont, QFontMetrics, QMouseEvent, QPainter, QPainterPath, QPaintEvent, QPen
 from qtpy.QtWidgets import QSizePolicy, QWidget
 
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config import THEMES
 
 SwatchCardStyle = ty.Literal["stripes", "window", "chips", "pill"]
@@ -205,7 +206,7 @@ def _check_style(style: str) -> None:
         raise ValueError(f"Unknown swatch card style '{style}' - use one of {SWATCH_CARD_STYLES}")
 
 
-class QtThemeSwatchCard(QWidget):
+class QtThemeSwatchCard(QWidget, QtNamesMixin):
     """Card giving the general vibe of a theme, with its name drawn on top.
 
     Everything is painted from the theme colors in `paintEvent` (no child widgets, no stylesheet) so many cards
@@ -244,15 +245,17 @@ class QtThemeSwatchCard(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.set_theme(theme_name)
 
-    @property
-    def title(self) -> str:
+    def currentTitle(self) -> str:
         """Display name of the theme."""
         return theme_title(self.theme_name)
 
-    @property
-    def card_style(self) -> str:
+    title = renamed_property(currentTitle)
+
+    def cardStyle(self) -> str:
         """Visual style of the card."""
         return self._style
+
+    card_style = renamed_property(cardStyle)
 
     def set_card_style(self, style: SwatchCardStyle) -> None:
         """Change the visual style of the card."""
@@ -261,10 +264,11 @@ class QtThemeSwatchCard(QWidget):
         self.updateGeometry()
         self.update()
 
-    @property
-    def selected(self) -> bool:
+    def isSelected(self) -> bool:
         """Whether the card is selected."""
         return self._selected
+
+    selected = renamed_property(isSelected)
 
     def set_selected(self, selected: bool) -> None:
         """Mark the card as selected."""
@@ -279,7 +283,7 @@ class QtThemeSwatchCard(QWidget):
     def refresh(self) -> None:
         """Re-read the theme colors, e.g. after the theme was edited."""
         self._colors = theme_swatch_colors(self.theme_name)
-        self.setToolTip(self.title)
+        self.setToolTip(self.currentTitle())
         self.update()
 
     def sizeHint(self) -> QSize:
@@ -309,7 +313,7 @@ class QtThemeSwatchCard(QWidget):
         painter = QPainter(self)
         rect = QRectF(self.rect()).adjusted(2, 2, -2, -2)
         paint_theme_swatch(
-            painter, rect, self._style, self._colors, self.title, self.font(), self._selected, self._hover
+            painter, rect, self._style, self._colors, self.currentTitle(), self.font(), self._selected, self._hover
         )
 
 

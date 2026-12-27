@@ -44,7 +44,7 @@ def test_floating_progress_text_and_value_updates(qtbot) -> None:
 
     assert overlay.text() == "Halfway there"
     assert overlay.value() == 5
-    assert overlay.progress_bar.value() == 5
+    assert overlay.progressBar().value() == 5
 
 
 def test_floating_progress_hides_when_complete(qtbot) -> None:
@@ -74,7 +74,7 @@ def test_floating_progress_reappears_when_progress_resumes(qtbot) -> None:
     overlay.set_value(4)
 
     assert overlay.isVisible() is True
-    assert overlay.progress_bar.value() == 4
+    assert overlay.progressBar().value() == 4
 
 
 def test_floating_progress_busy_mode_round_trips_to_determinate(qtbot) -> None:
@@ -84,17 +84,17 @@ def test_floating_progress_busy_mode_round_trips_to_determinate(qtbot) -> None:
 
     overlay.set_busy(True)
     assert overlay.is_busy() is True
-    assert overlay.progress_bar.minimum() == 0
-    assert overlay.progress_bar.maximum() == 0
+    assert overlay.progressBar().minimum() == 0
+    assert overlay.progressBar().maximum() == 0
 
     overlay.set_range(3, 9)
     overlay.set_value(7)
     overlay.set_busy(False)
 
     assert overlay.is_busy() is False
-    assert overlay.progress_bar.minimum() == 3
-    assert overlay.progress_bar.maximum() == 9
-    assert overlay.progress_bar.value() == 7
+    assert overlay.progressBar().minimum() == 3
+    assert overlay.progressBar().maximum() == 9
+    assert overlay.progressBar().value() == 7
 
 
 def test_floating_progress_reset_restores_minimum(qtbot) -> None:
@@ -106,7 +106,7 @@ def test_floating_progress_reset_restores_minimum(qtbot) -> None:
 
     assert overlay.is_busy() is False
     assert overlay.value() == 10
-    assert overlay.progress_bar.value() == 10
+    assert overlay.progressBar().value() == 10
 
 
 def test_floating_progress_hides_and_shows_with_anchor(qtbot) -> None:

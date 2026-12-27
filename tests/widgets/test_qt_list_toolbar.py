@@ -32,7 +32,7 @@ class Row(QtListItem):
         super().__init__(parent)
         self.item = item
         self.checkbox = hp.make_checkbox(self, "", expand=False, func=self.set_state)
-        self.name_label = hp.make_label(self, self.item_model.name)
+        self.name_label = hp.make_label(self, self.itemModel().name)
         hp.make_h_layout(self.checkbox, self.name_label, parent=self)
 
 
@@ -88,15 +88,15 @@ def toolbar(rows, qtbot):
 
 
 def names(rows):
-    return [widget.item_model.name for widget in rows.all_widget_iter()]
+    return [widget.itemModel().name for widget in rows.all_widget_iter()]
 
 
 def shown(rows):
-    return {widget.item_model.name for widget in rows.widget_iter()}
+    return {widget.itemModel().name for widget in rows.widget_iter()}
 
 
 def row(rows, name):
-    return next(widget for widget in rows.all_widget_iter() if widget.item_model.name == name)
+    return next(widget for widget in rows.all_widget_iter() if widget.itemModel().name == name)
 
 
 def record(signal):
@@ -139,7 +139,7 @@ def test_added_row_is_followed(toolbar, rows, qtbot):
 def test_remove_and_clear(toolbar, rows, qtbot):
     toolbar.set_all_checked(True)
     seen = record(toolbar.evt_selection_changed)
-    rows.remove_by_item_model(row(rows, "alpha").item_model)
+    rows.remove_by_item_model(row(rows, "alpha").itemModel())
     qtbot.waitUntil(lambda: toolbar.count_label.text() == "3 of 3 selected")
     assert toolbar.check_all.checkState() == Checked
     rows.reset_data()
@@ -338,7 +338,7 @@ def test_sort(toolbar, rows, qtbot):
     toolbar.set_sort_options({"Name": lambda m: m.name, "Size": lambda m: m.size})
     assert not toolbar.sort_btn.isHidden()
     row(rows, "gamma").set_state(True)
-    widgets = {widget.item_model.name: widget for widget in rows.all_widget_iter()}
+    widgets = {widget.itemModel().name: widget for widget in rows.all_widget_iter()}
 
     toolbar.sort_by("Name")
     assert names(rows) == ["alpha", "alto", "beta", "gamma"]
@@ -349,7 +349,7 @@ def test_sort(toolbar, rows, qtbot):
 
     # the row widgets survive, also after the event loop has run
     qtbot.wait(20)
-    assert {widget.item_model.name: widget for widget in rows.all_widget_iter()} == widgets
+    assert {widget.itemModel().name: widget for widget in rows.all_widget_iter()} == widgets
 
     # new rows are sorted in; rows without a key come last in both directions
     rows.append_item(Model("mid", 4))

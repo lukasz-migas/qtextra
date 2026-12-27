@@ -21,6 +21,7 @@ from qtpy.QtWidgets import (
 )
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config import THEMES
 from qtextra.widgets.qt_dialog import QtDialog
 
@@ -165,7 +166,7 @@ class QtSettingsPage(QWidget):
         return count
 
 
-class QtSettingsDialog(QtDialog):
+class QtSettingsDialog(QtDialog, QtNamesMixin):
     """Settings dialog with a search box, an icon sidebar and one page per category.
 
     Subclasses implement `make_pages`, calling `add_page` and filling each returned `QtSettingsPage`.
@@ -263,10 +264,11 @@ class QtSettingsDialog(QtDialog):
         self._icons.append(icon)
         return page
 
-    @property
-    def pages(self) -> list[QtSettingsPage]:
+    def pageList(self) -> list[QtSettingsPage]:
         """Pages in sidebar order."""
         return list(self._pages)
+
+    pages = renamed_property(pageList)
 
     def set_index(self, index: int) -> None:
         """Show the page at `index`."""

@@ -276,7 +276,7 @@ class QtPresetBar(QWidget):
         if mode == self._mode:
             return
         self._mode = mode
-        self.mode_toggle.value = _MODES[mode]
+        self.mode_toggle.setValue(_MODES[mode])
         self.evt_mode_changed.emit(mode)
 
     def bind(self, widgets: Mapping[str, QWidget]) -> None:
@@ -422,7 +422,7 @@ class QtPresetBar(QWidget):
         return "<br>".join(lines)
 
     def _on_mode_clicked(self) -> None:
-        self.set_mode("advanced" if self.mode_toggle.value == _MODES["advanced"] else "basic")
+        self.set_mode("advanced" if self.mode_toggle.currentValue() == _MODES["advanced"] else "basic")
 
     def _on_activated(self, index: int) -> None:
         key = self.preset_combo.itemData(index, _KEY_ROLE)

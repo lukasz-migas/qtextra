@@ -39,7 +39,7 @@ def test_qt_multi_theme_button_auto_connect_updates_global_theme(qtbot, restore_
     widget.set_state("dracula")
 
     assert THEMES.theme == "dracula"
-    assert widget.state == "dracula"
+    assert widget.currentState() == "dracula"
 
 
 def test_qt_multi_theme_button_tracks_external_theme_changes(qtbot, restore_global_theme):
@@ -50,4 +50,4 @@ def test_qt_multi_theme_button_tracks_external_theme_changes(qtbot, restore_glob
 
     THEMES.theme = "monokai"
 
-    assert widget.state == "monokai"
+    assert widget.currentState() == "monokai"

@@ -65,6 +65,14 @@ class QPixmapLabel(QLabel):
             self.setContentsMargins(0, m, 0, m)
 
 
+class _CallableScene(QGraphicsScene):
+    """Scene that keeps both `viewer.scene` and Qt's `viewer.scene()` working."""
+
+    def __call__(self) -> QGraphicsScene:
+        """Return the scene itself."""
+        return self
+
+
 class ImageViewer(QGraphicsView):
     """Simple image viewer widget."""
 
@@ -72,7 +80,7 @@ class ImageViewer(QGraphicsView):
         super().__init__(parent)
 
         # Set up the scene
-        self.scene = QGraphicsScene(self)
+        self.scene = _CallableScene(self)
         self.setScene(self.scene)
 
         # Add a pixmap item
@@ -171,24 +179,22 @@ class PixmapLabel(QLabel):
         self._path = str(path)
         self.set_pixmap(QPixmap(str(path)))
 
-    def set_pixmap(self, pm: QPixmap) -> None:
-        """Set Pixmap."""
-        self._pixmap = pm
-        self.setPixmap(pm)
-
     def setPixmap(self, pm: QPixmap) -> None:
-        """Set Pixmap."""
+        """Set the pixmap, scaled to the size of the label."""
+        self._pixmap = pm
         super().setPixmap(self._resize_pixmap())
+
+    set_pixmap = setPixmap
 
     def resizeEvent(self, a0: QResizeEvent) -> None:
         """Resize event."""
         pixmap = self._resize_pixmap()
         if pixmap:
-            self.setPixmap(pixmap)
+            super().setPixmap(pixmap)
         super().resizeEvent(a0)
 
     def _resize_pixmap(self):
-        if self._pixmap is None or self.pixmap() is None:
+        if self._pixmap is None:
             return None
 
         width = self.width()

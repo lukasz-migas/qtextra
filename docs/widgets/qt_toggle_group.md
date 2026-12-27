@@ -13,7 +13,7 @@ Source: `examples/qt_toggle_group.py`
 {{ include_example('qt_toggle_group.py') }}
 ## Notes
 
-- Read the current selection from `value` and the current position from `index`.
+- Read the current selection with `currentValue()` and the current position with `currentIndex()`.
 - Use `from_schema` when a JSON-style schema already describes the options.
 
 ## API

@@ -9,6 +9,7 @@ from qtpy.QtGui import QKeyEvent
 from qtpy.QtWidgets import QLineEdit, QSizePolicy, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin
 from qtextra.widgets.qt_button_tag import QtTagButton
 from qtextra.widgets.qt_layout_scroll import QtScrollableHLayoutWidget
 
@@ -26,7 +27,7 @@ class _QtTagEditorLineEdit(QLineEdit):
         super().keyPressEvent(event)
 
 
-class QtTagEditor(QWidget):
+class QtTagEditor(QWidget, QtNamesMixin):
     """Editor for managing a collection of short text tags."""
 
     evt_tags_changed = Signal(list)
@@ -148,9 +149,9 @@ class QtTagEditor(QWidget):
             return False
 
         widget = self._tag_widgets.pop(key)
-        self._tags.remove(widget.text)
+        self._tags.remove(widget.tagText())
         self._remove_widget(widget)
-        self.evt_tag_removed.emit(widget.text)
+        self.evt_tag_removed.emit(widget.tagText())
         self._emit_tags_changed()
         return True
 

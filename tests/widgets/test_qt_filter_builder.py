@@ -184,7 +184,7 @@ def test_add_group_uses_the_other_mode(builder: QtFilterBuilder) -> None:
 def test_match_any(qtbot: QtBot, builder: QtFilterBuilder, emitted: list[FilterGroup]) -> None:
     _show(builder, FilterRule("mz", "<", 750), FilterRule("mz", ">", 800))
     emitted.clear()
-    all_button, any_button = builder._root.mode_toggle.buttons
+    all_button, any_button = builder._root.mode_toggle.buttonList()
     qtbot.mouseClick(all_button, Qt.MouseButton.LeftButton)
     assert emitted == []
     qtbot.mouseClick(any_button, Qt.MouseButton.LeftButton)
@@ -194,7 +194,7 @@ def test_match_any(qtbot: QtBot, builder: QtFilterBuilder, emitted: list[FilterG
 
 def test_match_any_again_after_reset(qtbot: QtBot, builder: QtFilterBuilder) -> None:
     rules = FilterRule("mz", "<", 750), FilterRule("mz", ">", 800)
-    any_button = builder._root.mode_toggle.buttons[1]
+    any_button = builder._root.mode_toggle.buttonList()[1]
     for _ in range(2):
         builder.clear()
         _show(builder, *rules)
@@ -329,7 +329,7 @@ def test_filters_a_table_and_follows_its_data(qtbot: QtBot, df: pd.DataFrame, bu
     assert table.visible_rows() == [0, 2]
     assert builder.count_label.text() == "2 of 3 rows match"
 
-    model = table.proxy_model
+    model = table.proxyModel()
     assert model.setData(model.index(0, 0), 5, Qt.ItemDataRole.EditRole)
     qtbot.waitUntil(lambda: table.visible_rows() == [2])
     assert builder.count_label.text() == "1 of 3 rows match"

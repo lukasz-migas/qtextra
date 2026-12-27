@@ -30,7 +30,7 @@ def dialog(qtbot) -> _Dialog:
 
 
 def test_pages_and_title(dialog: _Dialog) -> None:
-    assert [page.title for page in dialog.pages] == ["Appearance", "Experimental"]
+    assert [page.title for page in dialog.pageList()] == ["Appearance", "Experimental"]
     assert dialog.current_index() == 0
     assert dialog._title.text() == "Appearance"
 

@@ -6,6 +6,8 @@ from qtpy.QtCore import QEasingCurve, QPoint, QPropertyAnimation, Slot
 from qtpy.QtGui import QPainter
 from qtpy.QtWidgets import QGraphicsOpacityEffect, QSizePolicy, QWidget
 
+from qtextra._compat import QtNamesMixin, renamed_property
+
 INDICATOR_TYPES = {"success": "success", "warning": "warning", "active": "progress"}
 DEFAULT_START_OPACITY = 1.0
 DEFAULT_END_OPACITY = 0.2
@@ -13,7 +15,7 @@ DEFAULT_PULSE_RATE = 1000
 DEFAULT_N_LOOPS = 5
 
 
-class QtIndicator(QWidget):
+class QtIndicator(QWidget, QtNamesMixin):
     """Small indicator widget that flashes occasionally."""
 
     # states: success, warning, active, none
@@ -39,24 +41,26 @@ class QtIndicator(QWidget):
         self.setContentsMargins(2, 2, 2, 2)
         self.setSizePolicy(QSizePolicy.Policy.MinimumExpanding, QSizePolicy.Policy.MinimumExpanding)
 
-    @property
-    def state(self):
+    def currentState(self):
         """Get state."""
         return self.property("state")
 
-    @state.setter
-    def state(self, value: str):
+    def setState(self, value: str):
+        """Set state."""
         self.setProperty("state", value)
 
-    @property
-    def active(self):
+    state = renamed_property(currentState, setState)
+
+    def isActive(self):
         """Get active state."""
         return self.property("active")
 
-    @active.setter
-    def active(self, value: bool):
+    def setActive(self, value: bool):
+        """Set active."""
         self.setProperty("active", str(value))
         self.start_pulse() if value else self.stop_pulse()
+
+    active = renamed_property(isActive, setActive)
 
     @Slot(int)
     def _loop_update(self, loop: int | None = None):
@@ -120,19 +124,19 @@ if __name__ == "__main__":  # pragma: no cover
 
         btn2 = QtIndicator(parent=frame)
         btn2.setMaximumSize(16, 16)
-        btn2.state = "warning"
+        btn2.setState("warning")
         btn2.start_pulse()
         ha.addWidget(btn2)
 
         btn2 = QtIndicator(parent=frame)
         btn2.setMaximumSize(20, 20)
-        btn2.state = "success"
+        btn2.setState("success")
         btn2.start_pulse()
         ha.addWidget(btn2)
 
         btn2 = QtIndicator(parent=frame)
         btn2.setMaximumSize(80, 80)
-        btn2.state = "active"
+        btn2.setState("active")
         btn2.start_pulse()
         ha.addWidget(btn2)
 

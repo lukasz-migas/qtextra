@@ -440,14 +440,14 @@ class _GroupBox(QFrame):
     def group(self) -> FilterGroup:
         """Return the conditions as shown."""
         rules = [item.group() if isinstance(item, _GroupBox) else item.rule() for item in self.items]
-        return FilterGroup(ty.cast("FilterMode", self.mode_toggle.value), rules)
+        return FilterGroup(ty.cast("FilterMode", self.mode_toggle.currentValue()), rules)
 
     def set_group(self, group: FilterGroup) -> None:
         """Replace the conditions without emitting."""
         for item in self.items:
             self._discard(item)
         self.items = []
-        self.mode_toggle.value = group.mode
+        self.mode_toggle.setValue(group.mode)
         for rule in group.rules:
             self.insert(rule)
         self.refresh()
@@ -474,7 +474,7 @@ class _GroupBox(QFrame):
 
     def tab_widgets(self) -> list[QWidget]:
         """Return the widgets that take the focus, in reading order."""
-        header = [*self.mode_toggle.buttons, self.add_rule_btn, self.add_group_btn, self.remove_btn]
+        header = [*self.mode_toggle.buttonList(), self.add_rule_btn, self.add_group_btn, self.remove_btn]
         rows = [widget for item in self.items for widget in item.tab_widgets()]
         return [widget for widget in header if widget is not None] + rows
 
@@ -512,7 +512,7 @@ class _GroupBox(QFrame):
         self._add(self._info.default_rule())
 
     def _on_add_group(self, *_args: ty.Any) -> None:
-        mode: FilterMode = "any" if self.mode_toggle.value == "all" else "all"
+        mode: FilterMode = "any" if self.mode_toggle.currentValue() == "all" else "all"
         self._add(FilterGroup(mode, [self._info.default_rule()]))
 
     def _on_duplicate(self, item: _RuleRow) -> None:
@@ -623,10 +623,10 @@ class QtFilterBuilder(QWidget):
         if self._table is None:
             return
         self._release_cells()
-        proxy_model = self._table.proxy_model
+        proxy_model = self._table.proxyModel()
         self._cells = proxy_model.source_model
         self._cells.dataChanged.connect(self._on_cells_changed)
-        self._load(proxy_model.df)
+        self._load(proxy_model.dataFrame())
 
     def _on_cells_changed(self, *_args: ty.Any) -> None:
         self._info.forget_values()

@@ -63,7 +63,7 @@ controls = QWidget()
 controls_layout = QVBoxLayout(controls)
 
 toggle_btn = QPushButton("Toggle Toolbar Labels")
-toggle_btn.clicked.connect(lambda: setattr(toolbar, "label_hidden", not toolbar.label_hidden))
+toggle_btn.clicked.connect(lambda: toolbar.setLabelHidden(not toolbar.isLabelHidden()))
 controls_layout.addWidget(toggle_btn)
 
 info = QLabel(
@@ -71,7 +71,7 @@ info = QLabel(
 )
 info.setWordWrap(True)
 controls_layout.addWidget(info)
-controls_layout.addWidget(toolbar.stack_widget)
+controls_layout.addWidget(toolbar.stackWidget())
 
 window.setCentralWidget(controls)
 window.show()

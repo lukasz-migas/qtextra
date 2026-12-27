@@ -16,17 +16,17 @@ widget.setLayout(layout)
 active_btn = QtActiveProgressBarButton(widget, "Click me")
 active_btn.setRange(0, 100)
 active_btn.setValue(10)
-active_btn.active = True
+active_btn.setActive(True)
 layout.addWidget(active_btn)
 
 
 def activate():
-    active_btn.active = not active_btn.active
-    print(f"Active: {active_btn.active}")
+    active_btn.setActive(not active_btn.isActive())
+    print(f"Active: {active_btn.isActive()}")
 
 
 def cancel():
-    active_btn.active = False
+    active_btn.setActive(False)
     print("Cancelled")
 
 

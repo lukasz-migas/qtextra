@@ -104,14 +104,14 @@ reload_button = QPushButton("Reload 1500 Rows")
 
 def _update_labels() -> None:
     row = _current_row(table)
-    row_data = table.get_row_data(row) if table.n_rows else []
+    row_data = table.get_row_data(row) if table.rowCount() else []
     selected_name = row_data[1] if len(row_data) > 1 else "None"
     selected_icon = row_data[ICON_COLUMN] if len(row_data) > ICON_COLUMN else "-"
     selected_color = row_data[COLOR_COLUMN] if len(row_data) > COLOR_COLUMN else "-"
     visible_model = table.proxy_model() or table.model()
     visible_rows = visible_model.rowCount() if visible_model is not None else 0
     status.setText(
-        f"{table.n_rows} source rows loaded. Visible rows: {visible_rows}. "
+        f"{table.rowCount()} source rows loaded. Visible rows: {visible_rows}. "
         f"Checked: {len(table.get_all_checked())}. Unchecked: {len(table.get_all_unchecked())}."
     )
     selection_label.setText(

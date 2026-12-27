@@ -250,7 +250,7 @@ def get_parent(parent):
 class MacApplication(QApplication):
     """Subclass to be able to open external files with our Mac app."""
 
-    sig_open_external_file = Signal(str)
+    sig_open_external_file = Signal(str)  # no `evt_` prefix
 
     def __init__(self, *args):
         QApplication.__init__(self, *args)

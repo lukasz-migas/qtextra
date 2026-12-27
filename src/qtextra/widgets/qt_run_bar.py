@@ -396,8 +396,8 @@ class QtRunBar(QWidget):
         self.cancel_btn.setVisible(active)
         self.cancel_btn.setEnabled(self._state is RunState.RUNNING)
         self.run_btn.setEnabled(not active)
-        if self.run_btn.active != active:
-            self.run_btn.active = active
+        if self.run_btn.isActive() != active:
+            self.run_btn.setActive(active)
         if has_focus:
             targets = {RunState.RUNNING: self.cancel_btn, RunState.CANCELLING: self}
             targets.get(self._state, self.run_btn).setFocus()

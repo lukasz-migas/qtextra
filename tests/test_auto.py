@@ -86,7 +86,7 @@ def test_get_widget_for_schema_builds_toggle_group(qapp, qtbot):
     )
 
     assert isinstance(widget, QtToggleGroup)
-    assert widget.value == "Two"
+    assert widget.currentValue() == "Two"
     assert layout is None
 
 

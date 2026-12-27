@@ -55,7 +55,7 @@ btn_reset_60 = hp.make_btn(widget, "Reset (60 s)")
 btn_reset_60.clicked.connect(lambda: cd_30.reset(60))
 
 btn_toggle_label = hp.make_btn(widget, "Toggle label")
-btn_toggle_label.clicked.connect(lambda: setattr(cd_30, "label_visible", not cd_30.label_visible))
+btn_toggle_label.clicked.connect(lambda: cd_30.setLabelVisible(not cd_30.isLabelVisible()))
 
 for btn in (btn_start, btn_stop, btn_reset_30):
     btn_row_layout.addWidget(btn)

@@ -11,6 +11,7 @@ from koyo.system import IS_WIN
 from loguru import logger as logger_
 from qtpy.QtCore import QObject, QProcess, QTimer, Signal  # type: ignore[attr-defined]
 
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.queue.task import Task
 from qtextra.queue.utilities import _safe_call, decode, escape_ansi, iterable_callbacks
 from qtextra.typing import Callback, TaskState
@@ -47,7 +48,7 @@ class QueueTask:
         self.task = task
 
 
-class QProcessWrapper(QObject):
+class QProcessWrapper(QObject, QtNamesMixin):
     """Wrapper around QProcess that handles multiple tasks."""
 
     # signals
@@ -126,26 +127,28 @@ class QProcessWrapper(QObject):
                     self.task.append_output(escape_ansi(text))  # type: ignore[arg-type]
                     self.evt_progress.emit(self.task)  # type: ignore[unused-ignore]
 
-    @property
-    def master_started(self) -> bool:
+    def isMasterStarted(self) -> bool:
         """Return bool if a task had started."""
         return self._master_started
 
-    @master_started.setter
-    def master_started(self, value: bool) -> None:
+    def setMasterStarted(self, value: bool) -> None:
         """Set task had started."""
         self._master_started = value
         self._master_finished = not value
 
-    @property
-    def master_finished(self) -> bool:
+    master_started = renamed_property(isMasterStarted, setMasterStarted)
+
+    def isMasterFinished(self) -> bool:
         """Return bool if a task had started."""
         return self._master_finished
 
-    @property
-    def task_id(self) -> str:
+    master_finished = renamed_property(isMasterFinished)
+
+    def taskId(self) -> str:
         """Return task id."""
         return self.task.task_id
+
+    task_id = renamed_property(taskId)
 
     def is_running(self) -> bool:
         """Return whether the process is starting or running."""
@@ -162,7 +165,7 @@ class QProcessWrapper(QObject):
             return
         self.task.state = TaskState.RUNNING
         _safe_call(self.func_start, self.task, "task_started")
-        self.master_started = True
+        self.setMasterStarted(True)
         self.evt_started.emit(self.task)  # type: ignore[unused-ignore]
 
     def populate_command_queue(self) -> str | None:
@@ -211,7 +214,7 @@ class QProcessWrapper(QObject):
             # if there were no more  tasks, the `current_task_id` will be None
             if current_task_id is None:
                 self.logger.trace("There are no more tasks to execute. Finishing up...")
-                self.master_started = False
+                self.setMasterStarted(False)
                 self.task.state = TaskState.FINISHED
                 self.evt_next.emit(self.task)  # type: ignore[unused-ignore]
                 self.evt_finished.emit(self.task)  # type: ignore[unused-ignore]
@@ -270,7 +273,7 @@ class QProcessWrapper(QObject):
         if self._cancelled:
             self.task.state = TaskState.CANCELLED
             self.task.end_time = time_()
-            self.master_started = False
+            self.setMasterStarted(False)
             self._emit_cancel()
             return
         # handle non-zero exit code
@@ -281,7 +284,7 @@ class QProcessWrapper(QObject):
 
         # the task has finished
         task = self.task
-        if task and self.master_started:
+        if task and self.isMasterStarted():
             # check if there are any other tasks in the queue
             if self.command_queue.empty():
                 if task.state == TaskState.RUNNING:
@@ -294,7 +297,7 @@ class QProcessWrapper(QObject):
             self.on_setup_task()
 
         # all tasks have finished
-        if self.master_finished and task:
+        if self.isMasterFinished() and task:
             # update stats
             if task.state == TaskState.RUNNING:
                 task.state = TaskState.FINISHED
@@ -315,7 +318,7 @@ class QProcessWrapper(QObject):
             self.task.lock()  # lock task
         self.command_queue.clear()
         self.task.end_time = time_()
-        self.master_started = False
+        self.setMasterStarted(False)
         if self._cancelled:
             self.task.state = TaskState.CANCELLED
             self._emit_cancel()
@@ -325,16 +328,16 @@ class QProcessWrapper(QObject):
 
     def run(self) -> None:
         """Execute task."""
-        if self.master_started:
+        if self.isMasterStarted():
             self.logger.debug("Task has already started.")
             return
-        self.master_started = True
+        self.setMasterStarted(True)
         self.start()
 
     def start(self) -> None:
         """Start the process."""
         # if the task state has not been changed to started, let's don't do anything
-        if not self.master_started:
+        if not self.isMasterStarted():
             self.logger.debug("Task could not start as 'master_started' is not set.")
             return
         # this is the first process
@@ -382,7 +385,7 @@ class QProcessWrapper(QObject):
             self.process.terminate()
         else:
             self._emit_cancel()
-        self.master_started = False
+        self.setMasterStarted(False)
         self.logger.debug(f"Cancelling '{self.task.task_name}'")
 
     def _emit_cancel(self) -> None:

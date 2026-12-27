@@ -20,7 +20,7 @@ class TestQtColorSwatch:
     @pytest.mark.parametrize("color", ("#FF0000", (255, 0, 0, 255), (1, 0, 0), (1, 0, 0, 1)))
     def test_init(self, set_qt_swatch, color):
         widget = set_qt_swatch(color)
-        np.testing.assert_array_equal(widget.color, np.asarray((1.0, 0.0, 0.0, 1.0)))
+        np.testing.assert_array_equal(widget.currentColor(), np.asarray((1.0, 0.0, 0.0, 1.0)))
 
     def test_swatch_style_includes_border(self, set_qt_swatch):
         widget = set_qt_swatch("#ffffff")
@@ -44,4 +44,4 @@ class TestQtColorButton:
     @pytest.mark.parametrize("color", ("#FF0000",))
     def test_init(self, set_qt_button, color):
         widget = set_qt_button(color)
-        assert widget.color is not None
+        assert widget.currentColor() is not None

@@ -94,12 +94,12 @@ def test_qt_panel_toolbar_label_hidden_propagates_to_labelled_buttons(qtbot):
     icon_width = button.image_btn.sizeHint().width()
 
     assert isinstance(button, QtLabelledToolbarPushButton)
-    assert button.label_hidden is False
+    assert button.isLabelHidden() is False
     assert button.sizeHint().width() <= icon_width
 
-    toolbar.label_hidden = True
+    toolbar.setLabelHidden(True)
 
-    assert button.label_hidden is True
+    assert button.isLabelHidden() is True
 
 
 def test_qt_labelled_toolbar_push_button_preserves_explicit_multiline_labels(qtbot):
@@ -120,7 +120,7 @@ def test_qt_labelled_toolbar_push_button_can_disable_elision(qtbot):
     widget.set_qta_size_preset("large")
     widget.set_label("Very long label")
 
-    assert widget.elide is False
+    assert widget.isElideEnabled() is False
     assert "..." not in widget.label.text()
     assert widget.label.width() > widget.image_btn.sizeHint().width()
 
@@ -132,7 +132,7 @@ def test_qt_panel_toolbar_add_widget_passes_elide_flag(qtbot):
     button = toolbar.add_widget("gear", title="Very long label", elide=False)
 
     assert isinstance(button, QtLabelledToolbarPushButton)
-    assert button.elide is False
+    assert button.isElideEnabled() is False
     assert button.label.width() > button.image_btn.sizeHint().width()
 
 
@@ -169,7 +169,7 @@ def test_qt_panel_toolbar_disabling_active_button_switches_to_another_panel(qtbo
 
     toolbar.disable_widget(settings_button)
 
-    assert toolbar.stack_widget.currentWidget() is home_panel
+    assert toolbar.stackWidget().currentWidget() is home_panel
     assert settings_button.isChecked() is False
     assert home_button.isChecked() is True
 
@@ -270,14 +270,14 @@ def test_qt_panel_toolbar_keeps_active_overflowed_panel_selected(qtbot):
     toolbar.add_widget("bug", location="bottom")
     window.show()
     qtbot.mouseClick(buttons[-1].image_btn, Qt.MouseButton.LeftButton)
-    assert toolbar.stack_widget.currentWidget() is panels[-1]
+    assert toolbar.stackWidget().currentWidget() is panels[-1]
 
     window.resize(320, 180)
     panel = toolbar._widget
     qtbot.waitUntil(lambda: buttons[-1] in panel._overflow_hidden)
     panel._sync_overflow_menu()
 
-    assert toolbar.stack_widget.currentWidget() is panels[-1]
+    assert toolbar.stackWidget().currentWidget() is panels[-1]
     assert buttons[-1].isChecked()
     assert panel._overflow_menu_actions[buttons[-1]].isChecked()
 
@@ -302,7 +302,7 @@ def test_qt_panel_toolbar_overflow_menu_action_activates_panel(qtbot):
     qtbot.waitUntil(lambda: settings_button in panel._overflow_hidden)
     panel._overflow_menu_actions[settings_button].trigger()
 
-    assert toolbar.stack_widget.currentWidget() is settings_panel
+    assert toolbar.stackWidget().currentWidget() is settings_panel
     assert settings_button.isChecked()
 
 
@@ -327,14 +327,14 @@ def test_qt_panel_toolbar_auto_hide_can_be_disabled(qtbot):
     panel = toolbar._widget
     qtbot.wait(0)
 
-    assert toolbar.auto_hide is False
+    assert toolbar.autoHide() is False
     assert not panel._overflow_hidden
     assert not panel._overflow_action.isVisible()
 
-    toolbar.auto_hide = True
+    toolbar.setAutoHide(True)
     qtbot.waitUntil(lambda: bool(panel._overflow_hidden))
 
-    toolbar.auto_hide = False
+    toolbar.setAutoHide(False)
     assert not panel._overflow_hidden
     assert not panel._overflow_action.isVisible()
     assert all(panel._button_dict[button].isVisible() for button in top_buttons)
@@ -370,7 +370,7 @@ def test_qt_labelled_toolbar_push_button_label_click_activates_panel(qtbot):
     window.show()
 
     qtbot.mouseClick(settings_button.label, Qt.MouseButton.LeftButton)
-    assert toolbar.stack_widget.currentWidget() is settings_panel
+    assert toolbar.stackWidget().currentWidget() is settings_panel
     assert settings_button.isChecked()
     assert settings_button.property("active") is True
 
@@ -456,15 +456,15 @@ def test_qt_panel_toolbar_toggle_titles_action(qtbot):
     button = toolbar.add_widget("gear", title="Settings")
     window.show()
 
-    action = toolbar.toggle_titles_action
-    assert action in toolbar.context_menu.actions()
+    action = toolbar.toggleTitlesAction()
+    assert action in toolbar.contextMenu().actions()
     assert action.isCheckable() and not action.isChecked()
 
     action.trigger()
-    assert not toolbar.label_hidden
+    assert not toolbar.isLabelHidden()
     assert not button.label.isHidden()
 
-    toolbar.label_hidden = True
+    toolbar.setLabelHidden(True)
     assert not action.isChecked()
     assert button.label.isHidden()
 
@@ -479,7 +479,7 @@ def test_qt_panel_toolbar_right_click_shows_context_menu(qtbot):
     custom.connect_to_right_click(lambda *_: None)
     window.show()
     qtbot.waitExposed(window)
-    panel, menu = toolbar._widget, toolbar.context_menu
+    panel, menu = toolbar._widget, toolbar.contextMenu()
 
     # the label is part of the button tile too
     _context_menu_at(panel, button.label)
@@ -498,7 +498,7 @@ def test_qt_panel_toolbar_lazy_panel_activates_on_first_click(qtbot, title):
     qtbot.addWidget(window)
     toolbar = QtPanelToolbar(window, label_hidden=False)
     window.addToolBar(Qt.ToolBarArea.LeftToolBarArea, toolbar)
-    window.setCentralWidget(toolbar.stack_widget)
+    window.setCentralWidget(toolbar.stackWidget())
     panels: dict[str, QWidget] = {}
 
     def _lazy(name: str, *_) -> None:
@@ -516,8 +516,8 @@ def test_qt_panel_toolbar_lazy_panel_activates_on_first_click(qtbot, title):
     for name in ("home", "gear", "home"):
         button = buttons[name]
         qtbot.mouseClick(button.image_btn if title else button, Qt.MouseButton.LeftButton)
-        assert toolbar.stack_widget.currentWidget() is panels[name], name
-        assert toolbar.stack_widget.isVisible()
+        assert toolbar.stackWidget().currentWidget() is panels[name], name
+        assert toolbar.stackWidget().isVisible()
         assert button.isChecked()
         assert not buttons["gear" if name == "home" else "home"].isChecked()
 

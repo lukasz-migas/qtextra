@@ -283,7 +283,7 @@ class _ItemRow(QAbstractButton):
 
 
 class _MultiItemRow(QAbstractButton):
-    toggled_item = Signal(str, bool)
+    toggled_item = Signal(str, bool)  # no `evt_` prefix
 
     def __init__(self, label: str, parent=None):
         super().__init__(parent)

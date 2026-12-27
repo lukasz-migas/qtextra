@@ -7,6 +7,7 @@ from qtpy.QtCore import Qt, Signal
 from qtpy.QtWidgets import QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.widgets.qt_dialog import QtDialog
 
 
@@ -34,7 +35,7 @@ class UpdateInfo(BaseModel):
     message: str | None = None
 
 
-class QtUpdateAvailableDialog(QtDialog):
+class QtUpdateAvailableDialog(QtDialog, QtNamesMixin):
     """Dialog informing the user that a newer version of the application is available."""
 
     evt_update_requested = Signal()
@@ -138,10 +139,11 @@ class QtUpdateAvailableDialog(QtDialog):
             self.evt_dismissed.emit()
         super().reject()
 
-    @property
-    def result_action(self) -> str:
+    def resultAction(self) -> str:
         """Return one of: ``update``, ``later``, ``whats_new``, ``dismissed``."""
         return self._result_action
+
+    result_action = renamed_property(resultAction)
 
 
 # For backwards compatibility

@@ -264,7 +264,7 @@ class QtToleranceEdit(QWidget):
                 self._spin.setSingleStep(0.5)
             self._spin.setSuffix(f" {unit}" if len(self._units) == 1 else "")
             self._spin.setValue(value)
-        self._toggle.value = unit
+        self._toggle.setValue(unit)
         self._update_hint()
 
     def _update_hint(self) -> None:
@@ -297,7 +297,7 @@ class QtToleranceEdit(QWidget):
         self._emit()
 
     def _on_unit_clicked(self) -> None:
-        unit = ty.cast(ToleranceUnit, self._toggle.value)
+        unit = ty.cast(ToleranceUnit, self._toggle.currentValue())
         # a click does not always take the focus, so a typed number may not have been accepted yet
         self._spin.accept_typed()
         self.set_unit(unit)

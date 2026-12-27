@@ -67,7 +67,7 @@ class QValuedLineEdit(QtW.QLineEdit):
     """Base line edit that emits validated values and supports stepping."""
 
     _validator_class: type[QIntOrNoneValidator | QDoubleOrNoneValidator]
-    valueChanged = QtCore.Signal(str)
+    valueChanged = QtCore.Signal(str)  # no `evt_` prefix
 
     def __init__(self, *args, **kwargs):
         """Initialize the line edit with its validator and value-change wiring."""

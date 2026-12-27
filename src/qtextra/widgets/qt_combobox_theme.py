@@ -7,6 +7,7 @@ from qtpy.QtGui import QPainter, QPaintEvent
 from qtpy.QtWidgets import QComboBox, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config import THEMES
 from qtextra.widgets._qt_combobox import _draw_chevron
 from qtextra.widgets.qt_theme_swatch_card import SWATCH_CARD_SIZES, paint_theme_swatch, theme_swatch_colors, theme_title
@@ -39,7 +40,7 @@ class _ThemePillDelegate(QStyledItemDelegate):
         return QSize(SWATCH_CARD_SIZES["pill"][0], PILL_HEIGHT + 4)
 
 
-class QtThemeComboBox(QComboBox):
+class QtThemeComboBox(QComboBox, QtNamesMixin):
     """Combobox showing every available theme as a color pill.
 
     The list follows `THEMES` - newly added themes appear and the current item tracks the active theme.
@@ -65,10 +66,11 @@ class QtThemeComboBox(QComboBox):
         THEMES.evt_theme_added.connect(self.populate)
         THEMES.evt_theme_changed.connect(self._sync_from_themes)
 
-    @property
-    def theme_name(self) -> str:
+    def themeName(self) -> str:
         """Name of the theme currently shown."""
         return self.currentData(Qt.ItemDataRole.UserRole) or ""
+
+    theme_name = renamed_property(themeName)
 
     def set_theme_name(self, theme_name: str) -> None:
         """Show theme without emitting any signals."""
@@ -90,7 +92,7 @@ class QtThemeComboBox(QComboBox):
         self.set_theme_name(THEMES.theme)
 
     def _on_index_changed(self, _index: int) -> None:
-        theme_name = self.theme_name
+        theme_name = self.themeName()
         if not theme_name:
             return
         self.evt_theme_selected.emit(theme_name)
@@ -107,7 +109,7 @@ class QtThemeComboBox(QComboBox):
 
     def paintEvent(self, event: QPaintEvent) -> None:
         """Paint the current theme as a pill followed by a chevron."""
-        theme_name = self.theme_name
+        theme_name = self.themeName()
         if theme_name not in THEMES.themes:
             super().paintEvent(event)
             return

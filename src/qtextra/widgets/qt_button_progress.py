@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from qtpy.QtWidgets import QHBoxLayout, QProgressBar, QVBoxLayout, QWidget
 
+from qtextra._compat import QtNamesMixin, renamed_property
 
-class QtActiveProgressBarButton(QWidget):
+
+class QtActiveProgressBarButton(QWidget, QtNamesMixin):
     """Button with progress bar in a layout."""
 
     def __init__(self, parent: QWidget | None, text: str = "", which: str = "infinity"):
@@ -40,30 +42,32 @@ class QtActiveProgressBarButton(QWidget):
         layout.addLayout(button_layout)
         layout.addWidget(self.progress_bar)
         # layout.addStretch(True)
-        self.active = False
+        self.setActive(False)
 
-    @property
-    def active(self) -> bool:
+    def isActive(self) -> bool:
         """Update the state of the loading label."""
-        return self.active_btn.active
+        return self.active_btn.isActive()
 
-    @active.setter
-    def active(self, value: bool) -> None:
-        self.active_btn.active = value
+    def setActive(self, value: bool) -> None:
+        """Set active."""
+        self.active_btn.setActive(value)
         self.cancel_btn.setVisible(value)
         self.progress_bar.setValue(0)
         self.progress_bar.setRange(0, 0)
         self.progress_bar.setVisible(value)
 
-    @property
-    def step(self) -> int:
+    active = renamed_property(isActive, setActive)
+
+    def value(self) -> int:
         """Set a current step."""
         return self.progress_bar.value()
 
-    @step.setter
-    def step(self, value: int) -> None:
+    def _setValue(self, value: int) -> None:
+        """Set value."""
         self.progress_bar.setValue(value)
         self.progress_bar.setToolTip(f"Step {value} of {self.progress_bar.maximum()}")
+
+    step = renamed_property(value, _setValue, set_use="setValue(...)")
 
     def setMaximum(self, max_val: int) -> None:
         """Set maximum."""
@@ -92,12 +96,12 @@ if __name__ == "__main__":  # pragma: no cover
     from qtextra.utils.dev import qframe
 
     def _test1():
-        btn1.setValue(btn1.step + 1)
-        btn1.active = not btn1.active
+        btn1.setValue(btn1.value() + 1)
+        btn1.setActive(not btn1.isActive())
 
     def _test2():
-        btn2.setValue(btn2.step + 1)
-        btn2.active = not btn2.active
+        btn2.setValue(btn2.value() + 1)
+        btn2.setActive(not btn2.isActive())
 
     app, frame, ha = qframe(False)
     frame.setMinimumSize(600, 600)

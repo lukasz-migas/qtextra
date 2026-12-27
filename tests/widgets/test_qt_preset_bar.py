@@ -163,7 +163,7 @@ def test_mode(qtbot):
     qtbot.addWidget(bar)
     events = _record(bar)
     assert not bar.mode_toggle.isHidden()
-    basic, advanced = bar.mode_toggle.buttons
+    basic, advanced = bar.mode_toggle.buttonList()
     advanced.click()
     advanced.click()
     assert bar.mode == "advanced"
@@ -314,7 +314,7 @@ def test_bind_ordinary_widgets(qtbot):
         lambda: widgets["iterations"].setValue(6),
         lambda: widgets["smooth"].setChecked(False),
         lambda: widgets["suffix"].setText("_b"),
-        lambda: widgets["scale"].buttons[0].click(),
+        lambda: widgets["scale"].buttonList()[0].click(),
     )
     for change in changes:
         change()

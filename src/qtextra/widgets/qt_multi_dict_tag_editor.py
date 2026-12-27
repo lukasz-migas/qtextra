@@ -17,6 +17,7 @@ from qtpy.QtWidgets import (
 )
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin
 from qtextra.widgets.qt_combobox_multi import QtMultiSelectComboBox
 from qtextra.widgets.qt_dict_tag_editor import DictTagValue
 
@@ -25,7 +26,7 @@ VALUE_ROLE = Qt.ItemDataRole.UserRole + 2
 PRESENT_ROLE = Qt.ItemDataRole.UserRole + 3
 
 
-class QtMultiDictTagEditor(QWidget):
+class QtMultiDictTagEditor(QWidget, QtNamesMixin):
     """Editor for managing multiple dictionaries side by side."""
 
     evt_items_changed = Signal(dict)
@@ -155,12 +156,12 @@ class QtMultiDictTagEditor(QWidget):
 
     def current_value_type(self) -> str:
         """Return the currently selected value type."""
-        value = self.type_toggle.value
+        value = self.type_toggle.currentValue()
         return "str" if not isinstance(value, str) else value
 
     def set_current_value_type(self, value_type: str) -> None:
         """Set the current value type and refresh validation."""
-        self.type_toggle.value = value_type
+        self.type_toggle.setValue(value_type)
         self._on_type_changed(value_type)
 
     def set_samples(self, samples: list[str]) -> None:

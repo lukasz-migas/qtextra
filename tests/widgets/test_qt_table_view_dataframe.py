@@ -19,7 +19,9 @@ def test_dataframe_headers_ignore_style_layout_margins(qtbot: QtBot, monkeypatch
     from qtextra.widgets.qt_table_view_dataframe import CornerView
 
     class FrameMarginStyle(QProxyStyle):
-        def subElementRect(self, element: QStyle.SubElement, option: QStyleOption, widget: QWidget | None = None) -> QRect:
+        def subElementRect(
+            self, element: QStyle.SubElement, option: QStyleOption, widget: QWidget | None = None
+        ) -> QRect:
             rect = super().subElementRect(element, option, widget)
             if element == QStyle.SubElement.SE_FrameLayoutItem:
                 return rect.adjusted(-1, -1, 1, 1)
@@ -219,7 +221,7 @@ def test_qt_dataframe_widget_accepts_polars_dataframe(qtbot):
     assert widget.dataView.model().rowCount() == 2
     assert widget.dataView.model().columnCount() == 2
     assert widget.dataView.model().data(widget.dataView.model().index(0, 1)) == "x"
-    pdt.assert_frame_equal(widget.dataView.model().df, expected)
+    pdt.assert_frame_equal(widget.dataView.model().dataFrame(), expected)
 
 
 def test_qt_dataframe_widget_realigns_when_switching_single_to_multi_index(qtbot):
@@ -341,7 +343,7 @@ def test_qt_dataframe_widget_filters_strings_with_current_values(qtbot):
     qtbot.wait(10)
 
     widget.set_value_filter(1, {"paris"}, include_blanks=False)
-    assert widget.proxy_model.distinct_values_for_column(0) == ["blue", "red"]
+    assert widget.proxyModel().distinct_values_for_column(0) == ["blue", "red"]
 
     widget.set_value_filter(0, {"red"}, include_blanks=False)
     assert widget.dataView.model().rowCount() == 1
@@ -369,8 +371,8 @@ def test_qt_dataframe_widget_can_clear_all_filters(qtbot):
     widget.clear_filters()
 
     assert widget.dataView.model().rowCount() == 4
-    assert not widget.proxy_model.is_column_filtered(0)
-    assert not widget.proxy_model.is_column_filtered(1)
+    assert not widget.proxyModel().is_column_filtered(0)
+    assert not widget.proxyModel().is_column_filtered(1)
 
 
 def test_qt_dataframe_widget_clears_requested_filter_column(qtbot):
@@ -392,8 +394,8 @@ def test_qt_dataframe_widget_clears_requested_filter_column(qtbot):
 
     widget.clear_filter(0)
 
-    assert not widget.proxy_model.is_column_filtered(0)
-    assert widget.proxy_model.is_column_filtered(1)
+    assert not widget.proxyModel().is_column_filtered(0)
+    assert widget.proxyModel().is_column_filtered(1)
     assert widget.visible_rows() == [1, 2]
 
 
@@ -527,7 +529,7 @@ def test_qt_dataframe_widget_resets_proxy_state_on_set_data(qtbot):
     widget.set_data(pd.DataFrame({"left": [1, 2], "right": [3, 4]}))
     qtbot.wait(10)
 
-    assert widget.proxy_model.sort_column is None
+    assert widget.proxyModel().sortColumn() is None
     assert widget.dataView.model().rowCount() == 2
     assert widget.visible_columns() == [0, 1]
     assert widget.dataView.x() == widget.indexHeader.x() + widget.indexHeader.width()
@@ -579,7 +581,7 @@ def test_column_visibility_dialog_lists_columns_in_bounded_view(qtbot):
     widget = QtDataFrameWidget(None, df)
     qtbot.addWidget(widget)
 
-    dialog = ColumnVisibilityDialog(widget, widget.proxy_model)
+    dialog = ColumnVisibilityDialog(widget, widget.proxyModel())
     qtbot.addWidget(dialog)
     dialog.show()
     qtbot.wait(10)
@@ -595,7 +597,7 @@ def test_column_visibility_dialog_supports_checking_and_filtering(qtbot):
     qtbot.addWidget(widget)
     widget.set_column_visible(1, False)
 
-    dialog = ColumnVisibilityDialog(widget, widget.proxy_model)
+    dialog = ColumnVisibilityDialog(widget, widget.proxyModel())
     qtbot.addWidget(dialog)
     dialog.show()
     qtbot.wait(10)
@@ -631,7 +633,7 @@ def test_row_visibility_dialog_supports_checking_and_filtering(qtbot):
     qtbot.addWidget(widget)
     widget.set_row_visible(1, False)
 
-    dialog = RowVisibilityDialog(widget, widget.proxy_model)
+    dialog = RowVisibilityDialog(widget, widget.proxyModel())
     qtbot.addWidget(dialog)
     dialog.show()
     qtbot.wait(10)
@@ -715,7 +717,7 @@ def test_qt_dataframe_widget_drag_select_on_header_does_not_sort(qtbot):
     qtbot.mouseMove(widget.columnHeader.viewport(), pos=end_pos)
     qtbot.mouseRelease(widget.columnHeader.viewport(), Qt.MouseButton.LeftButton, pos=end_pos)
 
-    assert widget.proxy_model.sort_column is None
+    assert widget.proxyModel().sortColumn() is None
     assert widget.dataView.model().data(widget.dataView.model().index(0, 0)) == "2"
 
 
@@ -731,3 +733,11 @@ def test_qt_dataframe_widget_single_level_headers_do_not_create_single_cell_span
     assert widget.columnHeader.columnSpan(0, 1) == 1
     assert widget.indexHeader.rowSpan(0, 0) == 1
     assert widget.indexHeader.rowSpan(1, 0) == 1
+
+
+def test_dataframe_views_keep_qt_parent_method(qtbot: QtBot) -> None:
+    """`parent()` used to raise because the attribute with that name replaced the Qt method."""
+    widget = QtDataFrameWidget(None, pd.DataFrame({"a": [1, 2]}))
+    qtbot.addWidget(widget)
+    for view in (widget.dataView, widget.cornerView, widget.columnHeader, widget.indexHeader):
+        assert view.parent() is view.parentWidget()

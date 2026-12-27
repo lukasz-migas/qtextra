@@ -51,7 +51,7 @@ def _set_countdown_status(label: QLabel, remaining_seconds: float) -> None:
 def _reset_countdown(countdown: QtCountdownWidget, status_label: QLabel, duration_seconds: float) -> None:
     """Reset the showcase countdown and refresh its status text."""
     countdown.reset(duration_seconds)
-    _set_countdown_status(status_label, countdown.remaining_seconds)
+    _set_countdown_status(status_label, countdown.remainingSeconds())
 
 
 def _make_overview_panel() -> QWidget:
@@ -111,7 +111,7 @@ def _make_overview_panel() -> QWidget:
     status_label.setObjectName("showcase_countdown_status")
     status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
     layout.addWidget(status_label)
-    _set_countdown_status(status_label, countdown.remaining_seconds)
+    _set_countdown_status(status_label, countdown.remainingSeconds())
 
     controls = QWidget(panel)
     controls_layout = QHBoxLayout(controls)
@@ -135,7 +135,7 @@ def _make_overview_panel() -> QWidget:
 
     btn_toggle_label = QPushButton("Toggle label", controls)
     btn_toggle_label.setObjectName("showcase_countdown_toggle_label")
-    btn_toggle_label.clicked.connect(lambda: setattr(countdown, "label_visible", not countdown.label_visible))
+    btn_toggle_label.clicked.connect(lambda: countdown.setLabelVisible(not countdown.isLabelVisible()))
     controls_layout.addWidget(btn_toggle_label)
     controls_layout.addStretch(1)
     layout.addWidget(controls)
@@ -442,8 +442,8 @@ def build_showcase() -> QMainWindow:
     toggle_labels_btn.setObjectName("showcase_toggle_toolbar_labels")
 
     def _toggle_toolbar_labels() -> None:
-        toolbar.label_hidden = not toolbar.label_hidden
-        toggle_labels_btn.setText("Show toolbar labels" if toolbar.label_hidden else "Hide toolbar labels")
+        toolbar.setLabelHidden(not toolbar.isLabelHidden())
+        toggle_labels_btn.setText("Show toolbar labels" if toolbar.isLabelHidden() else "Hide toolbar labels")
 
     toggle_labels_btn.clicked.connect(_toggle_toolbar_labels)
     header_layout.addWidget(toggle_labels_btn)
@@ -455,7 +455,7 @@ def build_showcase() -> QMainWindow:
     intro.setWordWrap(True)
     layout.addWidget(intro)
 
-    layout.addWidget(toolbar.stack_widget, stretch=1)
+    layout.addWidget(toolbar.stackWidget(), stretch=1)
     window.setCentralWidget(central_widget)
 
     capture_buttons = [

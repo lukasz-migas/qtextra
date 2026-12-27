@@ -25,7 +25,7 @@ def make_edit(qtbot):
 
 
 def _click_unit(qtbot, widget: QtToleranceEdit, unit: str) -> None:
-    button = next(button for button in widget._toggle.buttons if button.text() == unit)
+    button = next(button for button in widget._toggle.buttonList() if button.text() == unit)
     qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
 
 
@@ -162,7 +162,7 @@ def test_set_value_emits_once(make_edit):
     widget.set_value(0.02, "Da")
     widget.set_value(0.02, "Da")
     assert widget.changed == [(0.02, "Da")]
-    assert widget._toggle.value == "Da"
+    assert widget._toggle.currentValue() == "Da"
     assert widget._spin.value() == 0.02
 
 

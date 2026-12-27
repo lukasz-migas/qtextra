@@ -7,6 +7,7 @@ from qtpy.QtCore import QModelIndex, Qt, Signal
 from qtpy.QtGui import QStandardItemModel
 from qtpy.QtWidgets import QComboBox
 
+from qtextra._compat import QtNamesMixin
 from qtextra.helpers import call_later, qt_signals_blocked
 
 
@@ -25,7 +26,7 @@ class CheckableAbstractModel(QStandardItemModel):
         return super().setData(index, value, role)
 
 
-class QtCheckableComboBox(QComboBox):
+class QtCheckableComboBox(QComboBox, QtNamesMixin):
     """Checkable combobox."""
 
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
