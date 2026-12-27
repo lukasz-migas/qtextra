@@ -1,6 +1,6 @@
 # QtToleranceEdit
 
-Edit a mass tolerance as a number with a ppm/Da switch, and see what it means in the other unit.
+Edit a tolerance as a number with a switch between relative and absolute units, and see what it means in the other unit.
 
 ## Screenshot
 
@@ -11,24 +11,28 @@ Edit a mass tolerance as a number with a ppm/Da switch, and see what it means in
 ```python
 from qtextra.widgets.qt_tolerance_edit import QtToleranceEdit
 
-edit = QtToleranceEdit(parent, value=5, unit="ppm", reference=800)
+edit = QtToleranceEdit(parent, value=2, units=("%", "mm"), reference=80, quantity="length")
 edit.evt_value_changed.connect(lambda value, unit: print(value, unit))
 
-low, high = edit.mzWindow(760.5851)  # one ion
-lows, highs = edit.mzWindow(mz_array)  # or many
-half_da = edit.asDa(760.5851)  # the same number whichever unit is shown
+low, high = edit.limits(25)  # one value
+lows, highs = edit.limits(lengths)  # or many
+half_mm = edit.valueIn("mm", 25)  # the same number whichever unit is shown
 
-edit.setReference((100, 2000))  # compare the units over a mass range
+edit.setReference((10, 120))  # compare the units over a range
 ```
 
-The conversions are also available without the widget:
+`"%"` and `"ppm"` are relative to the value. Any other name is an absolute unit, the one the values themselves are in.
+Use `ToleranceUnit` for another scale, or to set the first number and the decimals of a unit:
 
 ```python
-from qtextra.widgets.qt_tolerance_edit import da_to_ppm, ppm_to_da, tolerance_window
+from qtextra.widgets.qt_tolerance_edit import ToleranceUnit
 
-ppm_to_da(5, 800)  # 0.004
-da_to_ppm(0.004, 800)  # 5.0
-tolerance_window(5, "ppm", 800)  # (799.996, 800.004)
+units = ("%", "mm", ToleranceUnit("um", factor=0.001, default=100, decimals=0))  # for values in mm
+
+# mass spectrometry
+QtToleranceEdit(
+    parent, units=("ppm", ToleranceUnit("Da", default=0.01, decimals=5)), reference=(100, 2000), quantity="m/z"
+)
 ```
 
 ## Example
@@ -39,18 +43,21 @@ Source: `examples/qt_tolerance_edit.py`
 
 ## Notes
 
-- The tolerance is a half-window: +/- 5 ppm covers 5 ppm below and 5 ppm above the m/z. The tooltip shows the resulting
-  limits.
-- Switching the unit converts the number at `reference`, so the physical window stays the same there. For a mass range
-  the conversion is done at its middle, and the windows at both ends change.
-- Without a reference nothing is converted: each unit keeps the number that was last used with it. The same happens with
-  `setUnit(unit, convert=False)`.
+- The tolerance is a half-width: +/- 5 % covers 5 % below and 5 % above the value. The tooltip shows the resulting
+  limits. For negative values a relative tolerance uses their size without the sign.
+- Switching between a relative and an absolute unit converts the number at the reference, so the limits stay the same
+  there. For a range the conversion is done at its middle, and the limits at both ends change.
+- Without a reference such a switch converts nothing: each unit keeps the number that was last used with it. The same
+  happens with `setUnit(unit, convert=False)`. Units of the same kind, e.g. mm and um, never need a reference.
+- The reference cannot be zero, and a range cannot contain it, because a relative tolerance has no size there.
 - The value is kept in full precision and rounded for display only. Switching back and forth returns the same number.
 - `evt_value_changed(value, unit)` is emitted once per change. A typed number counts when it is finished with Enter, Tab
   or a click elsewhere.
 - Values must be above zero. `setValue` raises `ValueError` otherwise.
-- Pass `units=("ppm",)` to offer one unit and hide the switch.
+- With one unit, which is the default, the switch is hidden.
 
 ## API
 
 {{ show_members('qtextra.widgets.qt_tolerance_edit.QtToleranceEdit') }}
+
+{{ show_members('qtextra.widgets.qt_tolerance_edit.ToleranceUnit') }}

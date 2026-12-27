@@ -77,4 +77,4 @@ Browse by capability below, then open the individual pages for screenshots, runn
 - [QtTagEditor](./qt_tag_editor.md): a lightweight tag entry widget for adding, removing, and deduplicating short labels.
 - [QtTagManager](./qt_button_tag.md): interactive tag chips with filtering and add/remove affordances.
 - [QtToggleGroup](./qt_toggle_group.md): compact grouped toggle buttons with exclusive and multi-select modes.
-- [QtToleranceEdit](./qt_tolerance_edit.md): edit a mass tolerance in ppm or Da.
+- [QtToleranceEdit](./qt_tolerance_edit.md): edit a tolerance in relative or absolute units, e.g. % or mm.

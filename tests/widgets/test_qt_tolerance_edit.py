@@ -6,15 +6,17 @@ import numpy as np
 import pytest
 from qtpy.QtCore import Qt
 
-from qtextra.widgets.qt_tolerance_edit import QtToleranceEdit, da_to_ppm, ppm_to_da, tolerance_window
+from qtextra.widgets.qt_tolerance_edit import QtToleranceEdit, ToleranceUnit
+
+DA = ToleranceUnit("Da", default=0.01, decimals=5)
 
 
 @pytest.fixture
 def make_edit(qtbot):
     """Return a factory of shown widgets that record their signals."""
 
-    def _make(**kwargs) -> QtToleranceEdit:
-        widget = QtToleranceEdit(None, **kwargs)
+    def _make(units=("ppm", DA), **kwargs) -> QtToleranceEdit:
+        widget = QtToleranceEdit(None, units=units, **kwargs)
         qtbot.addWidget(widget)
         widget.show()
         widget.changed = []
@@ -36,37 +38,72 @@ def _type(qtbot, widget: QtToleranceEdit, text: str) -> None:
 
 
 # Conversion ----------------------------------------------------------------------------------------------------------
-def test_conversion_functions():
-    assert ppm_to_da(5, 800) == pytest.approx(0.004)
-    assert da_to_ppm(0.004, 800) == pytest.approx(5)
-    assert tolerance_window(5, "ppm", 800) == pytest.approx((799.996, 800.004))
-    assert tolerance_window(0.01, "Da", 800) == pytest.approx((799.99, 800.01))
-    assert type(ppm_to_da(5, np.float32(800))) is float
-
-
-def test_conversion_functions_accept_arrays():
-    mzs = np.array([100, 1_000])
-    np.testing.assert_allclose(ppm_to_da(10, mzs), [0.001, 0.01])
-    np.testing.assert_allclose(da_to_ppm(0.001, [100, 1_000]), [10, 1])
-    low, high = tolerance_window(0.5, "Da", mzs)
-    np.testing.assert_allclose(low, [99.5, 999.5])
-    np.testing.assert_allclose(high, [100.5, 1_000.5])
-
-
 @pytest.mark.parametrize("unit", ["ppm", "Da"])
 def test_methods_agree_in_both_units(make_edit, unit):
     widget = make_edit(value=5, unit="ppm", reference=800)
     widget.setUnit(unit)
-    assert widget.asDa(800) == pytest.approx(0.004)
-    assert widget.asPpm(800) == pytest.approx(5)
-    assert widget.mzWindow(800) == pytest.approx((799.996, 800.004))
-    assert all(type(value) is float for value in (widget.asDa(800), widget.asPpm(800), *widget.mzWindow(800)))
-    mzs = np.array([800.0, 800.0])
-    for result in (widget.asDa(mzs), widget.asPpm(mzs), *widget.mzWindow(mzs)):
-        assert result.shape == (2,)
+    assert widget.valueIn("Da", 800) == pytest.approx(0.004)
+    assert widget.valueIn("ppm", 800) == pytest.approx(5)
+    assert widget.limits(800) == pytest.approx((799.996, 800.004))
+    numbers = (widget.valueIn("Da", 800), widget.valueIn("ppm", np.float32(800)), *widget.limits(np.float32(800)))
+    assert all(type(number) is float for number in numbers)
+    values = [400, 800]
+    np.testing.assert_allclose(widget.valueIn("Da", values), [0.002, 0.004] if unit == "ppm" else [0.004, 0.004])
+    np.testing.assert_allclose(widget.valueIn("ppm", values), [5, 5] if unit == "ppm" else [10, 5])
+    low, high = widget.limits(values)
+    np.testing.assert_allclose(high - low, 2 * widget.valueIn("Da", values))
+
+
+def test_value_in_unknown_unit(make_edit):
+    with pytest.raises(ValueError, match="Unit must be"):
+        make_edit().valueIn("mm", 800)
+
+
+def test_negative_values(make_edit):
+    widget = make_edit(units=("%", "mm"), value=10, reference=(-20, -10))
+    assert widget.limits(-50) == pytest.approx((-55, -45))
+    assert widget._hint.text() == "+/- 10 % = +/- 2 to 1 mm over -20 to -10"
+    widget.setUnit("mm")
+    assert widget.value() == pytest.approx(1.5)
+
+
+def test_relative_tolerance_at_zero(make_edit):
+    assert make_edit(units=("%",)).limits(0) == (0, 0)
 
 
 # Units ---------------------------------------------------------------------------------------------------------------
+def test_default_is_a_single_percentage(qtbot):
+    widget = QtToleranceEdit()
+    qtbot.addWidget(widget)
+    assert (widget.value(), widget.unit()) == (5, "%")
+    assert widget._spin.text() == "+/- 5.00 %"
+
+
+def test_units_of_one_kind_convert_without_reference(make_edit):
+    widget = make_edit(units=("mm", ToleranceUnit("um", factor=1e-3), "%"), value=0.2)
+    assert widget._hint.text() == "+/- 0.2 mm = +/- 200 um"
+    widget.setUnit("um")
+    assert widget.value() == pytest.approx(200)
+    assert widget.limits(10) == pytest.approx((9.8, 10.2))
+    widget.setUnit("%")
+    assert widget.value() == 5
+    widget.setUnit("mm")
+    assert widget.value() == 0.2
+
+
+def test_switching_between_three_units_does_not_drift(make_edit):
+    widget = make_edit(units=("mm", ToleranceUnit("um", factor=1e-3), "%"), value=0.123456789, reference=7.7)
+    for unit in ("um", "%", "mm", "%", "um", "mm") * 20:
+        widget.setUnit(unit)
+    assert widget.value() == 0.123456789
+    widget.setUnit("%")
+    widget.setValue(1)
+    widget.setUnit("um")
+    assert widget.value() == pytest.approx(77)
+    widget.setUnit("mm")
+    assert widget.value() == pytest.approx(0.077)
+
+
 def test_switching_unit_converts_at_reference(make_edit, qtbot):
     widget = make_edit(value=5, reference=800)
     _click_unit(qtbot, widget, "Da")
@@ -201,13 +238,13 @@ def test_unusual_values_are_shown_as_they_are(make_edit, value, shown):
     assert widget.value() == value
 
 
-@pytest.mark.parametrize("kwargs", [{"unit": "mDa"}, {"units": ()}, {"units": ("ppm", "mDa")}, {"value": 0}])
+@pytest.mark.parametrize("kwargs", [{"unit": "mm"}, {"units": ()}, {"units": ("mm", "mm")}, {"value": 0}])
 def test_invalid_arguments(qtbot, kwargs):
     with pytest.raises(ValueError):
         QtToleranceEdit(None, **kwargs)
 
 
-@pytest.mark.parametrize("reference", [0, -5, np.nan, (0, 100), (1, 2, 3)])
+@pytest.mark.parametrize("reference", [0, np.nan, (0, 100), (-1, 1), (1, 2, 3), ()])
 def test_invalid_reference(make_edit, reference):
     with pytest.raises(ValueError, match="reference"):
         make_edit().setReference(reference)
@@ -217,28 +254,32 @@ def test_invalid_reference(make_edit, reference):
 @pytest.mark.parametrize(
     ("kwargs", "text"),
     [
-        ({"reference": 800}, "+/- 5 ppm = +/- 0.0040 Da at m/z 800"),
-        ({"reference": (100, 2_000)}, "+/- 5 ppm = +/- 0.0005 to 0.0100 Da over m/z 100 to 2000"),
-        ({"reference": 800, "value": 0.01, "unit": "Da"}, "+/- 0.0100 Da = +/- 12.5 ppm at m/z 800"),
+        ({"reference": 800}, "+/- 5 ppm = +/- 0.004 Da at m/z 800"),
+        ({"reference": (100, 2_000)}, "+/- 5 ppm = +/- 0.0005 to 0.01 Da over m/z 100 to 2000"),
+        ({"reference": 800, "value": 0.01, "unit": "Da"}, "+/- 0.01 Da = +/- 12.5 ppm at m/z 800"),
         ({"reference": 100, "value": 0.1}, "+/- 0.1 ppm = +/- 0.00001 Da at m/z 100"),
+        ({"reference": 760.5851, "units": ("ppm",)}, "+/- 5 ppm = +/- 0.003803 at m/z 760.5851"),
+        ({"reference": 800, "units": ("Da",)}, "+/- 1 Da on each side of the m/z"),
         ({}, "+/- 5 ppm on each side of the m/z"),
+        ({"quantity": ""}, "+/- 5 ppm on each side of the value"),
+        ({"quantity": "", "reference": 800}, "+/- 5 ppm = +/- 0.004 Da at 800"),
     ],
 )
 def test_hint(make_edit, kwargs, text):
-    assert make_edit(**kwargs)._hint.text() == text
+    assert make_edit(**{"quantity": "m/z", **kwargs})._hint.text() == text
 
 
 def test_set_reference_updates_hint_only(make_edit):
-    widget = make_edit()
+    widget = make_edit(quantity="m/z")
     widget.setReference(1_000)
-    assert widget._hint.text().endswith("0.0050 Da at m/z 1000")
-    assert "999.9950 to 1000.0050" in widget._hint.toolTip()
+    assert widget._hint.text().endswith("0.005 Da at m/z 1000")
+    assert "At m/z 1000 the tolerance covers 999.995 to 1000.005." in widget._hint.toolTip()
     assert widget.changed == []
     assert widget.value() == 5
 
 
 def test_hint_can_be_hidden(make_edit):
-    assert not make_edit(show_window=False)._hint.isVisible()
+    assert not make_edit(show_hint=False)._hint.isVisible()
 
 
 def test_qt_window_is_not_hidden(make_edit):

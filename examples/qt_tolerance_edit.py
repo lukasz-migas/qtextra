@@ -1,7 +1,8 @@
-"""QtToleranceEdit: choose the mass tolerance for extracting a list of target ions.
+"""QtToleranceEdit: choose the tolerance for checking measured parts against their drawing.
 
-The table shows the m/z window that would be extracted for each ion. Change the number or switch between ppm and Da:
-the switch converts the number at the middle of the target list, so the windows there stay the same.
+The table shows the limits of each dimension and whether the measured part is within them. Change the number or switch
+between % and mm: the switch converts the number at the middle of the listed dimensions, so the limits there stay the
+same, while small dimensions get wider and large ones get narrower.
 """
 
 import numpy as np
@@ -10,27 +11,33 @@ from qtpy.QtWidgets import QAbstractItemView, QApplication, QHeaderView, QTableW
 
 import qtextra.helpers as hp
 from qtextra.config import THEMES
-from qtextra.widgets.qt_tolerance_edit import QtToleranceEdit
+from qtextra.widgets.qt_tolerance_edit import QtToleranceEdit, ToleranceUnit
 
-IONS = {
-    "Choline [M]+": 104.1070,
-    "Creatine [M+H]+": 132.0768,
-    "Glutathione [M+H]+": 308.0911,
-    "LPC 16:0 [M+H]+": 496.3398,
-    "PC 34:1 [M+H]+": 760.5851,
-    "TG 52:2 [M+NH4]+": 876.8015,
-    "Cardiolipin 72:8 [M-H]-": 1447.9649,
+# name: (length on the drawing, measured length) in mm
+DIMENSIONS = {
+    "Pin diameter": (6.0, 6.02),
+    "Slot width": (12.5, 12.41),
+    "Bore depth": (24.0, 24.19),
+    "Flange width": (45.0, 45.31),
+    "Shaft length": (80.0, 79.62),
+    "Plate length": (120.0, 120.95),
 }
-names, mzs = list(IONS), np.array(list(IONS.values()))
+nominal, measured = np.array(list(DIMENSIONS.values())).T
 
 app = QApplication([])
 window = QWidget()
-window.setWindowTitle("Extraction settings")
+window.setWindowTitle("Part inspection")
 
-tolerance = QtToleranceEdit(window, value=5, unit="ppm", reference=(mzs.min(), mzs.max()))
+tolerance = QtToleranceEdit(
+    window,
+    value=0.5,
+    units=("%", ToleranceUnit("mm", default=0.2)),
+    reference=(nominal.min(), nominal.max()),
+    quantity="length",
+)
 
-table = QTableWidget(len(IONS), 4, window)
-table.setHorizontalHeaderLabels(["Ion", "m/z", "Low", "High"])
+table = QTableWidget(len(DIMENSIONS), 6, window)
+table.setHorizontalHeaderLabels(["Dimension", "Drawing", "Low", "High", "Measured", "Result"])
 table.verticalHeader().hide()
 table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
 table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
@@ -40,14 +47,16 @@ table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
 
 
 def update_table() -> None:
-    """Show the extraction window of each ion."""
-    low, high = tolerance.mzWindow(mzs)
-    for row, (name, *numbers) in enumerate(zip(names, mzs, low, high)):
+    """Show the limits of each dimension and check the measured part."""
+    low, high = tolerance.limits(nominal)
+    passed = (low <= measured) & (measured <= high)
+    for row, name in enumerate(DIMENSIONS):
         table.setItem(row, 0, QTableWidgetItem(name))
-        for column, number in enumerate(numbers, start=1):
-            item = QTableWidgetItem(f"{number:.4f}")
+        for column, numbers in enumerate((nominal, low, high, measured), start=1):
+            item = QTableWidgetItem(f"{numbers[row]:.2f}")
             item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             table.setItem(row, column, item)
+        table.setItem(row, 5, QTableWidgetItem("Pass" if passed[row] else "Out of limits"))
 
 
 tolerance.evt_value_changed.connect(update_table)
@@ -55,7 +64,7 @@ update_table()
 
 hp.make_v_layout(
     hp.make_h_layout(
-        hp.make_label(window, "Mass tolerance", bold=True, alignment=Qt.AlignmentFlag.AlignTop),
+        hp.make_label(window, "Tolerance", bold=True, alignment=Qt.AlignmentFlag.AlignTop),
         tolerance,
         stretch_id=1,
         spacing=12,

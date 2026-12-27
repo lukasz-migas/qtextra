@@ -3358,14 +3358,15 @@ def make_range_edit(
 
 def make_tolerance_edit(
     parent: Qw.QWidget | None,
-    value: float = 5.0,
-    unit: ToleranceUnit = "ppm",
+    value: float | None = None,
+    unit: str | None = None,
     reference: Reference = None,
-    units: tuple[ToleranceUnit, ...] = ("ppm", "Da"),
-    show_window: bool = True,
+    units: tuple[str | ToleranceUnit, ...] = ("%",),
+    quantity: str = "",
+    show_hint: bool = True,
     func: Callback | None = None,
 ) -> QtToleranceEdit:
-    """Make a mass tolerance editor with a ppm/Da switch."""
+    """Make a tolerance editor with a switch between `units`, e.g. `("%", "mm")`."""
     from qtextra.widgets.qt_tolerance_edit import QtToleranceEdit
 
     widget = QtToleranceEdit(
@@ -3374,7 +3375,8 @@ def make_tolerance_edit(
         unit=unit,
         reference=reference,
         units=units,
-        show_window=show_window,
+        quantity=quantity,
+        show_hint=show_hint,
     )
     if func:
         [widget.evt_value_changed.connect(func_) for func_ in _validate_func(func)]

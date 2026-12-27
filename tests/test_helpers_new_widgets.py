@@ -95,7 +95,14 @@ FACTORIES = [
     (
         hp.make_tolerance_edit,
         "tolerance_edit.QtToleranceEdit",
-        {"value": 0.2, "unit": "Da", "reference": (100.0, 200.0), "units": ("Da", "ppm"), "show_window": False},
+        {
+            "value": 0.2,
+            "unit": "mm",
+            "reference": (100.0, 200.0),
+            "units": ("mm", "%"),
+            "quantity": "length",
+            "show_hint": False,
+        },
         {"func": "evt_value_changed"},
     ),
     (hp.make_filter_builder, "filter_builder.QtFilterBuilder", {"filters_path": None}, {"func": "evt_filter_changed"}),
@@ -165,7 +172,7 @@ def test_factory(qtbot: QtBot, factory: ty.Callable, path: str, kwargs: dict, fu
     for key, signal in funcs.items():
         payload = _PAYLOADS[signal]
         if path.startswith("tolerance_edit"):
-            payload = (1.0, "Da")
+            payload = (1.0, "mm")
         callbacks[key].reset_mock()
         getattr(widget, signal).emit(*payload)
         callbacks[key].assert_called_once_with(*payload)
