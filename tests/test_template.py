@@ -2,6 +2,7 @@
 
 import pytest
 
+from qtextra.config import THEMES
 from qtextra.utils.template import color_for_background, template
 
 
@@ -33,3 +34,14 @@ def test_template_replace_uses_adjusted_background() -> None:
     # ayu success is light (black text), darkened by 15% it stays light
     css = template("QWidget { color: {{ replace_darken(success, 15) }}; }", success="rgb(186, 230, 126)")
     assert css == "QWidget { color: #000000; }"
+
+
+@pytest.mark.parametrize(("theme", "expected"), [("light", "rgb(180, 180, 180)"), ("dark", "rgb(205, 205, 205)")])
+def test_template_darken_or_lighten_for_theme(qapp, theme: str, expected: str) -> None:
+    previous = THEMES.theme
+    THEMES.theme = theme
+    try:
+        css = template("{{ darken_or_lighten_for_theme(foreground, 10) }}", foreground="rgb(200, 200, 200)")
+    finally:
+        THEMES.theme = previous
+    assert css == expected

@@ -2,7 +2,7 @@
 
 import pytest
 
-from qtextra.widgets.qt_toggle_group import QtToggleGroup
+from qtextra.widgets.qt_toggle_group import QtQtaToggleGroup, QtToggleGroup
 
 
 @pytest.fixture
@@ -113,3 +113,28 @@ def test_qt_toggle_group_multiline_grows_when_narrow(qtbot):
     widget.show()
     assert widget.hasHeightForWidth()
     assert widget.heightForWidth(100) > widget.heightForWidth(400)
+
+
+def test_qt_toggle_group_click_after_setting_value_is_reported(toggle_group):
+    values = []
+    toggle_group.evt_changed.connect(values.append)
+
+    toggle_group.buttons[0].click()
+    toggle_group.value = "Gamma"
+    toggle_group.buttons[0].click()
+
+    assert values == ["Alpha", "Alpha"]
+
+
+def test_qt_qta_toggle_group_value_setter(qtbot):
+    widget = QtQtaToggleGroup(None, options=["thumbs_up", "thumbs_down"], value="thumbs_down")
+    qtbot.addWidget(widget)
+    values = []
+    widget.evt_changed.connect(values.append)
+
+    widget.buttons[0].click()
+    widget.value = "thumbs_down"
+    assert widget.value == "thumbs_down"
+    widget.buttons[0].click()
+
+    assert values == ["thumbs_up", "thumbs_up"]

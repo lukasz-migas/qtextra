@@ -113,6 +113,7 @@ class QtToggleGroup(QFrame):
         """Set value."""
         if not isinstance(value, list):
             value = [value]
+        self._old_value = None  # the last clicked value is out of date, so the next click must be reported
         for button in self.button_group.buttons():
             button.setChecked(button.text() in value)
 
@@ -246,8 +247,9 @@ class QtQtaToggleGroup(QtToggleGroup):
         """Set value."""
         if not isinstance(value, list):
             value = [value]
+        self._old_value = None  # the last clicked value is out of date, so the next click must be reported
         for button in self.button_group.buttons():
-            button.setChecked(button.text() in value)
+            button.setChecked(button.icon_text in value)
 
 
 if __name__ == "__main__":  # pragma: no cover

@@ -2604,11 +2604,13 @@ def make_int_spin_box(
     special_value: str | None = None,
     **kwargs: ty.Any,
 ) -> Qw.QSpinBox:
-    """Make double spinbox."""
+    """Make integer spinbox."""
+    from qtextra.widgets.qt_spin_box import QtSpinBox
+
     if value is None:
         value = default
     tooltip = kwargs.get("description", tooltip)
-    widget = Qw.QSpinBox(parent)
+    widget = QtSpinBox(parent)
     widget.setMinimum(minimum)
     widget.setMaximum(maximum)
     widget.setValue(value)
@@ -2649,10 +2651,12 @@ def make_double_spin_box(
     **kwargs: ty.Any,
 ) -> Qw.QDoubleSpinBox:
     """Make double spinbox."""
+    from qtextra.widgets.qt_spin_box import QtDoubleSpinBox
+
     if value is None:
         value = default
     tooltip = kwargs.get("description", tooltip)
-    widget = Qw.QDoubleSpinBox(parent)
+    widget = QtDoubleSpinBox(parent)
     widget.setDecimals(n_decimals)
     widget.setMinimum(minimum)
     widget.setMaximum(maximum)
