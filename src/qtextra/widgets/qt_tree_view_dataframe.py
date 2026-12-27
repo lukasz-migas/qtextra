@@ -22,6 +22,7 @@ import qtpy.QtGui as Qg
 import qtpy.QtWidgets as Qw
 from qtpy.QtCore import QModelIndex, Qt, Signal
 
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.widgets._qt_table_models import is_float_like
 from qtextra.widgets.qt_table_colors import foreground_from_background as _foreground_from_background
 from qtextra.widgets.qt_table_colors import rgba_from_colormap as _rgba_array_from_colormap
@@ -90,7 +91,7 @@ class _ColorRule:
     mapping: dict[str, np.ndarray] = field(default_factory=dict)
 
 
-class DataFrameTreeModel(Qc.QAbstractItemModel):
+class DataFrameTreeModel(Qc.QAbstractItemModel, QtNamesMixin):
     """Tree model over a DataFrame with grouping, leaf filters, sorting, aggregation and colours.
 
     Column 0 is the tree column (group keys or the leaf label); the following columns are the visible DataFrame
@@ -154,25 +155,29 @@ class DataFrameTreeModel(Qc.QAbstractItemModel):
     # ----------------------------------------------------------------------------------------------------------------
     # Data and structure
     # ----------------------------------------------------------------------------------------------------------------
-    @property
-    def df(self) -> pd.DataFrame:
+    def dataFrame(self) -> pd.DataFrame:
         """Source DataFrame."""
         return self._df
 
-    @property
-    def group_by(self) -> list[str]:
+    df = renamed_property(dataFrame)
+
+    def groupBy(self) -> list[str]:
         """Grouping columns, outermost first."""
         return list(self._group_by)
 
-    @property
-    def sort_column(self) -> int | None:
+    group_by = renamed_property(groupBy)
+
+    def sortColumn(self) -> int | None:
         """Sorted source column, `TREE_COLUMN` for the tree column, or `None`."""
         return self._sort_column
 
-    @property
-    def sort_order(self) -> Qt.SortOrder | None:
+    sort_column = renamed_property(sortColumn)
+
+    def sortOrder(self) -> Qt.SortOrder | None:
         """Active sort order."""
         return self._sort_order
+
+    sort_order = renamed_property(sortOrder)
 
     def set_data(
         self,
@@ -569,10 +574,11 @@ class DataFrameTreeModel(Qc.QAbstractItemModel):
         """Return whether a source column is shown."""
         return column in self._visible_columns
 
-    @property
-    def visible_columns(self) -> list[int]:
+    def visibleColumns(self) -> list[int]:
         """Shown source columns, in display order."""
         return list(self._visible_columns)
+
+    visible_columns = renamed_property(visibleColumns)
 
     def set_visible_columns(self, columns: ty.Iterable[int | str]) -> None:
         """Show exactly `columns` (source order is kept)."""
@@ -977,7 +983,7 @@ class DataFrameTreeModel(Qc.QAbstractItemModel):
         return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
 
 
-class DataFrameTreeHeader(Qw.QHeaderView):
+class DataFrameTreeHeader(Qw.QHeaderView, QtNamesMixin):
     """Horizontal header with click-to-sort and the column menu of `QtDataFrameWidget`."""
 
     def __init__(self, widget: QtDataFrameTreeWidget) -> None:
@@ -991,24 +997,25 @@ class DataFrameTreeHeader(Qw.QHeaderView):
         self.customContextMenuRequested.connect(self._on_menu_requested)
         self.sectionClicked.connect(self._on_section_clicked)
 
-    @property
-    def tree_model(self) -> DataFrameTreeModel:
+    def treeModel(self) -> DataFrameTreeModel:
         """Model of the owning widget."""
         return self._widget.model
 
+    tree_model = renamed_property(treeModel)
+
     def _on_section_clicked(self, section: int) -> None:
         if self._widget.sortable:
-            self.tree_model.toggle_sort(self.tree_model.source_column(section))
+            self.treeModel().toggle_sort(self.treeModel().source_column(section))
 
     def _on_menu_requested(self, position: Qc.QPoint) -> None:
         section = self.logicalIndexAt(position)
         if section < 0:
             return
-        self.show_column_menu(self.tree_model.source_column(section), self.mapToGlobal(position))
+        self.show_column_menu(self.treeModel().source_column(section), self.mapToGlobal(position))
 
     def show_column_menu(self, source: int, position: Qc.QPoint) -> None:
         """Show sort, filter, visibility and colour actions for a source column."""
-        model = self.tree_model
+        model = self.treeModel()
         menu = Qw.QMenu(self)
         label = model._tree_title() if source == TREE_COLUMN else model._column_names()[source]
         if self._widget.sortable:
@@ -1024,7 +1031,7 @@ class DataFrameTreeHeader(Qw.QHeaderView):
                 menu.addSeparator()
             if self._widget.column_visibility_control:
                 hide = menu.addAction("Hide column", lambda: model.set_column_visible(source, False))
-                hide.setEnabled(len(model.visible_columns) > 1)
+                hide.setEnabled(len(model.visibleColumns()) > 1)
             self._add_color_menu(menu, source)
         if self._widget.column_visibility_control:
             menu.addAction("Choose columns...", self.open_column_dialog)
@@ -1035,9 +1042,9 @@ class DataFrameTreeHeader(Qw.QHeaderView):
         menu.deleteLater()
 
     def _add_color_menu(self, menu: Qw.QMenu, source: int) -> None:
-        model = self.tree_model
+        model = self.treeModel()
         color_menu = menu.addMenu("Color")
-        if _is_numeric_series(model.df.iloc[:, source]):
+        if _is_numeric_series(model.dataFrame().iloc[:, source]):
             color_menu.addAction(
                 "This column - numeric (diverging, center=0)", lambda: model.color_numeric(source, vcenter=0.0)
             )
@@ -1054,10 +1061,10 @@ class DataFrameTreeHeader(Qw.QHeaderView):
 
     def open_filter_dialog(self, source: int) -> None:
         """Open the numeric or value filter dialog of a column."""
-        model = self.tree_model
+        model = self.treeModel()
         label = model._column_names()[source]
         state = model.filter_state_for_column(source)
-        if _is_numeric_series(model.df.iloc[:, source]):
+        if _is_numeric_series(model.dataFrame().iloc[:, source]):
             dialog = NumericColumnFilterDialog(self, label, ty.cast(NumericColumnFilter | None, state))
             if dialog.exec() == Qw.QDialog.DialogCode.Accepted:
                 minimum, maximum, include_blanks = dialog.filter_values()
@@ -1072,12 +1079,12 @@ class DataFrameTreeHeader(Qw.QHeaderView):
 
     def open_column_dialog(self) -> None:
         """Open the column chooser."""
-        dialog = ColumnVisibilityDialog(self, self.tree_model)  # type: ignore[arg-type]
+        dialog = ColumnVisibilityDialog(self, self.treeModel())  # type: ignore[arg-type]
         if dialog.exec() == Qw.QDialog.DialogCode.Accepted and dialog.checked_columns():
-            self.tree_model.set_visible_columns(dialog.checked_columns())
+            self.treeModel().set_visible_columns(dialog.checked_columns())
 
 
-class QtDataFrameTreeWidget(Qw.QWidget):
+class QtDataFrameTreeWidget(Qw.QWidget, QtNamesMixin):
     """DataFrame shown as a tree grouped by one or more columns.
 
     Parameters
@@ -1172,10 +1179,11 @@ class QtDataFrameTreeWidget(Qw.QWidget):
         self._restore_state()
 
     # data -----------------------------------------------------------------------------------------------------------
-    @property
-    def df(self) -> pd.DataFrame:
+    def dataFrame(self) -> pd.DataFrame:
         """Source DataFrame."""
-        return self.model.df
+        return self.model.dataFrame()
+
+    df = renamed_property(dataFrame)
 
     def set_data(self, df: ty.Any, **kwargs: ty.Any) -> None:
         """Replace the data (see `DataFrameTreeModel.set_data`)."""
@@ -1240,7 +1248,7 @@ class QtDataFrameTreeWidget(Qw.QWidget):
 
     def visible_columns(self) -> list[int]:
         """Shown source columns."""
-        return self.model.visible_columns
+        return self.model.visibleColumns()
 
     # navigation -----------------------------------------------------------------------------------------------------
     def expand_all(self) -> None:
@@ -1269,7 +1277,7 @@ class QtDataFrameTreeWidget(Qw.QWidget):
 
     def visible_dataframe(self) -> pd.DataFrame:
         """Visible leaf rows in display order."""
-        return self.model.df.iloc[self.model.visible_leaf_rows()]
+        return self.model.dataFrame().iloc[self.model.visible_leaf_rows()]
 
     def visible_count(self) -> int:
         """Number of visible leaves."""
@@ -1352,7 +1360,7 @@ class QtDataFrameTreeWidget(Qw.QWidget):
                         )
                 self.header.resizeSection(section, width)
             top = self.model.rowCount()
-            if self.model.group_by and 0 < top <= self.auto_expand:
+            if self.model.groupBy() and 0 < top <= self.auto_expand:
                 self.tree_view.expandAll()
             else:
                 for key in list(self._expanded):

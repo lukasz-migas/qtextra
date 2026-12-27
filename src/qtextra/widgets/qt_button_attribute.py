@@ -9,6 +9,7 @@ from qtpy.QtGui import QDoubleValidator, QIntValidator, QKeySequence, QMouseEven
 from qtpy.QtWidgets import QComboBox, QFrame, QLineEdit, QSizePolicy, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.widgets.qt_dict_tag_editor import DictTagValue
 from qtextra.widgets.qt_layout_scroll import QtScrollableHLayoutWidget
 
@@ -181,7 +182,7 @@ class _QtAttributeEditorPopup(QFrame):
         raise ValueError(f"Unsupported value type: {value_type}")
 
 
-class QtAttributeTagButton(QFrame):
+class QtAttributeTagButton(QFrame, QtNamesMixin):
     """Compact attribute pill with edit and delete actions."""
 
     evt_clicked = Signal(str)
@@ -223,28 +224,31 @@ class QtAttributeTagButton(QFrame):
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.set_item(key, value)
 
-    @property
-    def key(self) -> str:
+    def itemKey(self) -> str:
         """Return the attribute key."""
         return self._key
 
-    @property
-    def value(self) -> DictTagValue:
+    key = renamed_property(itemKey)
+
+    def itemValue(self) -> DictTagValue:
         """Return the typed attribute value."""
         return self._value
 
-    @property
-    def text(self) -> str:
+    value = renamed_property(itemValue)
+
+    def itemText(self) -> str:
         """Return the full text rendered by the pill."""
         return f"{self._key}: {_format_value(self._value)}"
+
+    text = renamed_property(itemText)
 
     def set_item(self, key: str, value: DictTagValue) -> None:
         """Replace the key and value displayed by this pill."""
         self._key = key
         self._value = value
-        self.label.setText(self.text)
-        self.setToolTip(self.text)
-        self.label.setToolTip(self.text)
+        self.label.setText(self.itemText())
+        self.setToolTip(self.itemText())
+        self.label.setToolTip(self.itemText())
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # type: ignore[override]
         """Request editing when the pill body is clicked."""
@@ -258,7 +262,7 @@ class QtAttributeTagButton(QFrame):
     setItem = set_item
 
 
-class QtAttributeTagManager(QWidget):
+class QtAttributeTagManager(QWidget, QtNamesMixin):
     """Manage compact pills representing a typed key-value dictionary.
 
     Suggested keys can be provided through ``key_options`` without restricting

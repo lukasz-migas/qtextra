@@ -13,10 +13,11 @@ from qtpy.QtWidgets import QCheckBox, QHBoxLayout, QLayout, QWidget
 from superqt import QCollapsible
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config import THEMES
 
 
-class QtCheckCollapsible(QCollapsible):
+class QtCheckCollapsible(QCollapsible, QtNamesMixin):
     """A collapsible widget to hide and unhide child widgets.
 
     Based on https://stackoverflow.com/a/68141638
@@ -78,10 +79,11 @@ class QtCheckCollapsible(QCollapsible):
         """Show or hide the checkbox."""
         self.warning_label.setVisible(state)
 
-    @property
-    def is_checked(self) -> bool:
+    def isChecked(self) -> bool:
         """Determine whether widget is checked."""
         return self.checkbox.isChecked()
+
+    is_checked = renamed_property(isChecked)
 
     def _toggle(self):
         self.checkbox.setChecked(self._toggle_btn.isChecked())

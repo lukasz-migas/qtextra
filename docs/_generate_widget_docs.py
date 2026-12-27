@@ -440,7 +440,7 @@ CATALOG: tuple[WidgetDoc, ...] = (
         example="qt_toggle_group.py",
         classes=("qtextra.widgets.qt_toggle_group.QtToggleGroup",),
         notes=(
-            "Read the current selection from `value` and the current position from `index`.",
+            "Read the current selection with `currentValue()` and the current position with `currentIndex()`.",
             "Use `from_schema` when a JSON-style schema already describes the options.",
         ),
         screenshot_width=520,
@@ -457,7 +457,7 @@ CATALOG: tuple[WidgetDoc, ...] = (
         ),
         notes=(
             "Use `title=` to create labelled toolbar buttons and `elide=False` when the full label should widen the toolbar.",
-            "Set `label_hidden` at runtime to switch between icon-only and labelled layouts.",
+            "Call `setLabelHidden()` at runtime to switch between icon-only and labelled layouts.",
         ),
         screenshot_width=620,
     ),

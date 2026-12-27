@@ -9,6 +9,7 @@ from contextlib import suppress
 from loguru import logger
 from qtpy.QtCore import QObject, QProcess, Signal  # type: ignore[attr-defined]
 
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.queue.cli_qprocess import QProcessWrapper
 from qtextra.queue.task import Task
 from qtextra.typing import Callback, TaskState
@@ -17,7 +18,7 @@ from qtextra.utils.utilities import running_under_pytest
 logger = logger.bind(src="Queue")
 
 
-class CLIQueueHandler(QObject):
+class CLIQueueHandler(QObject, QtNamesMixin):
     """Simple Queue handler that executes code as its being added to the queue."""
 
     CAN_FORCE_START = True
@@ -87,10 +88,11 @@ class CLIQueueHandler(QObject):
         self.n_parallel = n_parallel
         self.run_queued()
 
-    @property
-    def n_tasks(self) -> tuple[int, int]:
+    def taskCount(self) -> tuple[int, int]:
         """Return the number of tasks."""
         return len(self.running_queue), len(self.pending_queue)
+
+    n_tasks = renamed_property(taskCount)
 
     def task_started(self, task: Task) -> None:
         """Triggered whenever function started processing."""
@@ -252,10 +254,10 @@ class CLIQueueHandler(QObject):
         """
         if not isinstance(worker_obj, QProcessWrapper):
             raise TypeError("You can only add 'QProcessWrapper' objects to the queue")
-        logger.trace(f"Added task='{worker_obj.task_id}' to the queue (queue size {self.count()})")
+        logger.trace(f"Added task='{worker_obj.taskId()}' to the queue (queue size {self.count()})")
 
         # cancel task
-        task_id = worker_obj.task_id
+        task_id = worker_obj.taskId()
         self.active_tasks[task_id] = worker_obj
         if task_id not in self.pending_queue:
             self.pending_queue.append(task_id)
@@ -265,14 +267,14 @@ class CLIQueueHandler(QObject):
         # Immediately run task if in pytest environment
         if running_under_pytest():
             worker_obj.run()
-            logger.trace(f"Running task '{worker_obj.task_id}' in pytest environment")
+            logger.trace(f"Running task '{worker_obj.taskId()}' in pytest environment")
         else:
             # don't start next task
             if add_delayed or not self.is_available():
                 logger.trace("Added task to queue without running it.")
                 return
             worker_obj.run()
-            logger.trace(f"Running task '{worker_obj.task_id}' immediately.")
+            logger.trace(f"Running task '{worker_obj.taskId()}' immediately.")
 
     def make_process(
         self,
@@ -446,5 +448,5 @@ class CLIQueueHandler(QObject):
 
     def __repr__(self) -> str:
         """Representation of the queue."""
-        n_running, n_queued = self.n_tasks
+        n_running, n_queued = self.taskCount()
         return f"Queue<queued={n_queued}; running={n_running}>"

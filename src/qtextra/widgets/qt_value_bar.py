@@ -11,6 +11,7 @@ from qtpy.QtGui import QColor, QFont, QFontMetrics, QMouseEvent, QPainter, QPain
 from qtpy.QtWidgets import QColorDialog, QSizePolicy, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config import THEMES
 
 __all__ = ("QtValueBar", "QtValueBarGroup", "ValueBarItem")
@@ -40,7 +41,7 @@ def _muted_text() -> QColor:
     )
 
 
-class QtValueBar(QWidget):
+class QtValueBar(QWidget, QtNamesMixin):
     """A clickable row showing a colour swatch, a label, a count and the count's share of a total.
 
     Clicking the row emits ``evt_clicked(value)``. Clicking the swatch opens a colour picker (when
@@ -83,20 +84,23 @@ class QtValueBar(QWidget):
         self._update_tooltip()
 
     # Public API ------------------------------------------------------------------------------------------------------
-    @property
-    def label(self) -> str:
+    def currentLabel(self) -> str:
         """Displayed label."""
         return self._label
 
-    @property
-    def color(self) -> str:
+    label = renamed_property(currentLabel)
+
+    def currentColor(self) -> str:
         """Swatch colour as a hex string."""
         return self._color
 
-    @property
-    def count(self) -> int:
+    color = renamed_property(currentColor)
+
+    def currentCount(self) -> int:
         """Displayed count."""
         return self._count
+
+    count = renamed_property(currentCount)
 
     def set_label(self, label: str) -> None:
         """Set the displayed label."""
@@ -254,7 +258,9 @@ class QtValueBarGroup(QWidget):
 
     def items(self) -> list[ValueBarItem]:
         """Return the current rows."""
-        return [ValueBarItem(bar.value, bar.label, bar.color, bar.count) for bar in self._bars]
+        return [
+            ValueBarItem(bar.value, bar.currentLabel(), bar.currentColor(), bar.currentCount()) for bar in self._bars
+        ]
 
     def bars(self) -> list[QtValueBar]:
         """Return the row widgets."""

@@ -32,6 +32,7 @@ from qtpy.QtWidgets import (
 )
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config import EVENTS
 from qtextra.mixins import CloseMixin, ConfigMixin, DocumentationMixin, IndicatorMixin, TimerMixin
 
@@ -606,7 +607,7 @@ class QtFramelessTool(QtFramelessPopup):
         super().__init__(parent, title, position, flags, delay=delay)
 
 
-class QtCollapsibleFramelessTool(QtFramelessTool):
+class QtCollapsibleFramelessTool(QtFramelessTool, QtNamesMixin):
     """Collapsible tool."""
 
     GEOM_TIME = 250
@@ -627,14 +628,15 @@ class QtCollapsibleFramelessTool(QtFramelessTool):
         if event:
             event.ignore()
 
-    @property
-    def is_expanded(self) -> bool:
+    def isExpanded(self) -> bool:
         """Checks whether text is expanded."""
         return bool(self.property("expanded"))
 
+    is_expanded = renamed_property(isExpanded)
+
     def toggle_expansion(self):
         """Toggle the expanded state of the notification frame."""
-        self.contract() if self.is_expanded else self.expand()
+        self.contract() if self.isExpanded() else self.expand()
         self.timer.stop()
 
     def expand(self) -> None:
@@ -653,7 +655,7 @@ class QtCollapsibleFramelessTool(QtFramelessTool):
         )
         self.geom_anim.setEasingCurve(QEasingCurve.Type.OutQuad)
         self.geom_anim.start()
-        self.expand_btn.expanded = True
+        self.expand_btn.setExpanded(True)
         self.setProperty("expanded", True)
         self._widget.show()
 
@@ -673,7 +675,7 @@ class QtCollapsibleFramelessTool(QtFramelessTool):
         )
         self.geom_anim.setEasingCurve(QEasingCurve.OutQuad)
         self.geom_anim.start()
-        self.expand_btn.expanded = False
+        self.expand_btn.setExpanded(False)
         self.setProperty("expanded", False)
         hp.polish_widget(self.expand_btn)
         self._widget.hide()

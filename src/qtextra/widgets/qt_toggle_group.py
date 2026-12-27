@@ -7,10 +7,11 @@ import typing as ty
 from qtpy.QtCore import Signal
 from qtpy.QtWidgets import QButtonGroup, QFrame, QWidget
 
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.typing import OptionalCallback, QtaSizePreset
 
 
-class QtToggleGroup(QFrame):
+class QtToggleGroup(QFrame, QtNamesMixin):
     """Widget for a toggle group."""
 
     _old_value: ty.Any = None
@@ -75,23 +76,24 @@ class QtToggleGroup(QFrame):
         self.setLayout(layout)
 
     def _on_changed(self, _: ty.Any) -> None:
-        if self._old_value != self.value:
-            self._old_value = self.value
-            self.evt_changed.emit(self.value)
-            self.evt_index_changed.emit(self.index)
+        if self._old_value != self.currentValue():
+            self._old_value = self.currentValue()
+            self.evt_changed.emit(self.currentValue())
+            self.evt_index_changed.emit(self.currentIndex())
 
-    @property
-    def buttons(self) -> list[QWidget]:
+    def buttonList(self) -> list[QWidget]:
         """Buttons."""
         return self.button_group.buttons()
 
-    @property
-    def options(self) -> list[str]:
-        """Options."""
-        return [button.text() for button in self.buttons]
+    buttons = renamed_property(buttonList)
 
-    @property
-    def checked_buttons(self) -> ty.Any:
+    def optionList(self) -> list[str]:
+        """Options."""
+        return [button.text() for button in self.buttonList()]
+
+    options = renamed_property(optionList)
+
+    def checkedButtons(self) -> ty.Any:
         """Button."""
         value = []
         for button in self.button_group.buttons():
@@ -99,37 +101,40 @@ class QtToggleGroup(QFrame):
                 value.append(button)
         return value
 
-    @property
-    def value(self) -> str | list[str] | None:
+    checked_buttons = renamed_property(checkedButtons)
+
+    def currentValue(self) -> str | list[str] | None:
         """Get value."""
-        buttons = self.checked_buttons
+        buttons = self.checkedButtons()
         value = [button.text() for button in buttons]
         if self.button_group.exclusive():
             return value[0] if value else None
         return value
 
-    @value.setter
-    def value(self, value: str | list[str]) -> None:
+    def _setValue(self, value: str | list[str]) -> None:
         """Set value."""
         if not isinstance(value, list):
             value = [value]
         for button in self.button_group.buttons():
             button.setChecked(button.text() in value)
 
-    @property
-    def index(self) -> int | list[int] | None:
+    value = renamed_property(currentValue, _setValue, set_use="setValue(...)")
+
+    def currentIndex(self) -> int | list[int] | None:
         """Get index."""
-        options = self.options
+        options = self.optionList()
         index = None
-        if isinstance(self.value, list):
-            index = [options.index(v) for v in self.value]
-        elif self.value is not None:
-            index = options.index(self.value)
+        if isinstance(self.currentValue(), list):
+            index = [options.index(v) for v in self.currentValue()]
+        elif self.currentValue() is not None:
+            index = options.index(self.currentValue())
         return index
+
+    index = renamed_property(currentIndex)
 
     def setValue(self, value: str | list[str]) -> None:
         """Set value (Qt style)."""
-        self.value = value
+        self._setValue(value)
 
     @classmethod
     def from_schema(
@@ -218,13 +223,13 @@ class QtQtaToggleGroup(QtToggleGroup):
             layout.addStretch(1)
         self.setLayout(layout)
 
-    @property
-    def options(self) -> list[str]:
+    def optionList(self) -> list[str]:
         """Options."""
-        return [button.icon_text for button in self.buttons]
+        return [button.icon_text for button in self.buttonList()]
 
-    @property
-    def checked_buttons(self) -> ty.Any:
+    options = renamed_property(optionList)
+
+    def checkedButtons(self) -> ty.Any:
         """Button."""
         value = []
         for button in self.button_group.buttons():
@@ -232,22 +237,24 @@ class QtQtaToggleGroup(QtToggleGroup):
                 value.append(button)
         return value
 
-    @property
-    def value(self) -> str | list[str] | None:
+    checked_buttons = renamed_property(checkedButtons)
+
+    def currentValue(self) -> str | list[str] | None:
         """Get value."""
-        buttons = self.checked_buttons
+        buttons = self.checkedButtons()
         value = [button.icon_text for button in buttons]
         if self.button_group.exclusive():
             return value[0] if value else None
         return value
 
-    @value.setter
-    def value(self, value: str | list[str]) -> None:
+    def _setValue(self, value: str | list[str]) -> None:
         """Set value."""
         if not isinstance(value, list):
             value = [value]
         for button in self.button_group.buttons():
-            button.setChecked(button.text() in value)
+            button.setChecked(button.icon_text in value)
+
+    value = renamed_property(currentValue, _setValue, set_use="setValue(...)")
 
 
 if __name__ == "__main__":  # pragma: no cover

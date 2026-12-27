@@ -195,9 +195,9 @@ class _OnboardingPageWidget(QWidget):
 class QtOnboardingDialog(QtDialog):
     """Dialog for onboarding or release-note walkthroughs."""
 
-    skipped = Signal()
-    finished_viewing = Signal()
-    dont_show_again_changed = Signal(bool)
+    skipped = Signal()  # no `evt_` prefix
+    finished_viewing = Signal()  # no `evt_` prefix
+    dont_show_again_changed = Signal(bool)  # no `evt_` prefix
 
     def __init__(
         self,

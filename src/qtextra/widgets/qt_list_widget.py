@@ -19,6 +19,7 @@ from qtpy.QtWidgets import (
 )
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, read_value, renamed_property
 
 _W = ty.TypeVar("_W")  # Widget
 _M = ty.TypeVar("_M")  # Model
@@ -41,7 +42,7 @@ def set_row_size_policy(widget: QWidget) -> None:
     widget.setSizePolicy(QSizePolicy.Policy.MinimumExpanding, vertical)
 
 
-class QtListItem(QFrame):
+class QtListItem(QFrame, QtNamesMixin):
     """Base class for widgets rendered inside :class:`QtListWidget`."""
 
     # event triggered whenever an item is checked
@@ -65,16 +66,14 @@ class QtListItem(QFrame):
         """Synchronise the widget state from ``item_model``."""
         raise NotImplementedError("Must implement method")
 
-    @property
-    def item_model(self) -> _M:
+    def itemModel(self) -> _M:
         """Return the bound model for this row widget."""
         try:
             return self.item.item_model
         except (AttributeError, ValueError):
             return self.item
 
-    @item_model.setter
-    def item_model(self, item_model: _M) -> None:
+    def setItemModel(self, item_model: _M) -> None:
         """Attach a new model and refresh the widget contents."""
         try:
             self.item.item_model = item_model
@@ -82,32 +81,38 @@ class QtListItem(QFrame):
             self.item = item_model
         self._set_from_model()
 
-    @property
-    def is_checked(self) -> bool:
+    item_model = renamed_property(itemModel, setItemModel)
+
+    def isChecked(self) -> bool:
         """Get check state."""
         return self._is_checked
 
-    @property
-    def name(self) -> str:
+    is_checked = renamed_property(isChecked)
+
+    def itemName(self) -> str:
         """Return the current display label text."""
         return self.name_label.text()
 
-    @property
-    def hash_id(self) -> str:
-        """Return the model identifier used by list lookup helpers."""
-        return self.item_model.name
+    name = renamed_property(itemName)
 
-    @property
-    def mode(self) -> bool:
+    def hashId(self) -> str:
+        """Return the model identifier used by list lookup helpers."""
+        return self.itemModel().name
+
+    hash_id = renamed_property(hashId)
+
+    def isActive(self) -> bool:
         """Return the current active/checked visual mode."""
         return self._mode
 
-    @mode.setter
-    def mode(self, value: bool) -> None:
+    def setActive(self, value: bool) -> None:
+        """Set active."""
         self._mode = bool(value)
         self.setProperty("mode", str(value))
         hp.polish_widget(self)
         self.evt_active.emit(self.item)
+
+    mode = renamed_property(isActive, setActive)
 
     def set_state(self, state: bool) -> None:
         """Update the checked state and the matching visual affordance."""
@@ -118,7 +123,7 @@ class QtListItem(QFrame):
         elif hasattr(self, "checkbox"):
             with hp.qt_signals_blocked(self.checkbox):
                 self.checkbox.setChecked(state)
-        self.mode = state
+        self.setActive(state)
         self._evt_checked.emit(self.item, self._is_checked)
 
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
@@ -147,7 +152,7 @@ class QtListItem(QFrame):
             self.parent().layout().activate()
 
 
-class ListMixin:
+class ListMixin(QtNamesMixin):
     """Shared helpers for the list-widget variants in this module."""
 
     # Current filter text; empty string means no filter is active.
@@ -196,7 +201,7 @@ class ListMixin:
         needle = self._filter_text.lower()
 
         def _predicate(widget: _W) -> bool:
-            terms = self._get_search_terms(widget.item_model)
+            terms = self._get_search_terms(widget.itemModel())
             return any(needle in term.lower() for term in terms)
 
         return self.filter_items(_predicate)
@@ -225,10 +230,10 @@ class ListMixin:
         needle = text if case_sensitive else text.lower()
 
         def _predicate(widget: _W) -> bool:
-            value = getattr(widget, attr, None)
+            value = read_value(widget, attr)
             if value is None:
                 try:
-                    value = getattr(widget.item_model, attr, "")
+                    value = getattr(widget.itemModel(), attr, "")
                 except Exception:  # noqa: BLE001
                     value = ""
             haystack = str(value) if case_sensitive else str(value).lower()
@@ -253,10 +258,11 @@ class ListMixin:
         self.teardown()
         QWidget.closeEvent(self, event)
 
-    @property
-    def n_rows(self) -> int:
+    def rowCount(self) -> int:
         """Return the current number of rows in the widget."""
         return self.count()
+
+    n_rows = renamed_property(rowCount)
 
     # ------------------------------------------------------------------
     # Check-state helpers (operate on visible rows only)
@@ -266,7 +272,7 @@ class ListMixin:
         """Get list of checked items."""
         checked = []
         for index, widget in enumerate(self.widget_iter()):  # type: ignore[var-annotated]
-            if widget.is_checked:
+            if widget.isChecked():
                 checked.append(index)
         if reverse:
             return list(reversed(checked))
@@ -276,14 +282,14 @@ class ListMixin:
         """Get list of checked items."""
         checked = []
         for index, widget in enumerate(self.widget_iter()):  # type: ignore[var-annotated]
-            if not widget.is_checked:
+            if not widget.isChecked():
                 checked.append(index)
         return checked
 
     def get_index_for_hash_id(self, hash_id: str) -> int:
         """Get the absolute index of the item (searches all rows)."""
         for index, widget in enumerate(self.all_widget_iter()):  # type: ignore[var-annotated]
-            if widget.hash_id == hash_id:
+            if widget.hashId() == hash_id:
                 return index
         return -1
 
@@ -319,8 +325,8 @@ class QtListWidget(QListWidget, ListMixin):
         """Return ``(hash_id, state)`` pairs for matching row widgets."""
         items: list[tuple[str, bool]] = []
         for widget in self.widget_iter():
-            if hasattr(widget, attr) and getattr(widget, attr) == state:
-                items.append((widget.hash_id, state))
+            if read_value(widget, attr) == state:
+                items.append((widget.hashId(), state))
         return items
 
     def _check_existing(self, item_model: _M) -> bool:
@@ -661,10 +667,11 @@ class QtListScrollWidget(QScrollArea, ListMixin):
         """Return the total number of rows (visible and hidden)."""
         return len(self.widgets)
 
-    @property
-    def n_visible(self) -> int:
+    def visibleCount(self) -> int:
         """Return the number of currently visible rows."""
         return sum(1 for w in self.widgets.values() if not w.isHidden())
+
+    n_visible = renamed_property(visibleCount)
 
     # ------------------------------------------------------------------
     # Visibility-aware iterators (skip hidden rows)
@@ -683,14 +690,14 @@ class QtListScrollWidget(QScrollArea, ListMixin):
             if reverse:
                 widgets.reverse()
             for w in widgets:
-                yield w.item_model  # type: ignore[union-attr]
+                yield w.itemModel()  # type: ignore[union-attr]
         else:
             keys = list(self.widgets.keys())
             selected = [keys[i] for i in indices if i < len(keys)]
             if reverse and selected:
                 selected.reverse()
             for key in selected:
-                yield self.widgets[key].item_model
+                yield self.widgets[key].itemModel()
 
     # ------------------------------------------------------------------
     # All-items iterators (ignore visibility)
@@ -709,7 +716,7 @@ class QtListScrollWidget(QScrollArea, ListMixin):
         if reverse and selected:
             selected.reverse()
         for key in selected:
-            yield self.widgets[key].item_model
+            yield self.widgets[key].itemModel()
 
     # ------------------------------------------------------------------
     # Lookup helpers
@@ -757,7 +764,7 @@ class QtListScrollWidget(QScrollArea, ListMixin):
             raise IndexError("Index out of range")
         key = keys[index]
         widget = self.widgets[key]
-        return widget.item_model, widget
+        return widget.itemModel(), widget
 
     def get_widget_for_hash_id(self, hash_id: str) -> _W | None:
         """Return the widget matching ``hash_id``, if present."""

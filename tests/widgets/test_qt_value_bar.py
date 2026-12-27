@@ -29,11 +29,11 @@ def test_value_bar_not_clickable(qtbot):
 def test_value_bar_setters(qtbot):
     bar = QtValueBar(label="a", color="red")
     qtbot.addWidget(bar)
-    assert bar.color == "#ff0000"
+    assert bar.currentColor() == "#ff0000"
     bar.set_color("#00ff00")
     bar.set_count(4, total=8)
     bar.set_label("b")
-    assert (bar.color, bar.count, bar.label) == ("#00ff00", 4, "b")
+    assert (bar.currentColor(), bar.currentCount(), bar.currentLabel()) == ("#00ff00", 4, "b")
     assert "50%" in bar.toolTip()
 
 
@@ -43,7 +43,7 @@ def test_value_bar_group(qtbot):
     group.set_items([("a", "A", "#111111", 2), ValueBarItem("b", "B", "#222222", 6)])
     assert len(group) == 2
     assert group.items()[1] == ValueBarItem("b", "B", "#222222", 6)
-    assert group.bar("a").label == "A"
+    assert group.bar("a").currentLabel() == "A"
     assert group.bar("missing") is None
 
     clicked = []

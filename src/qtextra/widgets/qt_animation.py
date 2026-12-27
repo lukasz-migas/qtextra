@@ -7,6 +7,8 @@ from enum import auto
 from napari.utils.misc import StringEnum
 from qtpy.QtCore import QObject, QTimer, Signal, Slot
 
+from qtextra._compat import QtNamesMixin, renamed_property
+
 
 class LoopMode(StringEnum):
     """Looping mode for animating an axis.
@@ -33,7 +35,7 @@ LOOP_COUNTS = {
 LOOP_MODE_TRANSLATIONS = {LoopMode.ONCE: "Once", LoopMode.LOOP: "Loop", LoopMode.BACK_AND_FORTH: "Back-and-forth"}
 
 
-class QtAnimationBase(QObject):
+class QtAnimationBase(QObject, QtNamesMixin):
     """Animation base.
 
     This class is responsible for animating/progressing through set of frames. This can include different ion images,
@@ -138,22 +140,24 @@ class QtAnimationBase(QObject):
     def _animate(self, current: int):
         """Yield animation data."""
 
-    @property
-    def writer(self):
+    def currentWriter(self):
         """Get handle to the writer."""
         return self._writer
 
-    @property
-    def writer_max_iter(self) -> int:
+    writer = renamed_property(currentWriter)
+
+    def writerMaxIter(self) -> int:
         """Get maximum number of iterations the loop should go on for."""
         return self._writer_max_iter
 
-    @writer_max_iter.setter
-    def writer_max_iter(self, value):
+    def setWriterMaxIter(self, value):
+        """Set writer max iter."""
         self._writer_max_iter = value
         self._writer_current_iter = value
         self._writer_current_step = 0
         self._writer_max_step = value * self.max_point
+
+    writer_max_iter = renamed_property(writerMaxIter, setWriterMaxIter)
 
     def set_writer(
         self,
@@ -200,7 +204,7 @@ class QtAnimationBase(QObject):
         elif os.path.splitext(filename)[-1] in [".mov", ".avi", ".mpg", ".mpeg", ".mp4", ".mkv", ".wmv"]:
             self._writer = imageio.get_writer(filename, mode="I", fps=fps, quality=quality)
         self._writer_n_loops = n_loops
-        self.writer_max_iter = LOOP_COUNTS[self.loop_mode] * n_loops
+        self.setWriterMaxIter(LOOP_COUNTS[self.loop_mode] * n_loops)
         self._writer_finished = False
         self.set_writer_extras(**kwargs)
         self.evt_writer_setup.emit()

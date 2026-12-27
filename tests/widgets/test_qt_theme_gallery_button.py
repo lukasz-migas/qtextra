@@ -23,15 +23,15 @@ def test_gallery_button_popup_shows_all_themes(qtbot) -> None:
     button = hp.make_theme_gallery_button(None, style="chips", columns=4)
     qtbot.addWidget(button)
     assert isinstance(button, QtThemeGalleryButton)
-    assert button.state == "light"
+    assert button.currentState() == "light"
 
     button.set_and_show_menu()
     gallery = button.gallery
     assert gallery is not None
     assert button._menu.isVisible()
     assert list(gallery.cards) == list(THEMES.available_themes())
-    assert all(card.card_style == "chips" for card in gallery.cards.values())
-    assert [name for name, card in gallery.cards.items() if card.selected] == ["light"]
+    assert all(card.cardStyle() == "chips" for card in gallery.cards.values())
+    assert [name for name, card in gallery.cards.items() if card.isSelected()] == ["light"]
 
     # popup is sized as a 4-column grid
     width, height = SWATCH_CARD_SIZES["chips"]
@@ -51,7 +51,7 @@ def test_gallery_button_click_card_activates_theme(qtbot) -> None:
     qtbot.mouseClick(button.gallery.cards["dracula"], Qt.MouseButton.LeftButton)
 
     assert selected == ["dracula"]
-    assert button.state == "dracula"
+    assert button.currentState() == "dracula"
     assert THEMES.theme == "dracula"
     assert not menu.isVisible()
 
@@ -65,12 +65,12 @@ def test_gallery_button_without_auto_connect_only_emits(qtbot) -> None:
         button.gallery.cards["monokai"].evt_clicked.emit("monokai")
 
     assert blocker.args == ["monokai"]
-    assert button.state == "monokai"
+    assert button.currentState() == "monokai"
     assert THEMES.theme == "light"
 
     # reopening marks the button state as selected, not the active theme
     button.set_and_show_menu()
-    assert [name for name, card in button.gallery.cards.items() if card.selected] == ["monokai"]
+    assert [name for name, card in button.gallery.cards.items() if card.isSelected()] == ["monokai"]
     button._menu.close()
 
 

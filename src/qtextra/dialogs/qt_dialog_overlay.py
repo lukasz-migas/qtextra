@@ -7,6 +7,7 @@ from qtpy.QtGui import QColor, QMouseEvent
 from qtpy.QtWidgets import QFrame, QGraphicsDropShadowEffect, QSizePolicy, QStackedWidget, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import renamed_property
 
 
 class QtOverlayWidget(QWidget):
@@ -106,15 +107,17 @@ class QtOverlayWidget(QWidget):
         current = self.stack.currentWidget()
         return next((tab for tab, (_, page) in self._pages.items() if page is current), None)
 
-    @property
-    def is_open(self) -> bool:
+    def isOpen(self) -> bool:
         """Return whether the user wants the card open."""
         return self._open
 
-    @property
-    def is_minimized(self) -> bool:
+    is_open = renamed_property(isOpen)
+
+    def isCollapsed(self) -> bool:
         """Return whether the card is collapsed to its header."""
         return self.body.isHidden()
+
+    is_minimized = renamed_property(isCollapsed)
 
     def set_open(self, is_open: bool) -> None:
         """Open or close the card; it only becomes visible when a page is available."""

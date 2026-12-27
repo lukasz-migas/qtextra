@@ -16,13 +16,14 @@ from qtpy.QtWidgets import (
 )
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin
 from qtextra.widgets.qt_dict_tag_editor import DictTagValue
 
 VALUE_ROLE = Qt.ItemDataRole.UserRole + 1
 PRESENT_ROLE = Qt.ItemDataRole.UserRole + 2
 
 
-class QtMultiDictTagViewer(QWidget):
+class QtMultiDictTagViewer(QWidget, QtNamesMixin):
     """Read-only searchable viewer for multiple dictionaries."""
 
     evt_items_changed = Signal(dict)

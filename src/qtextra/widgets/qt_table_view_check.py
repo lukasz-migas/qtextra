@@ -39,6 +39,7 @@ from qtpy.QtWidgets import (
 )
 from superqt.utils import ensure_main_thread
 
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config import THEMES
 from qtextra.helpers import get_text, make_qta_icon, qt_signals_blocked
 from qtextra.utils.table_config import TableConfig
@@ -542,7 +543,7 @@ class MultiFilterMode(StrEnum):
     AND = "AND"
 
 
-class FilterProxyModelBase(QSortFilterProxyModel):
+class FilterProxyModelBase(QSortFilterProxyModel, QtNamesMixin):
     """Base class for filters."""
 
     compare_func: ty.Callable[[ty.Iterable[bool]], bool]
@@ -554,18 +555,19 @@ class FilterProxyModelBase(QSortFilterProxyModel):
     def __init__(self, *args: ty.Any, mode: MultiFilterMode = MultiFilterMode.AND, **kwargs: ty.Any):
         QSortFilterProxyModel.__init__(self, *args, **kwargs)
         self._multi_filter_mode = mode
-        self.multi_filter_mode = mode
+        self.setMultiFilterMode(mode)
 
-    @property
-    def multi_filter_mode(self) -> MultiFilterMode:
+    def multiFilterMode(self) -> MultiFilterMode:
         """Return multi filter mode."""
         return self._multi_filter_mode
 
-    @multi_filter_mode.setter
-    def multi_filter_mode(self, value: MultiFilterMode) -> None:
+    def setMultiFilterMode(self, value: MultiFilterMode) -> None:
+        """Set multi filter mode."""
         self._multi_filter_mode = value
-        self.is_multi_or = self.multi_filter_mode == MultiFilterMode.OR
+        self.is_multi_or = self.multiFilterMode() == MultiFilterMode.OR
         self.compare_func = any if self.is_multi_or else all
+
+    multi_filter_mode = renamed_property(multiFilterMode, setMultiFilterMode)
 
     def sort(self, column: int, order: Qt.SortOrder | None = None) -> None:
         """Sort table."""
@@ -768,7 +770,7 @@ class SingleColumnMultiValueProxyModel(FilterProxyModelBase):
         return self.compare_func(results)
 
 
-class QtCheckableItemModel(ColumnColorModelMixin, QAbstractTableModel):
+class QtCheckableItemModel(ColumnColorModelMixin, QAbstractTableModel, QtNamesMixin):
     """Checkable item model."""
 
     # sorting reorders rows in-place, so cached column colors must follow
@@ -926,15 +928,17 @@ class QtCheckableItemModel(ColumnColorModelMixin, QAbstractTableModel):
             fl |= Qt.ItemFlag.ItemIsEditable
         return fl
 
-    @property
-    def n_checked(self) -> int:
+    def checkedCount(self) -> int:
         """Return of checked elements."""
         return [row[0] for row in self._table].count(True)
 
-    @property
-    def n_unchecked(self) -> int:
+    n_checked = renamed_property(checkedCount)
+
+    def uncheckedCount(self) -> int:
         """Return count of unchecked elements."""
         return [row[0] for row in self._table].count(False)
+
+    n_unchecked = renamed_property(uncheckedCount)
 
     def rowCount(self, parent: QModelIndex | None = None, **kwargs: ty.Any) -> int:
         """Return number of rows."""
@@ -1126,7 +1130,7 @@ class QtCheckableItemModel(ColumnColorModelMixin, QAbstractTableModel):
     def toggle_all_rows(self) -> None:
         """Check all rows in the table."""
         if self.state is None:
-            self.state = self.n_checked == self.rowCount()
+            self.state = self.checkedCount() == self.rowCount()
         self.state = not self.state
         self._set_all_rows_checked(self.state)
 
@@ -1227,7 +1231,7 @@ class QtCheckableItemModel(ColumnColorModelMixin, QAbstractTableModel):
         self.layoutChanged.emit()
 
 
-class QtCheckableTableView(TableHeaderMenuMixin, QTableView):
+class QtCheckableTableView(TableHeaderMenuMixin, QTableView, QtNamesMixin):
     """Checkbox table.
 
     Right-clicking a column header opens a menu to sort, filter (when a ``MultiColumnSingleValueProxyModel`` is
@@ -1278,7 +1282,7 @@ class QtCheckableTableView(TableHeaderMenuMixin, QTableView):
         self.doubleClicked.connect(self._emit_double_clicked_row)
         self.clicked.connect(self.on_table_clicked)
         if self._sortable:
-            self.header.sectionClicked.connect(self.sortByColumn)
+            self.horizontalHeader().sectionClicked.connect(self.sortByColumn)
         if self._double_click_to_check:
             self.doubleClicked.connect(self._on_check_row)
         self._init_header_menu()
@@ -1324,15 +1328,17 @@ class QtCheckableTableView(TableHeaderMenuMixin, QTableView):
         row_id = evt.row()
         self.update_value(row_id, 0, not self.is_checked(row_id))
 
-    @property
-    def n_rows(self) -> int:
+    def rowCount(self) -> int:
         """Return the number of rows in the table."""
         return self.row_count()
 
-    @property
-    def n_cols(self) -> int:
+    n_rows = renamed_property(rowCount)
+
+    def columnCount(self) -> int:
         """Return the number of columns in the table."""
         return self.column_count()
+
+    n_cols = renamed_property(columnCount)
 
     def column_count(self) -> int:
         """Return the number columns."""
@@ -1351,15 +1357,8 @@ class QtCheckableTableView(TableHeaderMenuMixin, QTableView):
             return model.rowCount()
         return 0
 
-    @property
-    def header(self):
-        """Return header."""
-        return self.horizontalHeader()
-
-    @property
-    def index(self) -> QHeaderView:
-        """Return index."""
-        return self.verticalHeader()
+    header = renamed_property(lambda self: self.horizontalHeader(), use="horizontalHeader()")
+    index = renamed_property(lambda self: self.verticalHeader(), use="verticalHeader()")
 
     def model(self) -> QtCheckableItemModel:
         """Return instance of model."""
@@ -1398,7 +1397,7 @@ class QtCheckableTableView(TableHeaderMenuMixin, QTableView):
         # Get hook for the header
         config: TableConfig | None = self._config
         n_cols = self.column_count()
-        header = self.header
+        header = self.horizontalHeader()
         # 25 px is the optimal size for checkbox
         header.setMinimumSectionSize(25)
 
@@ -1453,21 +1452,21 @@ class QtCheckableTableView(TableHeaderMenuMixin, QTableView):
     def set_column_resize_mode(self, index: int, mode: QHeaderView.ResizeMode = QHeaderView.ResizeMode.Stretch):
         """Set column resize mode."""
         if self._is_init:
-            self.header.setSectionResizeMode(index, mode)
+            self.horizontalHeader().setSectionResizeMode(index, mode)
 
     def on_check(self, row: int, value: bool) -> None:
         """Check."""
         self.evt_checked.emit(row, value)
 
-    @property
-    def config(self) -> TableConfig | None:
+    def tableConfig(self) -> TableConfig | None:
         """Return the column configuration (None if the table was set up without one)."""
         return self._config
 
-    @config.setter
-    def config(self, config: TableConfig | None) -> None:
+    def _setTableConfig(self, config: TableConfig | None) -> None:
         """Store the column configuration without rebuilding the table (use `set_config` to apply it)."""
         self._config = config
+
+    config = renamed_property(tableConfig, _setTableConfig, set_use="set_config(...)` or `__init__(config=...)")
 
     def set_config(self, config: TableConfig) -> None:
         """Replace the column configuration and rebuild the table.
@@ -1627,7 +1626,7 @@ class QtCheckableTableView(TableHeaderMenuMixin, QTableView):
 
     def add_data(self, data: list[list]) -> None:
         """Add data."""
-        n_items = self.n_rows
+        n_items = self.rowCount()
         self._validate_data(data)
         self.model().add_data(data)
         if n_items == 0:
@@ -1636,7 +1635,7 @@ class QtCheckableTableView(TableHeaderMenuMixin, QTableView):
     def _validate_data(self, data: list, n_cols: int | None = None) -> None:
         """Validate data."""
         if n_cols is None:
-            n_cols = len(self._header_columns) if self._header_columns is not None else self.n_cols
+            n_cols = len(self._header_columns) if self._header_columns is not None else self.columnCount()
         for _data in data:
             if len(_data) != n_cols:
                 logger.warning("Data is of incorrect size")
@@ -1701,14 +1700,14 @@ class QtCheckableTableView(TableHeaderMenuMixin, QTableView):
     def get_col_data(self, col_id: int) -> list[ty.Any]:
         """Get data from model."""
         data = self.model().get_data()
-        if col_id < self.n_cols:
+        if col_id < self.columnCount():
             data = [row[col_id] for row in data]
         return data
 
     def get_row_data(self, row_id: int) -> list:
         """Get data from model."""
         data = self.model().get_data()
-        if row_id < self.n_rows:
+        if row_id < self.rowCount():
             data = data[row_id]
         return data
 
@@ -1722,7 +1721,7 @@ class QtCheckableTableView(TableHeaderMenuMixin, QTableView):
     def get_value(self, col_id: int, row_id: int) -> ty.Any:
         """Get data from model."""
         data = self.model().get_data()
-        if row_id < self.n_rows and col_id < self.n_cols:
+        if row_id < self.rowCount() and col_id < self.columnCount():
             data = data[row_id][col_id]
         return data
 
@@ -1767,8 +1766,8 @@ class QtCheckableTableView(TableHeaderMenuMixin, QTableView):
 
     def update_column(self, col: int, values: list, match_to_sort: bool = True, block_signals: bool = False) -> None:
         """Update entire row."""
-        assert len(values) == self.n_rows, (
-            f"Tried to set incorrect number of rows. Expected {self.n_rows} - got {len(values)}"
+        assert len(values) == self.rowCount(), (
+            f"Tried to set incorrect number of rows. Expected {self.rowCount()} - got {len(values)}"
         )
         model = self.model()
         with qt_signals_blocked(model, block_signals=block_signals):
@@ -1812,15 +1811,16 @@ class QtCheckableTableView(TableHeaderMenuMixin, QTableView):
                 return i
         return -1
 
-    def sortByColumn(self, index: int) -> None:
-        """Override method."""
+    def sortByColumn(self, index: int, order: Qt.SortOrder | None = None) -> None:
+        """Sort by column, using the order shown in the header when `order` is not given."""
         if index == 0 and self.checkable:
-            self.header.setSortIndicatorShown(False)
+            self.horizontalHeader().setSortIndicatorShown(False)
             if self.enable_all_check:
                 self.model().toggle_all_rows()
             return None
-        self.header.setSortIndicatorShown(True)
-        order = self.horizontalHeader().sortIndicatorOrder()
+        self.horizontalHeader().setSortIndicatorShown(True)
+        if order is None:
+            order = self.horizontalHeader().sortIndicatorOrder()
         return QTableView.sortByColumn(self, index, order)
 
     def _can_sort_column(self, column: int) -> bool:
@@ -1832,7 +1832,7 @@ class QtCheckableTableView(TableHeaderMenuMixin, QTableView):
 
     def _sort_column(self, column: int, order: Qt.SortOrder) -> None:
         """Sort by a column in the given order."""
-        self.header.setSortIndicatorShown(True)
+        self.horizontalHeader().setSortIndicatorShown(True)
         QTableView.sortByColumn(self, column, order)
 
     def _add_filter_actions(self, menu: QMenu, column: int) -> bool:

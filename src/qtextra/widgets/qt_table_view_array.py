@@ -235,9 +235,10 @@ class QtArrayTableView(QTableView):
             self.horizontalHeader().sectionClicked.connect(self.sortByColumn)
             self.horizontalHeader().setSortIndicatorShown(True)
 
-    def sortByColumn(self, index: int) -> None:
-        """Override method."""
-        order = self.horizontalHeader().sortIndicatorOrder()
+    def sortByColumn(self, index: int, order: Qt.SortOrder | None = None) -> None:
+        """Sort by column, using the order shown in the header when `order` is not given."""
+        if order is None:
+            order = self.horizontalHeader().sortIndicatorOrder()
         return QTableView.sortByColumn(self, index, order)
 
     def keyReleaseEvent(self, event) -> None:

@@ -11,6 +11,7 @@ from qtpy.QtGui import QMouseEvent, QPainter, QPaintEvent, QPen
 from qtpy.QtWidgets import QHBoxLayout, QProgressBar, QSizePolicy, QVBoxLayout, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 
 
 def _format_remaining(seconds: float) -> str:
@@ -35,7 +36,7 @@ def _format_remaining(seconds: float) -> str:
     return " and ".join(parts[:2]) if len(parts) >= 2 else parts[0]
 
 
-class QtCircularCountdownWidget(QWidget):
+class QtCircularCountdownWidget(QWidget, QtNamesMixin):
     """A circular countdown that can optionally display the remaining time.
 
     Parameters
@@ -90,12 +91,13 @@ class QtCircularCountdownWidget(QWidget):
         """Return a useful default size for the indicator."""
         return QSize(48, 48)
 
-    @property
-    def remaining_ms(self) -> int:
+    def remainingMs(self) -> int:
         """Return remaining time in milliseconds, rounded up."""
         if self._deadline is not None:
             return min(math.ceil(self._remaining_ms), max(0, math.ceil((self._deadline - time.monotonic()) * 1000)))
         return max(0, math.ceil(self._remaining_ms))
+
+    remaining_ms = renamed_property(remainingMs)
 
     def start(self, remaining_ms: int | None = None) -> None:
         """Start or resume the countdown; restart it after expiry.
@@ -160,7 +162,7 @@ class QtCircularCountdownWidget(QWidget):
     def _on_tick(self) -> None:
         if self._deadline is None:
             return
-        if self.remaining_ms <= 0:
+        if self.remainingMs() <= 0:
             self._expire()
         else:
             self.update()
@@ -180,7 +182,7 @@ class QtCircularCountdownWidget(QWidget):
         """Return text only when it fits inside the ring."""
         if not self._show_time or diameter <= 20:
             return ""
-        seconds = math.ceil(self.remaining_ms / 1000)
+        seconds = math.ceil(self.remainingMs() / 1000)
         minutes, seconds = divmod(seconds, 60)
         hours, minutes = divmod(minutes, 60)
         text = f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes}:{seconds:02d}"
@@ -210,7 +212,7 @@ class QtCircularCountdownWidget(QWidget):
         painter.setPen(track_pen)
         painter.drawEllipse(bounds)
 
-        fraction = min(1.0, self.remaining_ms / self._duration_ms) if self._duration_ms else 0.0
+        fraction = min(1.0, self.remainingMs() / self._duration_ms) if self._duration_ms else 0.0
         if fraction > 0:
             progress_pen = QPen(self._themes.get_qt_color("progress"))
             progress_pen.setWidthF(stroke)
@@ -228,7 +230,7 @@ class QtCircularCountdownWidget(QWidget):
             painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, text)
 
 
-class QtCountdownWidget(QWidget):
+class QtCountdownWidget(QWidget, QtNamesMixin):
     """Widget that displays remaining time until an upcoming event.
 
     Shows a label with a human-readable countdown and a thin progress bar
@@ -310,18 +312,18 @@ class QtCountdownWidget(QWidget):
         self._remaining_seconds = self._total_seconds
         self._update_display()
 
-    @property
-    def message(self) -> str:
+    def currentMessage(self) -> str:
         """Prefix message shown before the remaining time."""
         return self._message
 
-    @message.setter
-    def message(self, value: str) -> None:
+    def setMessage(self, value: str) -> None:
+        """Set message."""
         self._message = value
         self._update_display()
 
-    @property
-    def label_visible(self) -> bool:
+    message = renamed_property(currentMessage, setMessage)
+
+    def isLabelVisible(self) -> bool:
         """Whether the text label is visible.
 
         Uses ``not isHidden()`` so it reflects the explicit show/hide state
@@ -329,14 +331,17 @@ class QtCountdownWidget(QWidget):
         """
         return not self._label.isHidden()
 
-    @label_visible.setter
-    def label_visible(self, value: bool) -> None:
+    def setLabelVisible(self, value: bool) -> None:
+        """Set label visible."""
         self._label.setVisible(value)
 
-    @property
-    def remaining_seconds(self) -> float:
+    label_visible = renamed_property(isLabelVisible, setLabelVisible)
+
+    def remainingSeconds(self) -> float:
         """Remaining time in seconds."""
         return self._remaining_seconds
+
+    remaining_seconds = renamed_property(remainingSeconds)
 
     def _on_tick(self) -> None:
         self._remaining_seconds = max(0.0, self._remaining_seconds - self._tick_interval_ms / 1000.0)
@@ -378,7 +383,7 @@ if __name__ == "__main__":  # pragma: no cover
         btn_reset = hp.make_btn(frame, "Reset (60s)")
         btn_reset.clicked.connect(lambda: countdown.reset(60))
         btn_toggle = hp.make_btn(frame, "Toggle label")
-        btn_toggle.clicked.connect(lambda: setattr(countdown, "label_visible", not countdown.label_visible))
+        btn_toggle.clicked.connect(lambda: countdown.setLabelVisible(not countdown.isLabelVisible()))
 
         btn_row = QHBoxLayout()
         btn_row.addWidget(btn_start)

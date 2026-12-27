@@ -8,6 +8,7 @@ from qtpy.QtCore import QEvent, QPointF, QSize, Qt, Signal
 from qtpy.QtGui import QColor, QMovie, QPainter, QPolygonF
 from qtpy.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QStyle, QStyleOptionButton, QWidget
 
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.config import THEMES
 
 
@@ -138,7 +139,7 @@ class QtPushButton(QPushButton):
         set_properties(self, {"right_click": True})
 
 
-class QtActivePushButton(QtPushButton):
+class QtActivePushButton(QtPushButton, QtNamesMixin):
     """Qt button with activity indicator built-in."""
 
     _pixmap = None
@@ -149,22 +150,23 @@ class QtActivePushButton(QtPushButton):
 
         self.loading_movie = make_gif(which)
         self.loading_movie.frameChanged.connect(self._update_icon)
-        self.active = False
+        self.setActive(False)
 
     def _update_icon(self, _frame: int) -> None:
         """Update frame."""
         self.setIcon(self.loading_movie.currentPixmap())
 
-    @property
-    def active(self) -> bool:
+    def isActive(self) -> bool:
         """Update the state of the loading label."""
         return self.loading_movie.state() == QMovie.MovieState.Running  # type: ignore[no-any-return]
 
-    @active.setter
-    def active(self, value: bool) -> None:
+    def setActive(self, value: bool) -> None:
+        """Set active."""
         self.loading_movie.start() if value else self.loading_movie.stop()
         if not value:
             self.setIcon(None)
+
+    active = renamed_property(isActive, setActive)
 
     def setIcon(self, icon):
         """Set icon."""
@@ -194,7 +196,7 @@ if __name__ == "__main__":  # pragma: no cover
     from qtextra.utils.dev import qframe
 
     def _test():
-        btn2.active = not btn2.active
+        btn2.setActive(not btn2.isActive())
 
     def _test2():
         print("clicked")

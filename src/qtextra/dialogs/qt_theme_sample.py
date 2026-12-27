@@ -232,7 +232,7 @@ class QtSampleWidget(QWidget):
         progress_btn = QtActiveProgressBarButton(self, text="Sync project")
         progress_btn.setRange(0, 5)
         progress_btn.setValue(2)
-        progress_btn.active = True
+        progress_btn.setActive(True)
         layout.addWidget(progress_btn)
 
         color_row = hp.make_h_layout(

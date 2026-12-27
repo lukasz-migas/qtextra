@@ -6,8 +6,10 @@ from qtpy.QtCore import QEasingCurve, QEvent, QPropertyAnimation, QRectF, Qt
 from qtpy.QtGui import QColor, QPainter
 from qtpy.QtWidgets import QProgressBar
 
+from qtextra._compat import QtNamesMixin, renamed_property
 
-class QtLineProgressBar(QProgressBar):
+
+class QtLineProgressBar(QProgressBar, QtNamesMixin):
     """Thin progress bar."""
 
     Direction = 0
@@ -36,15 +38,16 @@ class QtLineProgressBar(QProgressBar):
         self.animation.setStartValue(0)
         self.animation.setEndValue(255)
 
-    @property
-    def alpha(self):
+    def currentAlpha(self):
         """Return alpha."""
         return self._alpha
 
-    @alpha.setter
-    def alpha(self, alpha):
+    def setAlpha(self, alpha):
+        """Set alpha."""
         self._alpha = alpha
         QProgressBar.update(self)
+
+    alpha = renamed_property(currentAlpha, setAlpha)
 
     def paintEvent(self, _):
         """Paint event."""

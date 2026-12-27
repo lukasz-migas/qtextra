@@ -37,6 +37,7 @@ from qtpy.QtWidgets import (
 )
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.assets import get_icon
 from qtextra.config import THEMES
 from qtextra.typing import QtaSizePreset
@@ -318,25 +319,26 @@ class QtTogglePushButton(QtImagePushButton):
         super().__init__(*args, **kwargs)
         if auto_connect:
             self.auto_connect()
-        self.state = state
+        self.setState(state)
 
-    @property
-    def state(self) -> bool:
+    def currentState(self) -> bool:
         """Get state."""
         return self._state
 
-    @state.setter
-    def state(self, value: bool) -> None:
+    def _setState(self, value: bool) -> None:
+        """Set state."""
         changed = value != self._state
         self._state = value
         self.set_qta(self.ICON_ON if value else self.ICON_OFF)
         if changed:
             self.evt_toggled.emit(value)
 
+    state = renamed_property(currentState, _setState, set_use="setState(...)")
+
     def set_state(self, state: bool, trigger: bool = True) -> None:
         """Set state."""
         with hp.qt_signals_blocked(self, block_signals=not trigger):
-            self.state = state
+            self._setState(state)
 
     def auto_connect(self) -> None:
         """Automatically connect."""
@@ -344,7 +346,7 @@ class QtTogglePushButton(QtImagePushButton):
 
     def toggle_state(self) -> None:
         """Toggle state."""
-        self.state = not self.state
+        self.setState(not self.currentState())
 
     # Alias methods to offer Qt-like interface
     setState = set_state
@@ -361,14 +363,15 @@ class QtAnimationPlayButton(QtTogglePushButton):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
 
-    @property
-    def playing(self) -> bool:
+    def isPlaying(self) -> bool:
         """Get playing state."""
-        return self.state
+        return self.currentState()
 
-    @playing.setter
-    def playing(self, state: bool) -> None:
-        self.state = state
+    def setPlaying(self, state: bool) -> None:
+        """Set playing."""
+        self.setState(state)
+
+    playing = renamed_property(isPlaying, setPlaying)
 
 
 class QtPauseButton(QtTogglePushButton):
@@ -380,14 +383,15 @@ class QtPauseButton(QtTogglePushButton):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
 
-    @property
-    def paused(self) -> bool:
+    def isPaused(self) -> bool:
         """Get playing state."""
-        return self.state
+        return self.currentState()
 
-    @paused.setter
-    def paused(self, state: bool) -> None:
-        self.state = state
+    def setPaused(self, state: bool) -> None:
+        """Set paused."""
+        self.setState(state)
+
+    paused = renamed_property(isPaused, setPaused)
 
 
 class QtLockButton(QtTogglePushButton):
@@ -399,14 +403,15 @@ class QtLockButton(QtTogglePushButton):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
 
-    @property
-    def locked(self) -> bool:
+    def isLocked(self) -> bool:
         """Get playing state."""
-        return self.state
+        return self.currentState()
 
-    @locked.setter
-    def locked(self, state: bool) -> None:
-        self.state = state
+    def setLocked(self, state: bool) -> None:
+        """Set locked."""
+        self.setState(state)
+
+    locked = renamed_property(isLocked, setLocked)
 
 
 class QtThemeButton(QtTogglePushButton):
@@ -418,14 +423,15 @@ class QtThemeButton(QtTogglePushButton):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
 
-    @property
-    def dark(self) -> bool:
+    def isDark(self) -> bool:
         """Get playing state."""
-        return self.state
+        return self.currentState()
 
-    @dark.setter
-    def dark(self, state: bool) -> None:
-        self.state = state
+    def setDark(self, state: bool) -> None:
+        """Set dark."""
+        self.setState(state)
+
+    dark = renamed_property(isDark, setDark)
 
 
 class QtAndOrButton(QtTogglePushButton):
@@ -437,14 +443,15 @@ class QtAndOrButton(QtTogglePushButton):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
 
-    @property
-    def dark(self) -> bool:
+    def isDark(self) -> bool:
         """Get playing state."""
-        return self.state
+        return self.currentState()
 
-    @dark.setter
-    def dark(self, state: bool) -> None:
-        self.state = state
+    def setDark(self, state: bool) -> None:
+        """Set dark."""
+        self.setState(state)
+
+    dark = renamed_property(isDark, setDark)
 
 
 class QtExpandButton(QtTogglePushButton):
@@ -456,14 +463,15 @@ class QtExpandButton(QtTogglePushButton):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
 
-    @property
-    def expanded(self) -> bool:
+    def isExpanded(self) -> bool:
         """Get state."""
-        return self.state
+        return self.currentState()
 
-    @expanded.setter
-    def expanded(self, state: bool) -> None:
-        self.state = state
+    def setExpanded(self, state: bool) -> None:
+        """Set expanded."""
+        self.setState(state)
+
+    expanded = renamed_property(isExpanded, setExpanded)
 
 
 class QtUnfoldButton(QtTogglePushButton):
@@ -475,14 +483,15 @@ class QtUnfoldButton(QtTogglePushButton):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
 
-    @property
-    def expanded(self) -> bool:
+    def isExpanded(self) -> bool:
         """Get state."""
-        return self.state
+        return self.currentState()
 
-    @expanded.setter
-    def expanded(self, state: bool) -> None:
-        self.state = state
+    def setExpanded(self, state: bool) -> None:
+        """Set expanded."""
+        self.setState(state)
+
+    expanded = renamed_property(isExpanded, setExpanded)
 
 
 class QtSortButton(QtTogglePushButton):
@@ -504,14 +513,14 @@ class QtToggleButton(QtTogglePushButton):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
 
-    @property  # type: ignore[override]
-    def toggled(self) -> bool:
+    # there is no `toggled` property, because it would hide the Qt signal with the same name
+    def isToggled(self) -> bool:
         """Get toggle state."""
-        return self.state
+        return self.currentState()
 
-    @toggled.setter
-    def toggled(self, state: bool) -> None:
-        self.state = state
+    def setToggled(self, state: bool) -> None:
+        """Set toggle state."""
+        self._setState(state)
 
 
 class QtVerticalDirectionButton(QtTogglePushButton):
@@ -523,19 +532,17 @@ class QtVerticalDirectionButton(QtTogglePushButton):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
 
-    @property
-    def up(self) -> bool:
+    def isUp(self) -> bool:
         """Get toggle state."""
-        return self.state
+        return self.currentState()
 
-    @up.setter
-    def up(self, state: bool) -> None:
-        self.state = state
+    def setUp(self, state: bool) -> None:
+        """Set up."""
+        self.setState(state)
 
-    @property
-    def down(self) -> bool:
-        """Get toggle state."""
-        return not self.up
+    up = renamed_property(isUp, setUp)
+
+    down = renamed_property(lambda self: not self.isUp(), use="not isUp()")
 
 
 class QtHorizontalDirectionButton(QtTogglePushButton):
@@ -547,19 +554,17 @@ class QtHorizontalDirectionButton(QtTogglePushButton):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
 
-    @property
-    def right(self) -> bool:
+    def isRight(self) -> bool:
         """Get toggle state."""
-        return self.state
+        return self.currentState()
 
-    @right.setter
-    def right(self, state: bool) -> None:
-        self.state = state
+    def setRight(self, state: bool) -> None:
+        """Set right."""
+        self.setState(state)
 
-    @property
-    def left(self) -> bool:
-        """Get toggle state."""
-        return not self.left
+    right = renamed_property(isRight, setRight)
+
+    left = renamed_property(lambda self: not self.isRight(), use="not isRight()")
 
 
 class QtVisibleButton(QtTogglePushButton):
@@ -571,19 +576,9 @@ class QtVisibleButton(QtTogglePushButton):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
 
-    @property
-    def visible(self) -> bool:
-        """Get toggle state."""
-        return self.state
+    visible = renamed_property(QtTogglePushButton.currentState, QtTogglePushButton._setState, set_use="setState(...)")
 
-    @visible.setter
-    def visible(self, state: bool) -> None:
-        self.state = state
-
-    @property
-    def hidden(self) -> bool:
-        """Get toggle state."""
-        return not self.visible
+    hidden = renamed_property(lambda self: not self.currentState(), use="not currentState()")
 
 
 class QtHiddenButton(QtTogglePushButton):
@@ -595,19 +590,9 @@ class QtHiddenButton(QtTogglePushButton):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
 
-    @property
-    def hidden(self) -> bool:
-        """Get toggle state."""
-        return self.state
+    hidden = renamed_property(QtTogglePushButton.currentState, QtTogglePushButton._setState, set_use="setState(...)")
 
-    @hidden.setter
-    def hidden(self, state: bool) -> None:
-        self.state = state
-
-    @property
-    def visible(self) -> bool:
-        """Get toggle state."""
-        return not self.state
+    visible = renamed_property(lambda self: not self.currentState(), use="not currentState()")
 
 
 class QtFilterButton(QtTogglePushButton):
@@ -632,14 +617,15 @@ class QtPinButton(QtTogglePushButton):
             self.ICON_ON = "pin_on_color"
             self.ICON_OFF = "pin_off_color"
 
-    @property
-    def pin(self) -> bool:
+    def isPinned(self) -> bool:
         """Get toggle state."""
-        return self.state
+        return self.currentState()
 
-    @pin.setter
-    def pin(self, state: bool) -> None:
-        self.state = state
+    def setPinned(self, state: bool) -> None:
+        """Set pinned."""
+        self.setState(state)
+
+    pin = renamed_property(isPinned, setPinned)
 
 
 class QtFullscreenButton(QtTogglePushButton):
@@ -651,14 +637,9 @@ class QtFullscreenButton(QtTogglePushButton):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
 
-    @property
-    def fullscreen(self) -> bool:
-        """Get toggle state."""
-        return self.state
-
-    @fullscreen.setter
-    def fullscreen(self, state: bool) -> None:
-        self.state = state
+    fullscreen = renamed_property(
+        QtTogglePushButton.currentState, QtTogglePushButton._setState, set_use="setState(...)"
+    )
 
 
 class QtMinimizeButton(QtTogglePushButton):
@@ -670,14 +651,7 @@ class QtMinimizeButton(QtTogglePushButton):
     def __init__(self, *args: ty.Any, **kwargs: ty.Any):
         super().__init__(*args, **kwargs)
 
-    @property
-    def minimized(self) -> bool:
-        """Get toggle state."""
-        return self.state
-
-    @minimized.setter
-    def minimized(self, state: bool) -> None:
-        self.state = state
+    minimized = renamed_property(QtTogglePushButton.currentState, QtTogglePushButton._setState, set_use="setState(...)")
 
 
 class QtBoolButton(QtTogglePushButton):
@@ -740,7 +714,7 @@ class QtMultiStatePushButton(QtImagePushButton):
         self.setMouseTracking(True)
         default_state = self.get_default_state()
         if default_state:
-            self.state = default_state
+            self.setState(default_state)
 
     def get_default_state(self) -> str:
         """Return the initial state for the button."""
@@ -754,20 +728,21 @@ class QtMultiStatePushButton(QtImagePushButton):
         """Return the state-to-label mapping."""
         return self.STATE_TO_OPTION
 
-    @property
-    def state(self) -> str:
+    def currentState(self) -> str:
         """Get playing state."""
         return self._state
 
-    @state.setter
-    def state(self, state: str) -> None:
+    def _setState(self, state: str) -> None:
+        """Set state."""
         self._state = state
         self.set_qta(self.get_state_to_icon()[state])
         self.evt_changed.emit(state)
 
+    state = renamed_property(currentState, _setState, set_use="setState(...)")
+
     def set_state(self, state: str) -> None:
         """Set state."""
-        self.state = state
+        self._setState(state)
 
     def set_auto_show_menu_on_hover(self, enabled: bool) -> None:
         """Enable or disable automatically showing the menu when hovering."""
@@ -833,14 +808,15 @@ class QtPriorityButton(QtMultiStatePushButton):
     }
     STATE_TO_OPTION: ty.ClassVar[dict[str, str]] = {"low": "Low", "normal": "Normal", "high": "High"}
 
-    @property
-    def priority(self) -> str:
+    def currentPriority(self) -> str:
         """Get playing state."""
-        return self.state
+        return self.currentState()
 
-    @priority.setter
-    def priority(self, state: str) -> None:
-        self.state = state
+    def setPriority(self, state: str) -> None:
+        """Set priority."""
+        self.setState(state)
+
+    priority = renamed_property(currentPriority, setPriority)
 
 
 class QtStateButton(QtMultiStatePushButton):
@@ -915,7 +891,7 @@ class QtMultiThemeButton(QtMultiStatePushButton):
         if theme not in state_to_icon:
             return
         with hp.qt_signals_blocked(self):
-            self.state = theme
+            self.setState(theme)
 
     def auto_connect(self) -> None:
         """Automatically apply the selected theme."""
@@ -1007,7 +983,7 @@ class QtThemeGalleryButton(QtMultiThemeButton):
         )
         # the button state may differ from the active theme when auto_connect is off
         for name, card in gallery.cards.items():
-            card.set_selected(name == self.state)
+            card.set_selected(name == self.currentState())
         gallery.evt_theme_selected.connect(partial(self._on_gallery_selected, menu))
         hp.make_v_layout(gallery, margin=self.POPUP_MARGIN, parent=container)
 
@@ -1158,15 +1134,17 @@ class QtToolbarPushButton(QtImagePushButton):
         self.indicator = indicator_type
         self.start_pulse() if self.indicator else self.stop_pulse()
 
-    @property
-    def indicator_color(self) -> QColor:
+    def indicatorColor(self) -> QColor:
         """Indicator color."""
         return QColor(THEMES.get_hex_color(INDICATOR_TYPES[self.indicator]))
 
-    @property
-    def edge_color(self) -> QColor:
+    indicator_color = renamed_property(indicatorColor)
+
+    def edgeColor(self) -> QColor:
         """Edge color."""
         return QColor(THEMES.get_hex_color(INDICATOR_TYPES[self.indicator]))
+
+    edge_color = renamed_property(edgeColor)
 
     def paintEvent(self, *args: ty.Any) -> None:
         """Paint event."""
@@ -1180,8 +1158,8 @@ class QtToolbarPushButton(QtImagePushButton):
 
             paint = QPainter(self)
             pen = paint.pen()
-            pen.setColor(self.edge_color)
-            brush = QBrush(self.indicator_color)
+            pen.setColor(self.edgeColor())
+            brush = QBrush(self.indicatorColor())
             paint.setBrush(brush)
             paint.setPen(pen)
             paint.drawEllipse(pos, radius, radius)
@@ -1208,7 +1186,7 @@ class QtToolbarPushButton(QtImagePushButton):
     stopPulse = stop_pulse
 
 
-class QtLabelledToolbarPushButton(QWidget):
+class QtLabelledToolbarPushButton(QWidget, QtNamesMixin):
     """A push button with a label.
 
     The wrapper owns the hover and active (checked) styling so that the icon and the label are highlighted
@@ -1317,10 +1295,11 @@ class QtLabelledToolbarPushButton(QWidget):
         """Programmatically click the icon button."""
         self.image_btn.click()
 
-    @property
-    def has_right_click(self) -> bool:
+    def hasRightClick(self) -> bool:
         """Return whether a right-click handler was connected via `connect_to_right_click`."""
         return self.image_btn.has_right_click
+
+    has_right_click = renamed_property(hasRightClick)
 
     def connect_to_right_click(self, func: ty.Callable) -> None:
         """Connect function to right-click on the icon or label."""
@@ -1354,16 +1333,17 @@ class QtLabelledToolbarPushButton(QWidget):
             self.image_btn.on_right_click()
         super().mousePressEvent(evt)  # type: ignore[arg-type]
 
-    @property
-    def label_hidden(self) -> bool:
+    def isLabelHidden(self) -> bool:
         """Get label hidden state."""
         return self._label_hidden
 
-    @label_hidden.setter
-    def label_hidden(self, value: bool) -> None:
+    def setLabelHidden(self, value: bool) -> None:
+        """Set label hidden."""
         self._label_hidden = value
         self.label.setHidden(value)
         self.updateGeometry()
+
+    label_hidden = renamed_property(isLabelHidden, setLabelHidden)
 
     def set_label(self, text: str) -> None:
         """Set label."""
@@ -1371,16 +1351,17 @@ class QtLabelledToolbarPushButton(QWidget):
         self._update_label_geometry()
         self.updateGeometry()
 
-    @property
-    def elide(self) -> bool:
+    def isElideEnabled(self) -> bool:
         """Get elide state."""
         return self._elide
 
-    @elide.setter
-    def elide(self, value: bool) -> None:
+    def setElideEnabled(self, value: bool) -> None:
+        """Set elide enabled."""
         self._elide = value
         self._update_label_geometry()
         self.updateGeometry()
+
+    elide = renamed_property(isElideEnabled, setElideEnabled)
 
     def set_default_size(
         self,
@@ -1502,7 +1483,7 @@ if __name__ == "__main__":  # pragma: no cover
             nonlocal toolbar_buttons
 
             for btn in toolbar_buttons:
-                btn.label_hidden = not btn.label_hidden
+                btn.setLabelHidden(not btn.isLabelHidden())
 
         toolbar_buttons = []
 

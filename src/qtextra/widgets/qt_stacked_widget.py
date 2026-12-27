@@ -1,5 +1,5 @@
 # ruff: noqa: D102,D417
-from qtpy.QtCore import QAbstractAnimation, QEasingCurve, QPoint, QPropertyAnimation, pyqtSignal
+from qtpy.QtCore import QAbstractAnimation, QEasingCurve, QPoint, QPropertyAnimation, Signal
 from qtpy.QtWidgets import QGraphicsOpacityEffect, QStackedWidget, QWidget
 
 
@@ -63,8 +63,8 @@ class PopUpAniInfo:
 class PopUpAniStackedWidget(QStackedWidget):
     """Stacked widget with pop up animation."""
 
-    aniFinished = pyqtSignal()
-    aniStart = pyqtSignal()
+    aniFinished = Signal()  # no `evt_` prefix
+    aniStart = Signal()  # no `evt_` prefix
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -208,6 +208,6 @@ class PopUpAniStackedWidget(QStackedWidget):
 
     def __onAniFinished(self):
         """Animation finished slot."""
-        self._ani.disconnect()
+        self._ani.finished.disconnect(self.__onAniFinished)
         super().setCurrentIndex(self._nextIndex)
         self.aniFinished.emit()

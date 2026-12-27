@@ -102,7 +102,7 @@ class QtProxySortCheckableTableView(QtCheckableTableView):
     def _visible_rows(self) -> list[int]:
         proxy = self.proxy_model()
         if proxy is None:
-            return list(range(self.n_rows))
+            return list(range(self.rowCount()))
         return [self._source_row_from_view_row(row) for row in range(proxy.rowCount())]
 
     def _resolve_row_for_update(self, row: int, match_to_sort: bool) -> int:
@@ -151,7 +151,7 @@ class QtProxySortCheckableTableView(QtCheckableTableView):
 
     def get_col_data(self, col_id: int) -> list[ty.Any]:
         """Get visible column data in the current sort/filter order."""
-        if col_id >= self.n_cols:
+        if col_id >= self.columnCount():
             return self.get_data()
         source = self.model().get_data()
         return [source[row][col_id] for row in self._visible_rows()]
@@ -166,7 +166,7 @@ class QtProxySortCheckableTableView(QtCheckableTableView):
     def get_value(self, col_id: int, row_id: int) -> ty.Any:
         """Get a visible cell value."""
         rows = self._visible_rows()
-        if row_id >= len(rows) or col_id >= self.n_cols:
+        if row_id >= len(rows) or col_id >= self.columnCount():
             return self.model().get_data()
         return self.model().get_data()[rows[row_id]][col_id]
 

@@ -28,8 +28,8 @@ def test_notification_badge_attaches_and_shows_dot(badge_host, qtbot):
 
     assert badge.widget() is target
     assert badge.isVisible() is True
-    assert badge.state == "warning"
-    assert badge.mode == "dot"
+    assert badge.currentState() == "warning"
+    assert badge.currentMode() == "dot"
     assert badge.sizeHint().width() == badge.sizeHint().height()
 
 
@@ -38,7 +38,7 @@ def test_notification_badge_count_mode_uses_text_and_caps_value(badge_host, qtbo
     badge = QtNotificationBadge(parent=host, widget=target, state="error", mode="count", size="xl", count=120)
     qtbot.addWidget(badge)
 
-    assert badge.count == 120
+    assert badge.currentCount() == 120
     assert badge._display_text == "99+"
     assert badge.sizeHint().width() >= badge.sizeHint().height()
 
@@ -96,7 +96,7 @@ def test_notification_badge_can_be_cleared(badge_host, qtbot):
 
     badge.clear()
 
-    assert badge.state == ""
+    assert badge.currentState() == ""
     assert badge.isVisible() is False
 
 
@@ -113,7 +113,7 @@ def test_notification_badge_auto_clears_on_click(qtbot):
 
     qtbot.mouseClick(target, Qt.MouseButton.LeftButton)
 
-    assert badge.state == ""
+    assert badge.currentState() == ""
     assert badge.isVisible() is False
 
 

@@ -140,7 +140,7 @@ class QtSelectionList(QWidget):
         )
         self.toolbar.add_widget(self.filter_by, stretch=True)
         self.toolbar.add_widget(self.info_label)
-        self.toolbar.max_size = self.filter_by.minimumHeight() + 2
+        self.toolbar.setMaxSize(self.filter_by.minimumHeight() + 2)
 
         if not self.allow_filter:
             self.toolbar.add_spacer()

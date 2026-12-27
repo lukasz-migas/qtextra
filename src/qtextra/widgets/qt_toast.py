@@ -88,7 +88,7 @@ class QtToast(SubWindowBase):
         self._title_label.adjustSize()
         self._message_label.setText(message)
         self._message_label.adjustSize()
-        self._icon_label.severity = str(icon)
+        self._icon_label.setSeverity(str(icon))
         self.adjustSize()
         self.move_to(self.POSITION)
         self.show()

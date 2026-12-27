@@ -9,6 +9,7 @@ from qtpy.QtCore import Qt, Signal  # type: ignore[attr-defined]
 from qtpy.QtWidgets import QFrame, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 
 SuccessObjName = "success_path"
 WarningObjName = "warning_path"
@@ -21,7 +22,7 @@ class DirectoryMessages:
     WILL_BE_CREATED = "This directory does not exist and will be created."
 
 
-class QtDirectoryWidget(QFrame):
+class QtDirectoryWidget(QFrame, QtNamesMixin):
     """Directory widget."""
 
     evt_checked = Signal(Path, bool)
@@ -85,20 +86,20 @@ class QtDirectoryWidget(QFrame):
 
         self._exist_obj_name = exist_obj_name
         self._not_exist_obj_name = WarningObjName if exist_obj_name == SuccessObjName else SuccessObjName
-        self.path = path
+        self.setPath(path)
 
-    @property
-    def is_checked(self) -> bool:
+    def isChecked(self) -> bool:
         """Flag to indicate if its checked."""
         return self.checkbox.isChecked()
 
-    @property
-    def path(self) -> Path:
+    is_checked = renamed_property(isChecked)
+
+    def currentPath(self) -> Path:
         """Return path."""
         return self._path
 
-    @path.setter
-    def path(self, value: str | Path) -> None:
+    def setPath(self, value: str | Path) -> None:
+        """Set path."""
         self._path = Path(value)
         self.path_label.setText(str(self._path))
         self.path_label.setToolTip(str(self._path))
@@ -108,10 +109,13 @@ class QtDirectoryWidget(QFrame):
         self.set_style(obj_name)
         self.open_btn.setVisible(exists)
 
-    @property
-    def is_new(self) -> bool:
+    path = renamed_property(currentPath, setPath)
+
+    def isNew(self) -> bool:
         """Check whether the specified path will be new."""
-        return not self.path.exists()
+        return not self.currentPath().exists()
+
+    is_new = renamed_property(isNew)
 
     def set_style(self, object_name: str) -> None:
         """Set a new style."""
@@ -129,14 +133,14 @@ class QtDirectoryWidget(QFrame):
 
     def _on_check(self) -> None:
         """Checked/unchecked event."""
-        self.evt_checked.emit(self.path, self.checkbox.isChecked())
+        self.evt_checked.emit(self.currentPath(), self.checkbox.isChecked())
         hp.disable_widgets(self.path_label, disabled=not self.checkbox.isChecked())
 
     def _on_edit(self) -> None:
         """Edit value."""
-        new_path = hp.get_text(self, "Modify the current path...", "Modify the current path", str(self.path))
+        new_path = hp.get_text(self, "Modify the current path...", "Modify the current path", str(self.currentPath()))
         if new_path is not None:
-            self.path = new_path
+            self.setPath(new_path)
 
     def _on_open(self) -> None:
         """Open the directory."""
@@ -146,7 +150,7 @@ class QtDirectoryWidget(QFrame):
             open_directory_universal(self._path)
 
 
-class QtDirectoryManager(QScrollArea):
+class QtDirectoryManager(QScrollArea, QtNamesMixin):
     """Directory manager."""
 
     # triggered whenever a new path is added
@@ -184,24 +188,27 @@ class QtDirectoryManager(QScrollArea):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self._layout = main_layout
 
-    @property
-    def paths(self) -> list[Path]:
+    def pathList(self) -> list[Path]:
         """Return list of paths."""
         return list(self.widgets.keys())
 
-    @property
-    def checked_paths(self) -> list[Path]:
-        """Return the list of paths that are checked."""
-        return [widget.path for widget in self.widgets.values() if widget.is_checked]
+    paths = renamed_property(pathList)
 
-    @property
-    def n_new(self) -> int:
+    def checkedPaths(self) -> list[Path]:
+        """Return the list of paths that are checked."""
+        return [widget.currentPath() for widget in self.widgets.values() if widget.isChecked()]
+
+    checked_paths = renamed_property(checkedPaths)
+
+    def newCount(self) -> int:
         """Return the total count of new directories."""
-        return sum([widget.is_new for widget in self.widgets.values()])
+        return sum([widget.isNew() for widget in self.widgets.values()])
+
+    n_new = renamed_property(newCount)
 
     def clear(self) -> None:
         """Remove all directories."""
-        paths = self.paths
+        paths = self.pathList()
         for path in paths:
             self.remove_path(path)
 
@@ -217,18 +224,18 @@ class QtDirectoryManager(QScrollArea):
         """
         widget = QtDirectoryWidget(path, exist_obj_name=self._exist_obj_name, parent=self)
         widget.checkbox.setChecked(checked)
-        self.widgets[widget.path] = widget
+        self.widgets[widget.currentPath()] = widget
         self._layout.insertWidget(0, widget)
-        self.evt_added.emit(widget.path)
+        self.evt_added.emit(widget.currentPath())
 
     def update_path(self, old_path: PathLike, new_path: PathLike) -> None:
         """Update path widget."""
         old_path = Path(old_path)
         widget = self.widgets.pop(old_path, None)
         if widget:
-            widget.path = new_path
-            self.widgets[widget.path] = widget
-            self.evt_update.emit(widget.path)
+            widget.setPath(new_path)
+            self.widgets[widget.currentPath()] = widget
+            self.evt_update.emit(widget.currentPath())
 
     def remove_path(self, path: PathLike) -> None:
         """Remove the widget."""
@@ -263,7 +270,7 @@ class QtDirectoryManager(QScrollArea):
         path = Path(path)
         widget = self.widgets.get(path, None)
         if widget:
-            return widget.is_checked
+            return widget.isChecked()
         return False
 
 
@@ -271,7 +278,7 @@ if __name__ == "__main__":  # pragma: no cover
 
     def _main():  # type: ignore[no-untyped-def]
         def _check() -> None:
-            print(widget.checked_paths)
+            print(widget.checkedPaths())
 
         import sys
 

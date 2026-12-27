@@ -19,6 +19,7 @@ from qtpy.QtWidgets import (
 )
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin
 
 DictTagValue = str | int | float | None
 
@@ -26,7 +27,7 @@ TYPE_ROLE = Qt.ItemDataRole.UserRole + 1
 VALUE_ROLE = Qt.ItemDataRole.UserRole + 2
 
 
-class QtDictTagEditor(QWidget):
+class QtDictTagEditor(QWidget, QtNamesMixin):
     """Editor for managing a searchable dictionary with typed values."""
 
     evt_items_changed = Signal(dict)

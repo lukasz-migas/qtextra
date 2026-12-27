@@ -11,6 +11,7 @@ from qtpy.QtCore import Slot
 from qtpy.QtWidgets import QLayout, QWidget
 
 import qtextra.helpers as hp
+from qtextra._compat import QtNamesMixin, renamed_property
 from qtextra.widgets.qt_dialog import QtDialog
 
 
@@ -25,7 +26,7 @@ def parse_colors(colors: ty.Union[ty.List[str], ty.List[Color]]) -> ty.List[str]
     return _colors
 
 
-class QtColorListDialog(QtDialog):
+class QtColorListDialog(QtDialog, QtNamesMixin):
     """Dialog for editing a list of colors, with optional colormap presets."""
 
     def __init__(
@@ -39,10 +40,11 @@ class QtColorListDialog(QtDialog):
         self.message = message
         super().__init__(parent, title="Edit colors")
 
-    @property
-    def n_colors(self) -> int:
+    def swatchCount(self) -> int:
         """Return the number of colors."""
         return len(self.colors)
+
+    n_colors = renamed_property(swatchCount)
 
     # noinspection PyAttributeOutsideInit
     def make_panel(self) -> QLayout:
@@ -107,7 +109,7 @@ class QtColorListDialog(QtDialog):
         """Randomize colors."""
         from koyo.color import get_random_hex_color
 
-        self.colors = [get_random_hex_color() for _ in range(self.n_colors)]
+        self.colors = [get_random_hex_color() for _ in range(self.swatchCount())]
         if self.colormap_combo.currentText() == "custom":
             self.on_set_colormap()
         else:
@@ -125,7 +127,7 @@ class QtColorListDialog(QtDialog):
         else:
             colormap += "_r" if self.invert_chk.isChecked() else ""
             cmap = matplotlib.colormaps.get_cmap(colormap)
-            colors = colormap_to_hex(cmap.resampled(self.n_colors))
+            colors = colormap_to_hex(cmap.resampled(self.swatchCount()))
         for color_idx, (swatch, color) in enumerate(zip(self.swatches, colors)):
             swatch.set_color(color)
             self.new_colors[color_idx] = color

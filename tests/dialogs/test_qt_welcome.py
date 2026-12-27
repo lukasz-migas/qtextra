@@ -41,8 +41,8 @@ def test_welcome_dialog_accepts_page_mappings_and_requires_content(qtbot) -> Non
     dialog = QtWelcomeDialog([{"title": "Mapped", "items": [{"title": "Nested"}]}])
     qtbot.addWidget(dialog)
 
-    assert dialog.pages[0].title == "Mapped"
-    assert dialog.pages[0].items[0].title == "Nested"
+    assert dialog.pageList()[0].title == "Mapped"
+    assert dialog.pageList()[0].items[0].title == "Nested"
 
     try:
         QtWelcomeDialog([])
@@ -60,7 +60,7 @@ def test_welcome_navigation_updates_header_buttons_and_signals(qtbot) -> None:
     changed: list[int] = []
     dialog.evt_current_changed.connect(changed.append)
 
-    assert dialog.current_index == 0
+    assert dialog.currentIndex() == 0
     assert dialog.step_count_label.text() == "\u00b7 1 of 3"
     assert dialog.step_indicator.count == 3
     assert dialog.step_indicator.current_index == 0
@@ -69,7 +69,7 @@ def test_welcome_navigation_updates_header_buttons_and_signals(qtbot) -> None:
     assert dialog.primary_button.text() == "Begin"
 
     dialog.next_page()
-    assert dialog.current_index == 1
+    assert dialog.currentIndex() == 1
     assert changed == [1]
     assert dialog.step_count_label.text() == "\u00b7 2 of 3"
     assert dialog.step_indicator.current_index == 1
@@ -77,16 +77,16 @@ def test_welcome_navigation_updates_header_buttons_and_signals(qtbot) -> None:
     assert dialog.primary_button.text() == "Continue"
 
     dialog.set_current_index(99)
-    assert dialog.current_index == 2
+    assert dialog.currentIndex() == 2
     assert changed == [1, 2]
     assert dialog.step_count_label.text() == "\u00b7 3 of 3"
     assert not dialog.skip_button.isVisible()
     assert dialog.primary_button.text() == "Let's go"
 
     dialog.set_current_index(-10)
-    assert dialog.current_index == 0
+    assert dialog.currentIndex() == 0
     dialog.previous_page()
-    assert dialog.current_index == 0
+    assert dialog.currentIndex() == 0
 
 
 def test_welcome_skip_accepts_and_close_rejects(qtbot) -> None:
@@ -132,11 +132,11 @@ def test_welcome_keyboard_navigation_and_escape(qtbot) -> None:
     dialog.show()
 
     qtbot.keyClick(dialog, Qt.Key.Key_Right)
-    assert dialog.current_index == 1
+    assert dialog.currentIndex() == 1
     qtbot.keyClick(dialog, Qt.Key.Key_Left)
-    assert dialog.current_index == 0
+    assert dialog.currentIndex() == 0
     qtbot.keyClick(dialog, Qt.Key.Key_Return)
-    assert dialog.current_index == 1
+    assert dialog.currentIndex() == 1
     qtbot.keyClick(dialog, Qt.Key.Key_Escape)
     assert dialog.result() == QDialog.DialogCode.Rejected
 
