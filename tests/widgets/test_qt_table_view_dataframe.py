@@ -567,7 +567,7 @@ def test_qt_dataframe_widget_row_mask_is_checked_copied_and_dropped_with_the_dat
     mask = np.array([True, False, True])
     widget.setRowMask(mask)
     mask[:] = False
-    with qtbot.assertNotEmitted(widget.proxy_model.modelReset):
+    with qtbot.assertNotEmitted(widget.proxyModel().modelReset):
         widget.setRowMask([True, False, True])
     assert widget.visible_rows() == [0, 2]
 

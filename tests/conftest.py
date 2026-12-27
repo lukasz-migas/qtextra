@@ -1,13 +1,15 @@
 """Configuration for pytest."""
 
 import gc
+import sys
 from collections.abc import Generator, Iterator
 from typing import Any, TypeVar
 
 import pytest
 from pytestqt.qtbot import QtBot
 from qtpy import API_NAME
-from qtpy.QtCore import QCoreApplication, QEvent
+from qtpy.QtCore import QCoreApplication, QEvent, Qt
+from qtpy.QtGui import QKeySequence, QShortcut
 from qtpy.QtWidgets import QApplication, QWidget
 
 _WIDGETS_BEFORE_TEST = pytest.StashKey[set[QWidget]]()
@@ -29,6 +31,23 @@ def get_icon_path(tmpdir_factory):
     path = str(tmpdir_factory.mktemp("data").join("img.png"))
     icon.save(path)
     return path
+
+
+@pytest.fixture
+def simulated_shortcuts(qtbot: QtBot) -> None:
+    """Skip on Windows when simulated key presses do not even reach a plain QShortcut, as on the CI machines."""
+    window = QWidget()
+    qtbot.addWidget(window)
+    seen: list[bool] = []
+    QShortcut(QKeySequence("G"), window).activated.connect(lambda: seen.append(True))
+    window.show()
+    window.activateWindow()
+    qtbot.waitUntil(window.isActiveWindow)
+    qtbot.keyClick(window, Qt.Key.Key_G)
+    window.close()
+    if not seen and sys.platform == "win32":
+        pytest.skip("simulated key presses do not reach a plain QShortcut")
+    assert seen
 
 
 @pytest.fixture(autouse=True)

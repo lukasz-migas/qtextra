@@ -239,6 +239,7 @@ def test_invalid_labels(qtbot, labels, message):
         QtReviewBar(None, labels)
 
 
+@pytest.mark.usefixtures("simulated_shortcuts")
 def test_keys(qtbot, bar):
     _show(qtbot, bar)
     bar.setFocus()
@@ -263,6 +264,7 @@ def test_keys(qtbot, bar):
     assert bar.labels() == {"a": "good", "b": "unclear", "c": "bad"}
 
 
+@pytest.mark.usefixtures("simulated_shortcuts")
 def test_keys_keep_working_when_the_focused_button_is_disabled(qtbot, bar):
     _show(qtbot, bar)
     bar.next_btn.setFocus()
@@ -286,6 +288,7 @@ def _window(qtbot: QtBot) -> tuple[QWidget, QtReviewBar, QLineEdit, QSpinBox, QW
     return window, bar, edit, spin, view
 
 
+@pytest.mark.usefixtures("simulated_shortcuts")
 def test_shortcut_scope(qtbot):
     window, bar, _edit, _spin, view = _window(qtbot)
     view.setFocus()
@@ -301,6 +304,7 @@ def test_shortcut_scope(qtbot):
     assert bar.labels() == {0: "good"}
 
 
+@pytest.mark.usefixtures("simulated_shortcuts")
 def test_keys_are_off_while_typing(qtbot):
     window, bar, edit, spin, view = _window(qtbot)
     bar.setItems([ReviewItem(i, suggestion="good") for i in range(5)])

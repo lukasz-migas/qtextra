@@ -357,6 +357,7 @@ def test_reset(bar):
     assert states == [RunState.IDLE]
 
 
+@pytest.mark.usefixtures("simulated_shortcuts")
 def test_shortcut(qtbot):
     window = QWidget()
     qtbot.addWidget(window)
