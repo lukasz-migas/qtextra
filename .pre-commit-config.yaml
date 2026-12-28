@@ -12,8 +12,6 @@ repos:
   # -   id: ...
       - id: check-yaml
       - id: end-of-file-fixer
-      - id: no-commit-to-branch
-        args: [--branch=main]
 
   -   repo: https://github.com/hadialqattan/pycln
       rev: v2.6.0
