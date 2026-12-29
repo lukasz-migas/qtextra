@@ -1,6 +1,7 @@
 """Configuration for pytest."""
 
 import gc
+import os
 import sys
 from collections.abc import Generator, Iterator
 from typing import Any, TypeVar
@@ -11,6 +12,10 @@ from qtpy import API_NAME
 from qtpy.QtCore import QCoreApplication, QEvent, Qt
 from qtpy.QtGui import QKeySequence, QShortcut
 from qtpy.QtWidgets import QApplication, QWidget
+
+# Select the platform before pytest creates a QApplication or collects GUI tests.
+if sys.platform == "darwin" and not os.environ.get("CI"):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 _WIDGETS_BEFORE_TEST = pytest.StashKey[set[QWidget]]()
 _TEST_PASSED = pytest.StashKey[bool]()

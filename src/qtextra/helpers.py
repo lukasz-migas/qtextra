@@ -891,6 +891,76 @@ def set_combobox_current_index(widget: Qw.QComboBox, current_data: ty.Any) -> No
 
 
 # ---------------------------------------------------------------------------
+# List
+# ---------------------------------------------------------------------------
+
+
+def set_checkable_items(
+    widget: Qw.QListWidget,
+    items: ty.Iterable[str | tuple[str, ty.Any]],
+    *,
+    checked: bool = True,
+    keep_state: bool = False,
+) -> None:
+    """Replace the contents of a list with checkable items.
+
+    Parameters
+    ----------
+    widget : QListWidget
+        List to fill.
+    items : Iterable
+        Text of each item, or tuple of text and user data.
+    checked : bool
+        Check state of the items.
+    keep_state : bool
+        Items that were already in the list keep their check state, so `checked` only applies to new ones. Items are
+        matched by user data (which must be hashable), or by text if they have none.
+    """
+    states: dict[ty.Any, bool] = {}
+    if keep_state:
+        for index in range(widget.count()):
+            item = widget.item(index)
+            data = item.data(Qt.ItemDataRole.UserRole)
+            states[item.text() if data is None else data] = item.checkState() == Qt.CheckState.Checked
+
+    widget.clear()
+    for entry in items:
+        text, data = (entry, None) if isinstance(entry, str) else entry
+        item = Qw.QListWidgetItem(text)
+        item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+        if data is not None:
+            item.setData(Qt.ItemDataRole.UserRole, data)
+        is_checked = states.get(text if data is None else data, checked)
+        item.setCheckState(Qt.CheckState.Checked if is_checked else Qt.CheckState.Unchecked)
+        widget.addItem(item)
+
+
+def get_checked_items(widget: Qw.QListWidget, *, data: bool = False) -> list[ty.Any]:
+    """Return the text (or the user data if `data` is True) of all checked items, in list order."""
+    items = [widget.item(index) for index in range(widget.count())]
+    return [
+        item.data(Qt.ItemDataRole.UserRole) if data else item.text()
+        for item in items
+        if item.checkState() == Qt.CheckState.Checked
+    ]
+
+
+def set_items_checked(widget: Qw.QListWidget, checked: bool | ty.Collection[ty.Any], *, data: bool = False) -> None:
+    """Check all items (True), none (False), or only those whose text is in a collection.
+
+    If `data` is True, the collection is compared with the user data of the items instead of their text. `itemChanged`
+    is emitted for every item that changes, use `qt_signals_blocked` to prevent it.
+    """
+    for index in range(widget.count()):
+        item = widget.item(index)
+        if isinstance(checked, bool):
+            is_checked = checked
+        else:
+            is_checked = (item.data(Qt.ItemDataRole.UserRole) if data else item.text()) in checked
+        item.setCheckState(Qt.CheckState.Checked if is_checked else Qt.CheckState.Unchecked)
+
+
+# ---------------------------------------------------------------------------
 # Table
 # ---------------------------------------------------------------------------
 

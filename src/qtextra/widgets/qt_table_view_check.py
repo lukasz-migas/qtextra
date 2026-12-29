@@ -1323,10 +1323,13 @@ class QtCheckableTableView(TableHeaderMenuMixin, QTableView, QtNamesMixin):
         with suppress(RuntimeError):
             self.update(QModelIndex())
 
-    def _on_check_row(self, evt):
+    def _on_check_row(self, evt: QModelIndex) -> None:
         """Event triggers check/uncheck of row."""
-        row_id = evt.row()
-        self.update_value(row_id, 0, not self.is_checked(row_id))
+        # the index is of the model set on the view, which can be a proxy that hides or reorders rows
+        view_model = evt.model()
+        row_id = view_model.mapToSource(evt).row() if hasattr(view_model, "mapToSource") else evt.row()
+        model = self.model()
+        model.update_value(row_id, 0, not bool(model.get_data()[row_id][0]))
 
     def rowCount(self) -> int:
         """Return the number of rows in the table."""
@@ -1783,6 +1786,52 @@ class QtCheckableTableView(TableHeaderMenuMixin, QTableView, QtNamesMixin):
         if match_to_sort:
             row = self.model().get_sort_index(row)
         self.model().update_values(row, column_value)
+
+    # The methods below read and write the source model directly, so that rows hidden by a filter are included and no
+    # row index has to be converted between sorted, inserted and visible order.
+    def checkedValues(self, col_id: int) -> list[ty.Any]:
+        """Return the values of one column for all checked rows, in the order of `get_all_checked`."""
+        data = self.model().get_data()
+        return [data[row][col_id] for row in self.model().get_all_checked()]
+
+    def setCheckedWhere(
+        self,
+        col_id: int,
+        values: ty.Collection[ty.Any],
+        *,
+        uncheck_others: bool = True,
+        block_signals: bool = True,
+    ) -> None:
+        """Check the rows whose value in a column is in `values`.
+
+        Parameters
+        ----------
+        col_id : int
+            Column to compare with `values`.
+        values : Collection
+            Values of the rows to check. Use a set for large tables.
+        uncheck_others : bool
+            Uncheck all other rows. If False, their check state is left alone.
+        block_signals : bool
+            Do not emit any model signals (`evt_checked` included). A filter on the check state is then not updated.
+        """
+        model = self.model()
+        with qt_signals_blocked(model, block_signals=block_signals):
+            for row, row_data in enumerate(model.get_data()):
+                checked = row_data[col_id] in values
+                if checked or uncheck_others:
+                    model.update_value(row, 0, checked)
+        # the view is not told about the changes when signals are blocked
+        self.viewport().update()
+
+    def updateRowWhere(self, key_col: int, key: ty.Any, column_value: dict[int, ty.Any]) -> bool:
+        """Update cells (column: value) of the first row whose `key_col` equals `key`. Return False if there is none."""
+        model = self.model()
+        row = model.get_row_id(key_col, key)
+        if row == -1:
+            return False
+        model.update_values(row, column_value)
+        return True
 
     def sort_by_column(self, column: int, direction: ty.Union[Qt.SortOrder, str] = "ascending") -> None:
         """Sort table by column."""

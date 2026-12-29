@@ -95,6 +95,20 @@ def test_overlay_message_can_be_redisplayed_when_non_persistent(qtbot):
     assert overlay.isDisplayed() is True
 
 
+def test_overlay_message_set_message_updates_text_and_icon(qtbot) -> None:
+    host, target = _overlay_host(qtbot)
+    overlay = QtOverlayMessage(parent=host, widget=target, text="Loading", icon_name="info")
+    qtbot.addWidget(overlay)
+
+    overlay.set_message("Failed", "error")
+    assert overlay._msg_widget.text_label.text() == "Failed"
+    assert overlay._msg_widget.icon_label.objectName() == "error"
+
+    overlay.set_message("Failed again")
+    assert overlay._msg_widget.text_label.text() == "Failed again"
+    assert overlay._msg_widget.icon_label.objectName() == "error"
+
+
 def test_overlay_detaches_when_anchor_is_destroyed(qtbot):
     host = QWidget()
     host.resize(200, 120)

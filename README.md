@@ -72,4 +72,12 @@ uv sync --group dev --extra pyqt6
 uv run pytest
 ```
 
+Local macOS tests default to Qt's offscreen platform, so test windows stay
+off the desktop. To see the windows for a specific test, select Cocoa for
+that run:
+
+```bash
+QT_QPA_PLATFORM=cocoa uv run pytest path/to/test_file.py
+```
+
 Contributions are welcome.
