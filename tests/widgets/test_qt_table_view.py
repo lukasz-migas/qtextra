@@ -498,6 +498,92 @@ class TestTableView:
         assert seen[0].row() == 2
 
 
+# ── Rows found by value ───────────────────────────────────────────────────────
+
+
+class TestRowsByValue:
+    """Rows found by the value of a column, in insertion order and after sorting from the header."""
+
+    @staticmethod
+    def _make_table(qtbot: QtBot, sort: bool = False) -> QtCheckableTableView:
+        config = TableConfig()
+        # the first rows added to a table are sorted by its first column, unless that column cannot be sorted
+        config.add("", "check", dtype="bool", no_sort=True).add("Name", "name").add("Key", "key", hidden=True)
+        w = QtCheckableTableView(None, config=config)
+        qtbot.addWidget(w)
+        w.add_data([[True, "Carol", 3], [False, "Alice", 1], [True, "Bob", 2]])
+        if sort:
+            w.sortByColumn(1, Qt.SortOrder.AscendingOrder)
+            assert w.get_col_data(1) == ["Alice", "Bob", "Carol"]
+        return w
+
+    def test_checked_values(self, qtbot: QtBot) -> None:
+        assert self._make_table(qtbot).checkedValues(2) == [3, 2]
+        assert self._make_table(qtbot, sort=True).checkedValues(2) == [2, 3]
+
+    @pytest.mark.parametrize("sort", [False, True])
+    def test_set_checked_where(self, qtbot: QtBot, sort: bool) -> None:
+        w = self._make_table(qtbot, sort)
+        w.setCheckedWhere(2, {1, 3, 99})
+        assert sorted(w.checkedValues(1)) == ["Alice", "Carol"]
+        w.setCheckedWhere(2, {2}, uncheck_others=False)
+        assert sorted(w.checkedValues(1)) == ["Alice", "Bob", "Carol"]
+        w.setCheckedWhere(2, set(), uncheck_others=False)
+        assert len(w.checkedValues(1)) == 3
+        w.setCheckedWhere(2, set())
+        assert w.checkedValues(1) == []
+
+    def test_set_checked_where_signals(self, qtbot: QtBot) -> None:
+        w = self._make_table(qtbot)
+        seen: list[tuple[int, bool]] = []
+        w.evt_checked.connect(lambda row, state: seen.append((row, state)))
+        w.setCheckedWhere(2, {1})
+        assert seen == []
+        assert not w.model().signalsBlocked()
+        # only rows that change are reported
+        w.setCheckedWhere(2, {1, 2}, block_signals=False)
+        assert seen == [(2, True)]
+
+    @pytest.mark.parametrize("sort", [False, True])
+    def test_update_row_where(self, qtbot: QtBot, sort: bool) -> None:
+        w = self._make_table(qtbot, sort)
+        assert w.updateRowWhere(2, 1, {0: True, 1: "Alicia"})
+        assert sorted(w.get_data(), key=lambda row: row[2]) == [
+            [True, "Alicia", 1],
+            [True, "Bob", 2],
+            [True, "Carol", 3],
+        ]
+
+    def test_update_row_where_no_match(self, qtbot: QtBot) -> None:
+        w = self._make_table(qtbot)
+        before = [list(row) for row in w.get_data()]
+        assert not w.updateRowWhere(2, 99, {1: "Nobody"})
+        assert w.get_data() == before
+
+    def test_filtered_rows_are_included(self, qtbot: QtBot) -> None:
+        w = self._make_table(qtbot, sort=True)
+        proxy = MultiColumnSingleValueProxyModel(w)
+        proxy.setSourceModel(w.model())
+        w.model().table_proxy = proxy
+        w.setModel(proxy)
+        proxy.setFilterByColumn("carol", 1)
+        assert w.row_visible_count() == 1
+
+        assert w.checkedValues(1) == ["Bob", "Carol"]
+        w.setCheckedWhere(1, {"Alice"})
+        assert w.checkedValues(1) == ["Alice"]
+        assert w.updateRowWhere(1, "Bob", {2: 20})
+        assert w.get_col_data(2) == [1, 20, 3]
+
+    def test_empty_table(self, qtbot: QtBot) -> None:
+        w = self._make_table(qtbot)
+        w.reset_data()
+        assert w.checkedValues(2) == []
+        w.setCheckedWhere(2, {1})
+        assert not w.updateRowWhere(2, 1, {1: "Alice"})
+        assert w.get_data() == []
+
+
 # ── Filter proxy models ────────────────────────────────────────────────────────
 
 

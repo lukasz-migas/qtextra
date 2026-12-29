@@ -10,7 +10,7 @@ from pytestqt.qtbot import QtBot
 from qtpy import API
 from qtpy.QtCore import QSize, Qt
 from qtpy.QtGui import QAction, QIntValidator
-from qtpy.QtWidgets import QCheckBox, QLabel, QWidget
+from qtpy.QtWidgets import QCheckBox, QLabel, QListWidget, QWidget
 
 import qtextra.helpers as hp
 
@@ -461,6 +461,77 @@ class TestMakeSlider:
         s = hp.make_slider(w, minimum=0, maximum=100, value=0, func=lambda v: values.append(v))
         s.setValue(42)
         assert 42 in values
+
+
+# ── checkable list helpers ─────────────────────────────────────────────────────
+
+
+class TestCheckableList:
+    @pytest.fixture
+    def widget(self, qtbot: QtBot) -> QListWidget:
+        w = QListWidget()
+        qtbot.addWidget(w)
+        return w
+
+    def test_text_items(self, widget: QListWidget) -> None:
+        hp.set_checkable_items(widget, ["b", "a"])
+        assert hp.get_checked_items(widget) == ["b", "a"]
+        assert hp.get_checked_items(widget, data=True) == [None, None]
+        assert widget.item(0).flags() & Qt.ItemFlag.ItemIsUserCheckable
+
+        hp.set_checkable_items(widget, ["c"], checked=False)
+        assert widget.count() == 1
+        assert hp.get_checked_items(widget) == []
+
+    def test_items_with_data(self, widget: QListWidget) -> None:
+        hp.set_checkable_items(widget, [("first", 0), ("second", 1)])
+        assert hp.get_checked_items(widget) == ["first", "second"]
+        assert hp.get_checked_items(widget, data=True) == [0, 1]
+
+    def test_keep_state(self, widget: QListWidget) -> None:
+        hp.set_checkable_items(widget, ["a", "b"])
+        hp.set_items_checked(widget, ["b"])
+        hp.set_checkable_items(widget, ["a", "b", "new"], keep_state=True)
+        assert hp.get_checked_items(widget) == ["b", "new"]
+        hp.set_checkable_items(widget, ["a", "b", "new"])
+        assert hp.get_checked_items(widget) == ["a", "b", "new"]
+
+    def test_keep_state_matches_data(self, widget: QListWidget) -> None:
+        hp.set_checkable_items(widget, [("same", "x/same"), ("same", "y/same")])
+        hp.set_items_checked(widget, {"y/same"}, data=True)
+        hp.set_checkable_items(
+            widget, [("same", "x/same"), ("same", "y/same"), ("same", "z/same")], checked=False, keep_state=True
+        )
+        assert hp.get_checked_items(widget, data=True) == ["y/same"]
+
+    def test_set_items_checked(self, widget: QListWidget) -> None:
+        hp.set_checkable_items(widget, [("a", 0), ("b", 1), ("c", 2)], checked=False)
+        hp.set_items_checked(widget, True)
+        assert hp.get_checked_items(widget) == ["a", "b", "c"]
+        hp.set_items_checked(widget, {"a", "missing"})
+        assert hp.get_checked_items(widget) == ["a"]
+        hp.set_items_checked(widget, {1, 2}, data=True)
+        assert hp.get_checked_items(widget) == ["b", "c"]
+        hp.set_items_checked(widget, False)
+        assert hp.get_checked_items(widget) == []
+
+    def test_signals(self, widget: QListWidget) -> None:
+        changed: list[str] = []
+        widget.itemChanged.connect(lambda item: changed.append(item.text()))
+        hp.set_checkable_items(widget, ["a", "b"], checked=False)
+        assert changed == []
+        hp.set_items_checked(widget, ["b"])
+        assert changed == ["b"]
+        with hp.qt_signals_blocked(widget):
+            hp.set_items_checked(widget, True)
+        assert changed == ["b"]
+        assert hp.get_checked_items(widget) == ["a", "b"]
+
+    def test_empty(self, widget: QListWidget) -> None:
+        hp.set_checkable_items(widget, [], keep_state=True)
+        hp.set_items_checked(widget, True)
+        assert widget.count() == 0
+        assert hp.get_checked_items(widget) == []
 
 
 # ── size policy helpers ────────────────────────────────────────────────────────

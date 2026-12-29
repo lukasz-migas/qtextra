@@ -48,3 +48,19 @@ def test_proxy_sort_select_row_maps_source_to_view(qtbot):
     w.select_row(0, match_to_sort=True)
 
     assert w.currentIndex().row() == 1
+
+
+def test_proxy_sort_rows_by_value(qtbot):
+    config = TableConfig().add("", "check", dtype="bool").add("Name", "name").add("Value", "value")
+    w = QtProxySortCheckableTableView(None, config=config)
+    qtbot.addWidget(w)
+    w.add_data([[True, "Bob", 2], [False, "Alice", 1], [True, "Carol", 3]])
+    w.sortByColumn(1, Qt.SortOrder.AscendingOrder)
+    assert w.get_col_data(1) == ["Alice", "Bob", "Carol"]
+
+    # rows are listed in source order, like in `get_all_checked`
+    assert w.checkedValues(1) == ["Bob", "Carol"]
+    w.setCheckedWhere(1, {"Alice"})
+    assert w.checkedValues(1) == ["Alice"]
+    assert w.updateRowWhere(1, "Alice", {2: 99})
+    assert w.get_row_data(0) == [True, "Alice", 99]
