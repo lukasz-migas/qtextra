@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from qtpy.QtCore import QBuffer, QByteArray, QIODevice, QObject, QPoint, QSize, Qt, Signal
-from qtpy.QtGui import QImage, QPixmap, QResizeEvent
-from qtpy.QtWidgets import QApplication, QDialog, QWidget
+from qtpy.QtGui import QImage, QMouseEvent, QPixmap, QResizeEvent
+from qtpy.QtWidgets import QDialog, QWidget
 
 from qtextra.widgets.qt_side_overlay import (
     QtSideOverlay,
@@ -137,7 +137,16 @@ def test_side_overlay_close_button_and_escape_dismiss(qtbot) -> None:
 
 
 def test_side_overlay_covers_dialog_and_consumes_the_scrim(qtbot) -> None:
-    dialog = QDialog()
+    class Dialog(QDialog):
+        def __init__(self) -> None:
+            super().__init__()
+            self.pressed = False
+
+        def mousePressEvent(self, event: QMouseEvent) -> None:
+            self.pressed = True
+            super().mousePressEvent(event)
+
+    dialog = Dialog()
     dialog.resize(420, 280)
     qtbot.addWidget(dialog)
     dialog.show()
@@ -150,7 +159,10 @@ def test_side_overlay_covers_dialog_and_consumes_the_scrim(qtbot) -> None:
     assert overlay.parentWidget() is dialog
     assert overlay.geometry() == dialog.rect()
     assert overlay.childAt(QPoint(10, 10)) is None
-    assert QApplication.widgetAt(dialog.mapToGlobal(QPoint(10, 10))) is overlay
+    target = dialog.childAt(QPoint(10, 10))
+    assert target is overlay
+    qtbot.mouseClick(target, Qt.MouseButton.LeftButton, pos=QPoint(10, 10))
+    assert not dialog.pressed
 
 
 def test_side_overlay_renders_ordered_content_and_images(qtbot, tmp_path: Path) -> None:
