@@ -16,6 +16,7 @@ from qtextra.widgets.qt_table_view_check import (
     QtCheckableItemModel,
     QtCheckableTableView,
 )
+from qtextra.widgets.qt_table_view_sort_check import QtProxySortCheckableTableView
 
 if ty.TYPE_CHECKING:
     from pytestqt.qtbot import QtBot
@@ -520,6 +521,42 @@ class TestRowsByValue:
     def test_checked_values(self, qtbot: QtBot) -> None:
         assert self._make_table(qtbot).checkedValues(2) == [3, 2]
         assert self._make_table(qtbot, sort=True).checkedValues(2) == [2, 3]
+
+    @pytest.mark.parametrize("table_class", [QtCheckableTableView, QtProxySortCheckableTableView])
+    def test_double_click_checks_clicked_row(self, qtbot: QtBot, table_class: type[QtCheckableTableView]) -> None:
+        """The double-clicked row is toggled, also after sorting from the header."""
+        config = TableConfig().add("", "check", dtype="bool", no_sort=True).add("Name", "name")
+        w = table_class(None, config=config, double_click_to_check=True)
+        qtbot.addWidget(w)
+        w.add_data([[False, "Carol"], [False, "Alice"], [False, "Bob"]])
+        w.doubleClicked.emit(QTableView.model(w).index(0, 1))
+        assert w.checkedValues(1) == ["Carol"]
+
+        w.sortByColumn(1, Qt.SortOrder.AscendingOrder)
+        w.doubleClicked.emit(QTableView.model(w).index(0, 1))
+        assert sorted(w.checkedValues(1)) == ["Alice", "Carol"]
+        w.doubleClicked.emit(QTableView.model(w).index(2, 1))
+        assert w.checkedValues(1) == ["Alice"]
+
+    def test_double_click_checks_clicked_row_when_filtered(self, qtbot: QtBot) -> None:
+        """The double-clicked row is toggled, also when a filter hides the rows before it."""
+        config = TableConfig().add("", "check", dtype="bool", no_sort=True).add("Name", "name")
+        w = QtCheckableTableView(None, config=config, double_click_to_check=True)
+        qtbot.addWidget(w)
+        w.add_data([[False, "Alice"], [False, "Bob"], [False, "Carol"]])
+        proxy = MultiColumnSingleValueProxyModel(w)
+        proxy.setSourceModel(w.model())
+        w.model().table_proxy = proxy
+        w.setModel(proxy)
+        seen: list[tuple[int, bool]] = []
+        w.evt_checked.connect(lambda row, state: seen.append((row, state)))
+
+        proxy.setFilterByColumn("Bob", 1)
+        assert proxy.rowCount() == 1
+        w.doubleClicked.emit(proxy.index(0, 1))
+
+        assert w.checkedValues(1) == ["Bob"]
+        assert seen == [(1, True)]
 
     @pytest.mark.parametrize("sort", [False, True])
     def test_set_checked_where(self, qtbot: QtBot, sort: bool) -> None:

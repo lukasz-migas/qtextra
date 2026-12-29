@@ -1323,10 +1323,13 @@ class QtCheckableTableView(TableHeaderMenuMixin, QTableView, QtNamesMixin):
         with suppress(RuntimeError):
             self.update(QModelIndex())
 
-    def _on_check_row(self, evt):
+    def _on_check_row(self, evt: QModelIndex) -> None:
         """Event triggers check/uncheck of row."""
-        row_id = evt.row()
-        self.update_value(row_id, 0, not self.is_checked(row_id))
+        # the index is of the model set on the view, which can be a proxy that hides or reorders rows
+        view_model = evt.model()
+        row_id = view_model.mapToSource(evt).row() if hasattr(view_model, "mapToSource") else evt.row()
+        model = self.model()
+        model.update_value(row_id, 0, not bool(model.get_data()[row_id][0]))
 
     def rowCount(self) -> int:
         """Return the number of rows in the table."""
