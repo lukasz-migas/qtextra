@@ -465,6 +465,14 @@ class QtOverlayMessage(QtOverlay, QtNamesMixin):
 
     is_displayed = renamed_property(isDisplayed)
 
+    def set_message(self, text: str, icon_name: str | None = None) -> None:
+        """Update the message text and, when `icon_name` is given, the icon next to it."""
+        self._msg_widget.text_label.setText(text)
+        if icon_name is not None:
+            hp.update_widget_style(self._msg_widget.icon_label, icon_name)
+        self.updateGeometry()
+        self._relayout()
+
     def dismiss(self) -> None:
         """Dismiss the message."""
         self._msg_widget.dismiss()
